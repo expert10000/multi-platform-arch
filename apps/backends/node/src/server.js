@@ -1,5 +1,6 @@
 import { createServer as createHttpServer } from "node:http";
 import { spawn } from "node:child_process";
+import { createLocalManagementSecurity } from "./localManagementSecurity.js";
 import { existsSync } from "node:fs";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, extname, join, normalize } from "node:path";
@@ -122,12 +123,28 @@ export function createServer(
   const electronDepsSetup = setupElectronDependencies ?? defaultElectronDepsSetupRunner;
   const electronDepsSetupStatus = getElectronDependenciesStatus ?? defaultElectronDepsSetupRunner.status;
   const service = platform.services.documents;
+  const localManagementSecurity = createLocalManagementSecurity();
 
   return createHttpServer(async (request, response) => {
     try {
       const url = new URL(request.url, "http://localhost");
       const method = request.method ?? "GET";
       const path = url.pathname;
+
+      if (path.startsWith("/runtime/")) {
+        // Runtime management can install programs or spawn processes. Never expose
+        // these responses through the wildcard CORS policy used by document APIs.
+        response.setHeader("cache-control", "no-store");
+        response.setHeader("cross-origin-resource-policy", "same-origin");
+        response.setHeader("x-content-type-options", "nosniff");
+        const decision = localManagementSecurity.authorize(request, method, path);
+        if (!decision.ok) {
+          return sendJson(response, decision.status, { error: decision.error });
+        }
+        if (method === "GET" && path === "/runtime/admin-session") {
+          return sendJson(response, 200, { token: localManagementSecurity.token });
+        }
+      }
 
       if (method === "OPTIONS") {
         return sendNoContent(response);
@@ -1223,7 +1240,7 @@ function safeFileName(value) {
 function sendJson(response, statusCode, payload) {
   response.writeHead(statusCode, {
     "content-type": "application/json; charset=utf-8",
-    ...corsHeaders()
+    ...(response.hasHeader("cross-origin-resource-policy") ? {} : corsHeaders())
   });
   response.end(JSON.stringify(payload));
 }
