@@ -1,5 +1,6 @@
 import { createPlatformApi, platformApi } from "/shared/apiClient.js";
 import { createSetupWizard } from "/admin/setupWizard.js";
+import { createRuntimeExperimentLab } from "/admin/runtimeExperimentLab.js";
 
 const state = {
   workspaces: [],
@@ -142,6 +143,11 @@ const setupWizard = createSetupWizard({
     state.activeCentralSection = "flow";
     renderCentralView();
   }
+});
+
+const runtimeExperimentLab = createRuntimeExperimentLab({
+  root: document.querySelector("#runtimeExperimentLab"),
+  createApi: createPlatformApi
 });
 
 elements.workspaceForm.addEventListener("submit", async (event) => {
