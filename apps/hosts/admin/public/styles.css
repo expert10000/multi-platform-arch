@@ -101,7 +101,7 @@ h3 {
 
 .central-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(130px, 1fr));
+  grid-template-columns: repeat(5, minmax(130px, 1fr));
   gap: 8px;
   width: min(800px, 100%);
 }
