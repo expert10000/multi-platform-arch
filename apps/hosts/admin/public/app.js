@@ -1,4 +1,5 @@
 import { createPlatformApi, platformApi } from "/shared/apiClient.js";
+import { createSetupWizard } from "/admin/setupWizard.js";
 
 const state = {
   workspaces: [],
@@ -133,6 +134,16 @@ const elements = {
   toast: document.querySelector("#toast")
 };
 
+const setupWizard = createSetupWizard({
+  root: document.querySelector("#setupWizard"),
+  api: platformApi,
+  createApi: createPlatformApi,
+  onOpenFlow: () => {
+    state.activeCentralSection = "flow";
+    renderCentralView();
+  }
+});
+
 elements.workspaceForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   await runAction(() => createWorkspace(new FormData(elements.workspaceForm)));
@@ -183,6 +194,9 @@ elements.centralTabs.addEventListener("click", (event) => {
   }
   state.activeCentralSection = button.dataset.centralSection;
   renderCentralView();
+  if (state.activeCentralSection === "setup") {
+    runAction(() => setupWizard.refresh());
+  }
 });
 
 elements.platformTabs.addEventListener("click", (event) => {
@@ -216,6 +230,9 @@ window.setInterval(() => {
       await loadLocalSetupStatus();
     }
     await loadRuntimeHealth();
+    if (state.activeCentralSection === "setup") {
+      await setupWizard.refresh();
+    }
     if (state.activeWorkspaceId) {
       await refreshActiveWorkspace();
     }
@@ -229,6 +246,7 @@ async function initialize() {
   await loadMauiSetupStatus();
   await loadSpringSetupStatus();
   await loadLocalSetupStatus();
+  await setupWizard.refresh();
   await loadWorkspaces();
   setDocumentFormEnabled(false);
   render();
