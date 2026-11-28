@@ -21,6 +21,7 @@
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="setup">Local Setup</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="workspaces">Workspace Data</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="flow">Document Flow</button>
+        <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="experiment">Experiment Lab</button>
       </nav>
 
       <section class="central-view active" data-central-view="runtime" role="tabpanel">
@@ -63,6 +64,10 @@
           </div>
           <div class="implementation-grid setup-grid" id="localSetupDetail" role="tabpanel" aria-live="polite"></div>
         </section>
+      </section>
+
+      <section class="central-view" data-central-view="experiment" role="tabpanel" hidden>
+        <section class="panel experiment-shell" id="runtimeExperimentLab" aria-label="Runtime Experiment Lab"></section>
       </section>
 
       <section class="central-view" data-central-view="workspaces" role="tabpanel" hidden>
