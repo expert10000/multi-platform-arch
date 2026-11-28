@@ -22,6 +22,19 @@ function elapsed(start, clock) {
   return Math.max(0, Math.round(clock() - start));
 }
 
+function describeSuccess(value) {
+  if (value === null || value === undefined) return "Verified";
+  if (Array.isArray(value)) return `${value.length} record(s)`;
+  if (typeof value === "object") {
+    if (typeof value.id === "string") {
+      return `Resource ID ${value.id}`.slice(0, 300);
+    }
+    if (typeof value.runtime === "string") return `Healthy runtime: ${value.runtime}`;
+    return "Response received";
+  }
+  return String(value).slice(0, 300);
+}
+
 function defaultId() {
   return crypto.randomUUID();
 }
@@ -75,7 +88,7 @@ export async function runContractScenario({
       const detail = await task();
       const recorded = {
         label, operation, outcome: "pass",
-        durationMs: elapsed(tick, clock), detail: String(detail ?? "Verified").slice(0, 300)
+        durationMs: elapsed(tick, clock), detail: describeSuccess(detail)
       };
       evidence.steps.push(recorded);
       onStep({ backend: backend.key, ...recorded });
@@ -189,7 +202,9 @@ export async function runContractScenario({
       return `Job accepted; observed status: ${observed.status} (completion not required)`;
     });
   } catch {
-    // Failures are recorded by each step. Continue to best-effort cleanup.
+    // Some non-HTTP invariants are checked between steps. They must still
+    // fail the overall experiment even if no individual HTTP operation failed.
+    failed = true;
   } finally {
     if (documentId) {
       try {
