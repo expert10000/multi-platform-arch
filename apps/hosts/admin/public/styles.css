@@ -1452,3 +1452,90 @@ td {
   .wizard-heading { align-items: flex-start; }
   .wizard-result strong { margin-right: 0; }
 }
+
+
+/* Runtime Experiment Lab: fixed loopback targets, measured contract behavior. */
+.experiment-shell { display: grid; gap: 14px; padding: 20px; }
+.experiment-heading { display: flex; align-items: center; justify-content: space-between; }
+.experiment-heading h3 { font-size: 19px; margin: 4px 0 0; }
+.experiment-intro,
+.experiment-empty,
+.experiment-small,
+.experiment-feedback {
+  color: var(--muted); font-size: 13px; line-height: 1.5; margin: 0;
+}
+.experiment-feedback { color: var(--ink); font-weight: 700; }
+.experiment-section {
+  display: grid; gap: 12px; padding: 14px; background: #f9fbfc;
+  border: 1px solid var(--line); border-radius: 8px;
+}
+.experiment-section-title {
+  display: flex; gap: 12px; justify-content: space-between; align-items: center; flex-wrap: wrap;
+}
+.experiment-section h4 { margin: 0; font-size: 16px; }
+.experiment-backends {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+}
+.experiment-backend {
+  display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line);
+  border-radius: 8px; background: #fff; text-transform: none; font-size: 13px;
+}
+.experiment-backend-name { display: flex; gap: 8px; align-items: center; color: var(--ink); }
+.experiment-backend-name input { width: 18px; min-height: 18px; accent-color: var(--accent); }
+.experiment-backend code { font-size: 12px; overflow-wrap: anywhere; font-weight: 500; color: var(--blue); }
+.experiment-backend-state { display: grid; gap: 5px; justify-items: start; }
+.experiment-backend-state small { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.experiment-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.experiment-button {
+  border: 1px solid var(--accent); border-radius: 8px; color: #fff;
+  background: var(--accent); min-height: 37px; padding: 8px 13px;
+  font-size: 13px; font-weight: 800;
+}
+.experiment-button.secondary { border-color: var(--line); color: var(--ink); background: #fff; }
+.experiment-status {
+  display: inline-flex; border-radius: 99px; padding: 5px 8px;
+  text-transform: uppercase; font-size: 10px; font-weight: 850;
+  letter-spacing: .03em; color: var(--muted); background: #eef2f4;
+}
+.experiment-status.pass, .experiment-status.passed, .experiment-status.available {
+  color: #17633b; background: #e8f6ee;
+}
+.experiment-status.fail, .experiment-status.failed,
+.experiment-status.mismatch, .experiment-status.unavailable {
+  color: var(--danger); background: #fff1f1;
+}
+.experiment-status.running { color: #8a5b00; background: #fff5df; }
+.experiment-table-scroll { max-width: 100%; overflow-x: auto; }
+.experiment-table { min-width: 620px; width: 100%; }
+.experiment-table th, .experiment-table td {
+  white-space: nowrap; font-size: 12px; padding: 10px 12px;
+}
+.experiment-evidence, .experiment-progress {
+  border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 12px;
+  font-size: 13px; width: 100%;
+}
+.experiment-evidence summary, .experiment-progress summary {
+  cursor: pointer; font-weight: 800; color: var(--ink); line-height: 1.4;
+}
+.experiment-step {
+  display: grid; grid-template-columns: 1fr auto; column-gap: 12px; row-gap: 5px;
+  border-top: 1px solid var(--line); padding: 9px 0;
+}
+.experiment-step > div:first-child { display: grid; gap: 4px; }
+.experiment-step code { font-size: 11px; overflow-wrap: anywhere; color: var(--muted); }
+.experiment-step-right { display: flex; align-items: center; gap: 9px; color: var(--muted); }
+.experiment-step p { grid-column: 1 / -1; }
+.experiment-progress ol { max-height: 230px; overflow-y: auto; padding-left: 20px; }
+.experiment-progress li { margin: 5px 0; color: var(--muted); overflow-wrap: anywhere; }
+.experiment-warning { background: #fff1f1; padding: 10px; border-radius: 8px; color: var(--danger); }
+@media (max-width: 1080px) {
+  .experiment-backends { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .central-tabs { grid-template-columns: repeat(3, minmax(130px, 1fr)); }
+}
+@media (max-width: 560px) {
+  .experiment-backends { grid-template-columns: 1fr; }
+  .experiment-step { grid-template-columns: 1fr; }
+  .experiment-step-right { justify-self: start; }
+  .experiment-shell { padding: 14px; }
+  .central-tabs { grid-template-columns: 1fr; }
+}
