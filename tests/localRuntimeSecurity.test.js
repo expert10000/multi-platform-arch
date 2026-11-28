@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { request as httpRequest } from "node:http";
 import test from "node:test";
 import { createLocalManagementSecurity } from "../apps/backends/node/src/localManagementSecurity.js";
 import { createServer } from "../apps/backends/node/src/server.js";
@@ -85,11 +86,9 @@ test("runtime administration rejects cross-origin, untrusted Host, token forgery
     });
     assert.equal(deniedFetchSite.status, 403);
 
-    const deniedHost = await fetch(action, {
-      method: "POST",
-      headers: { "x-dzone-admin-token": token, host: "untrusted.example" }
-    });
-    assert.equal(deniedHost.status, 403);
+    // Fetch/Undici rewrites Host; use a raw HTTP request to exercise Host validation.
+    const deniedHost = await postWithHost(action, "untrusted.example", token);
+    assert.equal(deniedHost, 403);
 
     const forgedToken = await fetch(action, {
       method: "POST",
@@ -142,3 +141,21 @@ test("runtime sessions are per-server, not a reusable global token", () => {
   const second = createLocalManagementSecurity();
   assert.notEqual(first.token, second.token);
 });
+
+function postWithHost(address, host, token) {
+  const url = new URL(address);
+  return new Promise((resolve, reject) => {
+    const request = httpRequest({
+      hostname: url.hostname,
+      port: url.port,
+      path: url.pathname,
+      method: "POST",
+      headers: { host, "x-dzone-admin-token": token }
+    }, (response) => {
+      response.resume();
+      response.on("end", () => resolve(response.statusCode));
+    });
+    request.once("error", reject);
+    request.end();
+  });
+}
