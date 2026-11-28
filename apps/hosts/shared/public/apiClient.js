@@ -217,16 +217,71 @@ export function createPlatformApi({ baseUrl = "" } = {}) {
   };
 }
 
+// Runtime control is a local-only API. Other supported backend implementations
+// do not yet expose this Node-specific session endpoint.
+const runtimeSessions = new Map();
+
+async function runtimeSessionToken(baseUrl, refresh = false) {
+  if (!refresh && runtimeSessions.has(baseUrl)) {
+    return runtimeSessions.get(baseUrl);
+  }
+
+  let response;
+  try {
+    response = await fetch(`${baseUrl}/runtime/admin-session`);
+  } catch {
+    // Other backend runtimes may not implement the local Node management API.
+    // The secured Node backend will still reject any mutation without a token.
+    return null;
+  }
+
+  if (response.status === 404) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error("Local runtime control is only available from the Node admin console on loopback.");
+  }
+
+  const session = await response.json();
+  if (typeof session.token !== "string" || !/^[0-9a-f]{64}$/i.test(session.token)) {
+    throw new Error("Invalid local runtime authorization session.");
+  }
+  runtimeSessions.set(baseUrl, session.token);
+  return session.token;
+}
+
 async function request(baseUrl, path, options = {}) {
-  const response = await fetch(`${baseUrl}${path}`, {
-    method: options.method ?? "GET",
-    headers: options.body ? { "content-type": "application/json" } : undefined,
+  const method = options.method ?? "GET";
+  const managesRuntime = method === "POST" && path.startsWith("/runtime/");
+  const headers = options.body ? { "content-type": "application/json" } : {};
+
+  if (managesRuntime) {
+    const token = await runtimeSessionToken(baseUrl);
+    if (token) {
+      headers["x-dzone-admin-token"] = token;
+    }
+  }
+
+  const send = () => fetch(`${baseUrl}${path}`, {
+    method,
+    headers: Object.keys(headers).length ? headers : undefined,
     body: options.body ? JSON.stringify(options.body) : undefined
   });
+  let response = await send();
+
+  // A restarted Node server generates a new token; refresh once on 401.
+  if (managesRuntime && response.status === 401 && headers["x-dzone-admin-token"]) {
+    runtimeSessions.delete(baseUrl);
+    const refreshedToken = await runtimeSessionToken(baseUrl, true);
+    if (refreshedToken) {
+      headers["x-dzone-admin-token"] = refreshedToken;
+      response = await send();
+    }
+  }
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({ error: "Request failed." }));
-    throw new Error(error.error);
+    throw new Error(typeof error.error === "string" ? error.error : "Request failed.");
   }
 
   if (response.status === 204) {
