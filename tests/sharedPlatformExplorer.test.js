@@ -50,6 +50,14 @@ test("architectural trace is a labelled logical mapping, not instrumented calls"
   assert.equal(related.failed, 0);
   assert.equal(related.steps.length, 2);
   assert.equal(related.cleanup, "passed");
+  const overview = layerEvidence("overview", {
+    outcome: "failed", steps: [
+      step, { label: "Read processing job", outcome: "pass" },
+      { label: "Read persisted document", outcome: "fail" }
+    ]
+  });
+  assert.equal(overview.steps.length, 3, "overview includes all observed HTTP operations");
+  assert.equal(overview.failed, 1);
   assert.throws(() => layerEvidence("not-found", {}), /Unknown/);
 });
 
