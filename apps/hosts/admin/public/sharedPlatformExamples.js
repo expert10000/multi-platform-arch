@@ -65,15 +65,15 @@ export const MODULE_EXAMPLES = Object.freeze([
   },
   {
     key: "contract",
-    title: "Call the same workspace operation",
-    input: 'POST /workspaces with name "DZONE Runtime Experiment Lab" (when that fixture is absent).',
-    observed: "The shared browser client invokes the HTTP route through a contract-named operation.",
-    significance: "The external operation can remain stable while the server implementation changes.",
+    title: "Call the same document operation",
+    input: 'POST /documents for a temporary draft inside "DZONE Runtime Experiment Lab".',
+    observed: "The shared browser client invokes the contract-named document creation route and gets back an ID.",
+    significance: "The same endpoint and request shape can serve different backend implementations.",
     source: "apps/hosts/shared/public/apiClient.js",
     language: "javascript",
     code: [
-      "createWorkspace(input) {",
-      '  return request(baseUrl, "/workspaces", {',
+      "createDocument(input) {",
+      '  return request(baseUrl, "/documents", {',
       '    method: "POST",',
       "    body: input",
       "  });",
@@ -81,7 +81,7 @@ export const MODULE_EXAMPLES = Object.freeze([
     ].join("\n"),
     exercise: "Check OpenAPI operation coverage and use the Experiment Lab to compare backends.",
     command: "node --test tests/contractCoverage.test.js",
-    operation: "Create experiment workspace",
+    operation: "Create document",
     mode: "source-excerpt"
   },
   {
