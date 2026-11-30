@@ -1622,3 +1622,87 @@ td {
   .platform-explorer-responsibilities { grid-template-columns: 1fr; }
   .platform-explorer-layer, .platform-explorer-trace { padding: 12px; }
 }
+
+
+/* Concrete document-workflow teaching examples in the Shared Platform Explorer */
+.platform-explorer-journey, .platform-explorer-document-example {
+  display: grid; gap: 14px; padding: 18px; border: 1px solid var(--line);
+  background: #fcfefe; border-radius: 12px;
+}
+.platform-explorer-journey h3, .platform-explorer-document-example h3 { margin: 0; font-size: 19px; }
+.platform-explorer-journey h4 { margin: 0; font-size: 14px; }
+.platform-explorer-journey-steps {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px;
+}
+.platform-explorer-journey-step { display: grid; align-content: center; gap: 6px; position: relative;
+  min-height: 88px; padding: 12px; background: #eef7f4; border: 1px solid #b8d5ca; border-radius: 9px;
+}
+.platform-explorer-journey-step:not(:last-child)::after {
+  content: "→"; position: absolute; right: -14px; top: 29px; z-index: 1;
+  color: var(--accent-strong); font-size: 21px; font-weight: 850;
+}
+.platform-explorer-journey-step strong { font-size: 13px; color: var(--ink); }
+.platform-explorer-journey-step code { overflow-wrap: anywhere; font-size: 11px; color: var(--blue); }
+.platform-explorer-responsibility-map {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+}
+.platform-explorer-responsibility {
+  min-height: 80px; display: grid; align-content: center; text-align: left;
+  border-radius: 8px; gap: 4px; white-space: normal;
+}
+.platform-explorer-responsibility[aria-pressed="true"] {
+  outline: 3px solid rgba(20,108,99,.29); outline-offset: 1px;
+}
+.platform-explorer-responsibility small { font-size: 11px; line-height: 1.4; font-weight: 500; opacity: .9; }
+.platform-explorer-example-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px;
+}
+.platform-explorer-example-detail {
+  display: grid; align-content: start; gap: 8px; padding: 12px;
+  border-radius: 9px; background: #eff5f8; border: 1px solid #d5e0e6;
+}
+.platform-explorer-example-detail strong,
+.platform-explorer-code-sample strong, .platform-explorer-example-exercise strong {
+  font-size: 13px; font-weight: 850; color: var(--ink);
+}
+.platform-explorer-example-detail p, .platform-explorer-example-exercise p {
+  margin: 0; font-size: 13px; color: var(--muted); line-height: 1.55;
+}
+.platform-explorer-code-sample {
+  display: grid; gap: 10px; padding: 12px; background: #15252f;
+  border: 1px solid #344858; border-radius: 9px;
+}
+.platform-explorer-code-sample strong { color: #f2f7fa; }
+.platform-explorer-code-sample a { color: #a4d5fb; }
+.platform-explorer-code-sample pre {
+  margin: 0; overflow-x: auto; font-size: 12px; line-height: 1.55;
+  color: #e8f4ed; white-space: pre-wrap; word-break: break-word;
+}
+.platform-explorer-example-exercise {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 11px; padding: 12px;
+  border: 1px solid var(--line); background: #f5f8fa; border-radius: 9px;
+}
+.platform-explorer-example-exercise strong { width: 100%; }
+.platform-explorer-example-exercise p { width: 100%; }
+.platform-explorer-example-exercise code {
+  flex: 1; min-width: 220px; overflow-wrap: anywhere; font-size: 12px;
+}
+.platform-explorer-module-observation {
+  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center;
+  background: #edf9f3; border: 1px solid #c6e7d6;
+  padding: 12px; border-radius: 9px; font-size: 13px;
+}
+.platform-explorer-module-observation strong { width: 100%; }
+.platform-explorer-module-observation p,
+.platform-explorer-module-observation small { margin: 0; color: var(--muted); }
+.platform-explorer-module-observation code { color: #165440; }
+.platform-explorer-module-observation small { width: 100%; font-size: 11px; }
+@media (max-width: 1100px) {
+  .platform-explorer-journey-steps { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .platform-explorer-journey-step::after { display: none; }
+  .platform-explorer-responsibility-map { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (max-width: 680px) {
+  .platform-explorer-journey-steps, .platform-explorer-responsibility-map,
+  .platform-explorer-example-grid { grid-template-columns: 1fr; }
+}
