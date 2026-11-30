@@ -39,6 +39,18 @@ docs/
   architecture.md              Implementation notes
 ```
 
+## Interactive Shared Platform Explorer
+
+Central Admin includes a **Shared Platform** tab with a source-backed architecture
+diagram, guided views for domain/services/OpenAPI/repositories/workers/hosts,
+links to the implementations, copyable verification commands, and an opt-in
+Node document scenario. Read [the explorer guide](docs/shared-platform-explorer.md)
+or [open the scalable diagram](apps/hosts/admin/public/diagrams/shared-platform-overview.svg).
+This is an explanatory architecture trace, not server-side instrumentation.
+
+The **Local Setup** tab installs optional runtimes, while the **Experiment Lab**
+compares API behavior across separately stored backend implementations.
+
 ## Run
 
 ```bash
