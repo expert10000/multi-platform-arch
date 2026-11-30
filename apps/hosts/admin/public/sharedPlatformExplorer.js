@@ -1,0 +1,295 @@
+import {
+  PLATFORM_LAYERS, getPlatformLayer, sourceUrl, mapTraceStep, layerEvidence
+} from "./sharedPlatformModel.js";
+import { runBackendExperiment } from "./runtimeExperimentCore.js";
+
+function el(tag, className = "", value) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (value !== undefined) node.textContent = String(value);
+  return node;
+}
+
+function clickButton(title, callback, options = {}) {
+  const node = el("button", options.secondary ? "platform-explorer-button secondary" : "platform-explorer-button", title);
+  node.type = "button";
+  node.disabled = Boolean(options.disabled);
+  node.addEventListener("click", callback);
+  return node;
+}
+
+function sourceLink(path) {
+  const node = el("a", "platform-explorer-link", path);
+  node.href = sourceUrl(path);
+  node.target = "_blank";
+  node.rel = "noopener noreferrer";
+  return node;
+}
+
+export function createSharedPlatformExplorer({
+  root, createApi, onOpenSetup = () => {}, onOpenExperiments = () => {},
+  confirm = (question) => window.confirm(question),
+  copy = (value) => navigator.clipboard.writeText(value),
+  locationInfo = () => window.location
+}) {
+  if (!root || typeof createApi !== "function") {
+    throw new Error("Shared Platform Explorer requires a root and API client factory.");
+  }
+
+  let selected = "overview";
+  let running = false;
+  let evidence = null;
+  let trace = [];
+  let feedback = "";
+
+  function localNodeAdmin() {
+    const location = locationInfo();
+    return ["127.0.0.1", "localhost"].includes(location.hostname) &&
+      location.port === "3000" && location.protocol === "http:";
+  }
+
+  async function copyCommand(command) {
+    try {
+      await copy(command);
+      feedback = "Verification command copied. Run it in the repository root.";
+    } catch {
+      feedback = "Clipboard unavailable; select and copy the command shown in this panel.";
+    }
+    render();
+  }
+
+  async function runExample() {
+    if (running || !localNodeAdmin()) return;
+    if (!confirm(
+      "Run a Node document scenario? This creates and updates a temporary document, " +
+      "queues a job, and attempts document deletion. The workspace and job history " +
+      "may remain. This action does not install software."
+    )) return;
+
+    running = true;
+    feedback = "";
+    trace = [];
+    evidence = null;
+    render();
+    try {
+      evidence = await runBackendExperiment("node", createApi, {
+        onStep: (step) => {
+          trace.push(mapTraceStep(step));
+          render();
+        }
+      });
+      feedback = evidence.outcome === "passed"
+        ? "PASS: the Node HTTP scenario completed, including cleanup."
+        : "Scenario did not pass. Inspect the failed steps and cleanup status.";
+    } catch (error) {
+      feedback = "Scenario could not finish: " + String(error?.message || error).slice(0, 250);
+    } finally {
+      running = false;
+      render();
+    }
+  }
+
+  function renderHeader() {
+    const header = el("header", "platform-explorer-header");
+    const text = el("div");
+    text.append(
+      el("p", "eyebrow", "Architecture walk-through · Repository implementation"),
+      el("h2", "", "Shared Platform Explorer"),
+      el("p", "platform-explorer-muted",
+        "Inspect each architectural boundary, its source files and verification evidence. " +
+        "Use the diagram as the conceptual introduction for the DZone paper.")
+    );
+    header.append(text);
+    const actions = el("div", "platform-explorer-header-actions");
+    actions.append(
+      clickButton("Local Setup", onOpenSetup, { secondary: true }),
+      clickButton("Experiment Lab", onOpenExperiments, { secondary: true })
+    );
+    header.append(actions);
+    return header;
+  }
+
+  function renderDiagram() {
+    const figure = el("figure", "platform-explorer-figure");
+    const image = el("img", "platform-explorer-diagram");
+    image.src = "/admin/diagrams/shared-platform-overview.svg";
+    image.alt = "Architecture diagram: application hosts use OpenAPI; Node composes the shared JavaScript platform; Java, C# and Python backends implement the same HTTP contract separately.";
+    image.loading = "lazy";
+    figure.append(image);
+    const caption = el("figcaption", "platform-explorer-caption");
+    caption.append(el("span", "", "Figure 1. Runtime-independent architecture and implementation boundaries."));
+    const link = el("a", "platform-explorer-link", "Open scalable SVG for the paper");
+    link.href = image.src;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    caption.append(link);
+    figure.append(caption);
+    return figure;
+  }
+
+  function renderIntro() {
+    const section = el("section", "platform-explorer-intro");
+    section.append(
+      el("h3", "", "The shared platform is more than an API"),
+      el("p", "platform-explorer-muted",
+        "The four core responsibilities—domain, application service, HTTP contract and repository abstraction—" +
+        "are complemented by worker protocols, backend implementations and application hosts.")
+    );
+    const parts = el("div", "platform-explorer-intro-grid");
+    for (const [name, subtitle] of [
+      ["Domain model", "Valid states and IDs"],
+      ["Application service", "Business use cases"],
+      ["OpenAPI boundary", "Language-neutral HTTP"],
+      ["Repository ports", "Storage-agnostic operations"],
+      ["Worker protocol", "Queued job lifecycle"]
+    ]) {
+      const item = el("div", "platform-explorer-intro-card");
+      item.append(el("strong", "", name), el("span", "", subtitle));
+      parts.append(item);
+    }
+    section.append(parts);
+    return section;
+  }
+
+  function renderNavigation() {
+    const nav = el("nav", "platform-explorer-layer-nav");
+    nav.setAttribute("aria-label", "Shared platform layers");
+    for (const layer of PLATFORM_LAYERS) {
+      const button = clickButton(layer.title, () => {
+        selected = layer.key;
+        render();
+      }, { secondary: selected !== layer.key });
+      button.classList.add("platform-explorer-layer-option");
+      button.setAttribute("aria-pressed", String(selected === layer.key));
+      nav.append(button);
+    }
+    return nav;
+  }
+
+  function renderLayer() {
+    const layer = getPlatformLayer(selected);
+    const panel = el("section", "platform-explorer-layer");
+    panel.append(
+      el("p", "eyebrow", selected === "overview" ? "Architecture map" : "Architectural responsibility"),
+      el("h3", "", layer.title),
+      el("p", "platform-explorer-subtitle", layer.subtitle),
+      el("p", "platform-explorer-description", layer.description)
+    );
+
+    const responsibilities = el("div", "platform-explorer-responsibilities");
+    const left = el("div");
+    left.append(el("h4", "", "What it owns"));
+    const items = el("ul");
+    for (const item of layer.responsible) items.append(el("li", "", item));
+    left.append(items);
+    const right = el("div", "platform-explorer-limit");
+    right.append(el("h4", "", "Important boundary"), el("p", "", layer.limitation));
+    responsibilities.append(left, right);
+    panel.append(responsibilities);
+
+    panel.append(el("h4", "", "Open the implementation"));
+    const files = el("div", "platform-explorer-files");
+    for (const path of layer.files) files.append(sourceLink(path));
+    panel.append(files);
+
+    const verification = el("div", "platform-explorer-test");
+    verification.append(el("div", "platform-explorer-test-title", "Runnable verification (from repository root)"));
+    verification.append(el("code", "", layer.test));
+    verification.append(clickButton("Copy command", () => copyCommand(layer.test), { secondary: true }));
+    panel.append(verification);
+
+    if (evidence) {
+      const related = layerEvidence(selected, evidence);
+      panel.append(el("p", "platform-explorer-evidence-summary",
+        "Last Node scenario: " + evidence.outcome.toUpperCase() + " · " +
+        related.steps.length + " related operation(s) · " + related.passed +
+        " passed · " + related.failed + " failed · cleanup " + related.cleanup));
+    } else {
+      panel.append(el("p", "platform-explorer-muted",
+        "Run the example below to see API operations mapped to this layer. The mapping reflects code responsibilities, not instrumented calls."));
+    }
+    return panel;
+  }
+
+  function renderTrace() {
+    const box = el("section", "platform-explorer-trace");
+    const heading = el("div", "platform-explorer-section-head");
+    const headingText = el("div");
+    headingText.append(
+      el("h3", "", "Observe the document flow"),
+      el("p", "platform-explorer-muted",
+        "Create → update → read → second HTTP client → queue job → cleanup. " +
+        "HTTP results are live; highlighted layers are an explanatory mapping.")
+    );
+    heading.append(
+      headingText,
+      clickButton(running ? "Running…" : "Run Node HTTP example", runExample, {
+        disabled: running || !localNodeAdmin()
+      })
+    );
+    box.append(heading);
+    if (!localNodeAdmin()) {
+      box.append(el("p", "platform-explorer-alert",
+        "Live execution requires local Node Central Admin at http://127.0.0.1:3000/. The diagram and source links are still readable here."));
+    }
+    if (feedback) box.append(el("p", "platform-explorer-feedback", feedback));
+    if (evidence) {
+      box.append(el("p", "platform-explorer-result",
+        "Node: " + evidence.outcome.toUpperCase() + " · " + evidence.totalMs +
+        " ms · cleanup " + evidence.cleanup + " · " +
+        evidence.steps.filter((step) => step.outcome === "pass").length +
+        "/" + evidence.steps.length + " steps passed"));
+    }
+
+    if (!trace.length) {
+      box.append(el("p", "platform-explorer-muted", running ? "Contacting local Node backend…" :
+        "No example run yet. A reusable workspace and retained job-history records may be created."));
+    } else {
+      const list = el("div", "platform-explorer-trace-list");
+      for (const step of trace) {
+        const node = el("div", "platform-explorer-trace-item");
+        const top = el("div", "platform-explorer-trace-top");
+        top.append(
+          el("span", "platform-explorer-step-status " + step.outcome, step.outcome.toUpperCase()),
+          el("strong", "", step.label),
+          el("small", "", step.durationMs + " ms")
+        );
+        node.append(top, el("code", "", step.operation), el("p", "", step.detail));
+        const owners = el("div", "platform-explorer-trace-owners");
+        for (const key of step.layerKeys) {
+          const layer = getPlatformLayer(key);
+          owners.append(clickButton(layer.title, () => {
+            selected = key;
+            render();
+          }, { secondary: selected !== key }));
+        }
+        node.append(owners);
+        list.append(node);
+      }
+      box.append(list);
+    }
+    box.append(el("p", "platform-explorer-footnote",
+      "Timings are diagnostic, not benchmarks. Default Node worker handlers do not perform real content extraction. " +
+      "The Experiment Lab compares independently stored backend implementations."));
+    return box;
+  }
+
+  function render() {
+    root.replaceChildren();
+    root.append(renderHeader(), renderDiagram(), renderIntro(),
+      renderNavigation(), renderLayer(), renderTrace());
+  }
+
+  render();
+  return {
+    render,
+    selectLayer: (key) => {
+      if (!getPlatformLayer(key)) throw new Error("Unknown layer.");
+      selected = key;
+      render();
+    },
+    selectedLayer: () => selected,
+    getEvidence: () => evidence,
+    runExample
+  };
+}

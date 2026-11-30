@@ -16,6 +16,15 @@ The template has been translated into a small working platform starter. The impl
 - the Electron desktop host lives in `apps/hosts/electron`
 - the browser API client lives in `apps/hosts/shared/public/apiClient.js`
 
+![Shared platform implementation map](../apps/hosts/admin/public/diagrams/shared-platform-overview.svg)
+
+The introductory figure distinguishes the common HTTP contract from the
+in-process JavaScript platform directly consumed by Node. The Spring Boot,
+ASP.NET Core and Python backends implement equivalent contracts independently:
+they do not import the JavaScript service and do not automatically share one
+database. See [Shared Platform Explorer](shared-platform-explorer.md) for a
+layer-by-layer source map, runnable checks and an opt-in Node API example.
+
 ## Shared Business Platform
 
 The shared platform owns business concepts such as workspaces, documents, document status, tags, and processing jobs. It does not depend on Express, databases, file systems, browsers, or UI frameworks.

@@ -1,6 +1,7 @@
 import { createPlatformApi, platformApi } from "/shared/apiClient.js";
 import { createSetupWizard } from "/admin/setupWizard.js";
 import { createRuntimeExperimentLab } from "/admin/runtimeExperimentLab.js";
+import { createSharedPlatformExplorer } from "/admin/sharedPlatformExplorer.js";
 
 const state = {
   workspaces: [],
@@ -148,6 +149,20 @@ const setupWizard = createSetupWizard({
 const runtimeExperimentLab = createRuntimeExperimentLab({
   root: document.querySelector("#runtimeExperimentLab"),
   createApi: createPlatformApi
+});
+
+const sharedPlatformExplorer = createSharedPlatformExplorer({
+  root: document.querySelector("#sharedPlatformExplorer"),
+  createApi: createPlatformApi,
+  onOpenSetup: () => {
+    state.activeCentralSection = "setup";
+    renderCentralView();
+    runAction(() => setupWizard.refresh());
+  },
+  onOpenExperiments: () => {
+    state.activeCentralSection = "experiment";
+    renderCentralView();
+  }
 });
 
 elements.workspaceForm.addEventListener("submit", async (event) => {
