@@ -6,7 +6,7 @@ export const MODULE_EXAMPLES = Object.freeze([
   {
     key: "overview",
     title: "Compose a business platform",
-    input: "Node backend starts with an injected repository and worker queue.",
+    input: "Create a document in the DZONE Runtime Experiment Lab workspace using the Node backend.",
     observed: "The HTTP adapter calls DocumentService through a platform instance.",
     significance: "Application behavior is composed without coupling the service to HTTP or SQLite.",
     source: "packages/platform/src/createPlatform.js",
@@ -27,7 +27,7 @@ export const MODULE_EXAMPLES = Object.freeze([
   {
     key: "domain",
     title: "Validate a document status",
-    input: 'status = "review" (allowed); status = "pending" (not allowed)',
+    input: 'The document starts as "draft", then is updated to "review"; "pending" is not a valid status.',
     observed: '"review" is accepted; an unknown status is rejected by DocumentService.',
     significance: "The rule lives in business-facing modules rather than in a browser component.",
     source: "packages/platform/src/domain.js",
@@ -48,7 +48,7 @@ export const MODULE_EXAMPLES = Object.freeze([
   {
     key: "service",
     title: "Create a validated document",
-    input: 'createDocument({ workspaceId, title: "Plan", status: "draft" })',
+    input: 'createDocument({ workspaceId, title: "Runtime Lab <id>", status: "draft" })',
     observed: "The service checks the workspace and title, validates status, creates an ID, and delegates persistence.",
     significance: "Business orchestration remains separate from the backend controller.",
     source: "packages/platform/src/services/documentService.js",
@@ -66,7 +66,7 @@ export const MODULE_EXAMPLES = Object.freeze([
   {
     key: "contract",
     title: "Call the same workspace operation",
-    input: "POST /workspaces with a JSON name and optional description.",
+    input: 'POST /workspaces with name "DZONE Runtime Experiment Lab" (when that fixture is absent).',
     observed: "The shared browser client invokes the HTTP route through a contract-named operation.",
     significance: "The external operation can remain stable while the server implementation changes.",
     source: "apps/hosts/shared/public/apiClient.js",
@@ -87,7 +87,7 @@ export const MODULE_EXAMPLES = Object.freeze([
   {
     key: "repository",
     title: "Replace a persistence adapter",
-    input: "Select an in-memory repository for tests or SQLite for the local Node server.",
+    input: "Write a document through the Node service, read its updated title and review state back from SQLite.",
     observed: "Both adapters implement the operations expected by DocumentService.",
     significance: "The application service does not need SQL statements or filesystem APIs.",
     source: "packages/platform/src/createPlatform.js",
@@ -105,7 +105,7 @@ export const MODULE_EXAMPLES = Object.freeze([
   {
     key: "worker",
     title: "Move a queued job through its lifecycle",
-    input: 'processDocument(documentId, "extract-text")',
+    input: 'POST /documents/{id}/process with { "type": "extract-text" } for the newly created document.',
     observed: "JobWorker changes a queued job to running, invokes the handler, and records completion or failure.",
     significance: "Job lifecycle is distinct from producing a useful extraction result.",
     source: "packages/platform/src/workers/jobWorker.js",
@@ -126,7 +126,7 @@ export const MODULE_EXAMPLES = Object.freeze([
   {
     key: "hosts",
     title: "Use one API client from different hosts",
-    input: "The Web host and Central Admin call the same HTTP contract.",
+    input: "A second HTTP client reads the document after the first client updates it to review.",
     observed: "A client created with a backend URL exposes the same workspace, document and job operations.",
     significance: "UI shells can change without rewriting the document API.",
     source: "apps/hosts/admin/public/app.js",
@@ -145,7 +145,7 @@ export const MODULE_EXAMPLES = Object.freeze([
   {
     key: "backends",
     title: "Expose equivalent health operations",
-    input: "GET /health on Spring Boot, Node, ASP.NET Core or Python.",
+    input: "Before creating documents, the Experiment Lab calls GET /health and verifies the selected runtime identity.",
     observed: "Each backend responds with its runtime identity and health state.",
     significance: "The external contract stays recognizable across distinct backend languages.",
     source: "apps/backends/spring/src/main/java/com/dzone/platform/PlatformController.java",
