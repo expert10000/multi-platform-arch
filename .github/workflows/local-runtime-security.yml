@@ -20,7 +20,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Check browser wizard syntax
-        run: node --check apps/hosts/admin/public/setupWizard.js && node --check apps/hosts/admin/public/app.js
+      - name: Check browser modules
+        run: |
+          node --check apps/hosts/admin/public/setupWizard.js
+          node --check apps/hosts/admin/public/runtimeExperimentCore.js
+          node --check apps/hosts/admin/public/runtimeExperimentLab.js
+          node --check apps/hosts/admin/public/app.js
       - name: Verify protected runtime endpoints and existing Node flows
-        run: node --test tests/localRuntimeSecurity.test.js tests/server.test.js tests/contractCoverage.test.js tests/webClient.test.js tests/setupWizard.test.js
+        run: node --test tests/localRuntimeSecurity.test.js tests/server.test.js tests/contractCoverage.test.js tests/webClient.test.js tests/setupWizard.test.js tests/runtimeExperiment.test.js tests/runtimeExperimentPython.test.js
