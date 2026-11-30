@@ -248,6 +248,14 @@ export function createSharedPlatformExplorer({
       map.append(button);
     }
     section.append(map);
+    const demoCommand = el("div", "platform-explorer-example-exercise");
+    demoCommand.append(
+      el("strong", "", "Verify the implemented document application's modules end to end"),
+      el("p", "", "Run a safe local example using a temporary SQLite database, real DocumentService, an injected test job handler, and the Node HTTP adapter. It does not install software or access your normal workspace data."),
+      el("code", "", "npm run demo:platform"),
+      clickButton("Copy demo command", () => copyCommand("npm run demo:platform"), { secondary: true })
+    );
+    section.append(demoCommand);
     section.append(el("p", "platform-explorer-footnote",
       "This flow is a logical explanation of code responsibilities. Live HTTP evidence is displayed separately; it is not an instrumented internal call trace."
     ));
