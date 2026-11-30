@@ -25,6 +25,8 @@ jobs:
           node --check apps/hosts/admin/public/setupWizard.js
           node --check apps/hosts/admin/public/runtimeExperimentCore.js
           node --check apps/hosts/admin/public/runtimeExperimentLab.js
+          node --check apps/hosts/admin/public/sharedPlatformModel.js
+          node --check apps/hosts/admin/public/sharedPlatformExplorer.js
           node --check apps/hosts/admin/public/app.js
       - name: Verify protected runtime endpoints and existing Node flows
-        run: node --test tests/localRuntimeSecurity.test.js tests/server.test.js tests/contractCoverage.test.js tests/webClient.test.js tests/setupWizard.test.js tests/runtimeExperiment.test.js tests/runtimeExperimentPython.test.js
+        run: node --test tests/localRuntimeSecurity.test.js tests/server.test.js tests/contractCoverage.test.js tests/webClient.test.js tests/setupWizard.test.js tests/runtimeExperiment.test.js tests/runtimeExperimentPython.test.js tests/sharedPlatformExplorer.test.js

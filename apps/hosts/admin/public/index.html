@@ -18,11 +18,16 @@
     <main class="central-shell">
       <nav class="central-tabs" id="centralTabs" role="tablist" aria-label="Central admin sections">
         <button class="central-tab active" type="button" role="tab" aria-selected="true" data-central-section="runtime">Runtime Admin</button>
+        <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="platform">Shared Platform</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="setup">Local Setup</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="workspaces">Workspace Data</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="flow">Document Flow</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="experiment">Experiment Lab</button>
       </nav>
+
+      <section class="central-view" data-central-view="platform" role="tabpanel" hidden>
+        <section class="panel platform-explorer-shell" id="sharedPlatformExplorer" aria-label="Shared Platform Explorer"></section>
+      </section>
 
       <section class="central-view active" data-central-view="runtime" role="tabpanel">
         <section class="panel platform-map" aria-label="Platform architecture">
