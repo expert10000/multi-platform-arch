@@ -1278,6 +1278,9 @@ function contentTypeFor(filePath) {
   if (extension === ".png") {
     return "image/png";
   }
+  if (extension === ".svg") {
+    return "image/svg+xml";
+  }
   return "application/octet-stream";
 }
 
