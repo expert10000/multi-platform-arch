@@ -19,7 +19,7 @@ export const PLATFORM_LAYERS = Object.freeze([
     key: "domain",
     title: "Domain model",
     subtitle: "Business vocabulary and validation boundaries",
-    description: "Domain helpers define document statuses, supported job types, ID creation and timestamps. DocumentService enforces required titles, valid status transitions and normalized tags.",
+    description: "Domain helpers define document statuses, supported job types, ID creation and timestamps. DocumentService enforces required titles, allowed status values and normalized tags.",
     responsible: ["Define allowed document and job states", "Keep identifiers and timestamps independent of HTTP", "Support business validation in application operations"],
     limitation: "domain.js is not a complete cross-language domain library; Java, C# and Python maintain their own equivalent models.",
     files: ["packages/platform/src/domain.js", "packages/platform/src/services/documentService.js"],
@@ -133,7 +133,7 @@ export function layerEvidence(key, evidence) {
   if (!getPlatformLayer(key)) throw new Error("Unknown platform layer.");
   const matched = (evidence?.steps || [])
     .map(mapTraceStep)
-    .filter((step) => step.layerKeys.includes(key));
+    .filter((step) => key === "overview" || step.layerKeys.includes(key));
   return {
     key,
     steps: matched,
