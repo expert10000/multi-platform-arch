@@ -22,7 +22,8 @@ builder.Services.AddCors(options =>
     });
 });
 
-builder.Services.AddSingleton<PlatformStore>();
+builder.Services.AddSingleton<IPlatformRepository, InMemoryPlatformRepository>();
+builder.Services.AddSingleton<DocumentService>();
 builder.Services.AddHostedService<JobWorker>();
 
 var app = builder.Build();
@@ -56,26 +57,26 @@ app.MapMethods("/{*path}", new[] { "OPTIONS" }, (HttpContext context) =>
 
 app.MapGet("/health", () => new Health(true, "aspnet-core"));
 
-app.MapGet("/workspaces", (PlatformStore store) => store.ListWorkspaces());
-app.MapPost("/workspaces", (CreateWorkspaceInput input, PlatformStore store) =>
-    Results.Created("/workspaces", store.CreateWorkspace(input)));
-app.MapGet("/workspaces/{id}", (string id, PlatformStore store) => store.GetWorkspace(id));
+app.MapGet("/workspaces", (DocumentService service) => service.ListWorkspaces());
+app.MapPost("/workspaces", (CreateWorkspaceInput input, DocumentService service) =>
+    Results.Created("/workspaces", service.CreateWorkspace(input)));
+app.MapGet("/workspaces/{id}", (string id, DocumentService service) => service.GetWorkspace(id));
 
-app.MapGet("/documents", (string workspaceId, PlatformStore store) => store.ListDocuments(workspaceId));
-app.MapPost("/documents", (CreateDocumentInput input, PlatformStore store) =>
-    Results.Created("/documents", store.CreateDocument(input)));
-app.MapGet("/documents/{id}", (string id, PlatformStore store) => store.GetDocument(id));
-app.MapPut("/documents/{id}", (string id, UpdateDocumentInput input, PlatformStore store) =>
-    store.UpdateDocument(id, input));
-app.MapDelete("/documents/{id}", (string id, PlatformStore store) =>
+app.MapGet("/documents", (string workspaceId, DocumentService service) => service.ListDocuments(workspaceId));
+app.MapPost("/documents", (CreateDocumentInput input, DocumentService service) =>
+    Results.Created("/documents", service.CreateDocument(input)));
+app.MapGet("/documents/{id}", (string id, DocumentService service) => service.GetDocument(id));
+app.MapPut("/documents/{id}", (string id, UpdateDocumentInput input, DocumentService service) =>
+    service.UpdateDocument(id, input));
+app.MapDelete("/documents/{id}", (string id, DocumentService service) =>
 {
-    store.DeleteDocument(id);
+    service.DeleteDocument(id);
     return Results.NoContent();
 });
 
-app.MapPost("/documents/{id}/file", async (string id, HttpRequest request, PlatformStore store) =>
+app.MapPost("/documents/{id}/file", async (string id, HttpRequest request, DocumentService service) =>
 {
-    var document = store.GetDocument(id);
+    var document = service.GetDocument(id);
     using var memory = new MemoryStream();
     await request.Body.CopyToAsync(memory);
     var content = memory.ToArray();
@@ -96,16 +97,16 @@ app.MapPost("/documents/{id}/file", async (string id, HttpRequest request, Platf
     Directory.CreateDirectory(directory);
     await File.WriteAllBytesAsync(Path.Combine(directory, SafeFileName(fileName)), content);
 
-    var updated = store.AttachDocumentFile(id, fileName, mimeType, content.Length);
-    var job = store.ProcessDocument(id, "extract-text");
+    var updated = service.AttachDocumentFile(id, fileName, mimeType, content.Length);
+    var job = service.ProcessDocument(id, "extract-text");
     return Results.Accepted(value: new UploadDocumentFileResult(updated, job));
 });
 
-app.MapPost("/documents/{id}/process", (string id, ProcessDocumentInput? input, PlatformStore store) =>
-    Results.Accepted(value: store.ProcessDocument(id, input?.Type)));
+app.MapPost("/documents/{id}/process", (string id, ProcessDocumentInput? input, DocumentService service) =>
+    Results.Accepted(value: service.ProcessDocument(id, input?.Type)));
 
-app.MapGet("/jobs", (string? documentId, PlatformStore store) => store.ListJobs(documentId));
-app.MapGet("/jobs/{id}", (string id, PlatformStore store) => store.GetJob(id));
+app.MapGet("/jobs", (string? documentId, DocumentService service) => service.ListJobs(documentId));
+app.MapGet("/jobs/{id}", (string id, DocumentService service) => service.GetJob(id));
 
 app.MapPost("/runtime/backends/aspnet-core/open", (HttpRequest request) =>
     Results.Accepted(value: new RuntimeHostLaunchResult("aspnet-core-backend", "running", RequestBaseUrl(request))));
@@ -214,185 +215,17 @@ static string SafeFileName(string value)
     return string.IsNullOrWhiteSpace(sanitized) ? "upload.bin" : sanitized;
 }
 
-sealed class PlatformStore
-{
-    private static readonly HashSet<string> Statuses = ["draft", "review", "approved", "archived"];
-    private static readonly HashSet<string> JobTypes = ["extract-text", "thumbnail", "summarize", "index-search"];
-    private readonly ConcurrentDictionary<string, Workspace> workspaces = new();
-    private readonly ConcurrentDictionary<string, Document> documents = new();
-    private readonly ConcurrentDictionary<string, ProcessingJob> jobs = new();
-
-    public IEnumerable<Workspace> ListWorkspaces() => workspaces.Values.OrderBy(workspace => workspace.CreatedAt);
-
-    public Workspace CreateWorkspace(CreateWorkspaceInput input)
-    {
-        var workspace = new Workspace(PlatformText.CreateId("workspace"), PlatformText.Require(input.Name, "Workspace name"), PlatformText.Optional(input.Description), DateTimeOffset.UtcNow);
-        workspaces[workspace.Id] = workspace;
-        return workspace;
-    }
-
-    public Workspace GetWorkspace(string id)
-    {
-        if (!workspaces.TryGetValue(id, out var workspace))
-        {
-            throw new ApiException(StatusCodes.Status404NotFound, $"Workspace '{id}' was not found.");
-        }
-        return workspace;
-    }
-
-    public IEnumerable<Document> ListDocuments(string workspaceId)
-    {
-        GetWorkspace(PlatformText.Require(workspaceId, "workspaceId"));
-        return documents.Values
-            .Where(document => document.WorkspaceId == workspaceId)
-            .OrderByDescending(document => document.UpdatedAt);
-    }
-
-    public Document CreateDocument(CreateDocumentInput input)
-    {
-        var workspaceId = PlatformText.Require(input.WorkspaceId, "Workspace id");
-        GetWorkspace(workspaceId);
-        var status = string.IsNullOrWhiteSpace(input.Status) ? "draft" : input.Status;
-        ValidateStatus(status);
-        var now = DateTimeOffset.UtcNow;
-        var document = new Document(
-            PlatformText.CreateId("document"),
-            workspaceId,
-            PlatformText.Require(input.Title, "Document title"),
-            status,
-            NormalizeTags(input.Tags),
-            now,
-            now
-        );
-        documents[document.Id] = document;
-        return document;
-    }
-
-    public Document GetDocument(string id)
-    {
-        if (!documents.TryGetValue(id, out var document))
-        {
-            throw new ApiException(StatusCodes.Status404NotFound, $"Document '{id}' was not found.");
-        }
-        return document;
-    }
-
-    public Document UpdateDocument(string id, UpdateDocumentInput input)
-    {
-        var existing = GetDocument(id);
-        var status = string.IsNullOrWhiteSpace(input.Status) ? existing.Status : input.Status;
-        ValidateStatus(status);
-        var updated = existing with
-        {
-            Title = input.Title is null ? existing.Title : PlatformText.Require(input.Title, "Document title"),
-            Status = status,
-            Tags = input.Tags is null ? existing.Tags : NormalizeTags(input.Tags),
-            UpdatedAt = DateTimeOffset.UtcNow
-        };
-        documents[id] = updated;
-        return updated;
-    }
-
-    public void DeleteDocument(string id)
-    {
-        GetDocument(id);
-        documents.TryRemove(id, out _);
-        foreach (var job in jobs.Values.Where(job => job.DocumentId == id))
-        {
-            jobs.TryRemove(job.Id, out _);
-        }
-    }
-
-    public Document AttachDocumentFile(string id, string fileName, string mimeType, long size)
-    {
-        var existing = GetDocument(id);
-        var updated = existing with
-        {
-            FileName = PlatformText.Require(fileName, "File name"),
-            MimeType = PlatformText.Require(mimeType, "MIME type"),
-            Size = size,
-            FileStoredAt = DateTimeOffset.UtcNow,
-            UpdatedAt = DateTimeOffset.UtcNow
-        };
-        documents[id] = updated;
-        return updated;
-    }
-
-    public ProcessingJob ProcessDocument(string documentId, string? type)
-    {
-        GetDocument(documentId);
-        var jobType = string.IsNullOrWhiteSpace(type) ? "extract-text" : type;
-        if (!JobTypes.Contains(jobType))
-        {
-            throw new ApiException(StatusCodes.Status400BadRequest, $"Unsupported processing job type '{jobType}'.");
-        }
-        var job = new ProcessingJob(PlatformText.CreateId("job"), documentId, jobType, "queued", DateTimeOffset.UtcNow);
-        jobs[job.Id] = job;
-        return job;
-    }
-
-    public IEnumerable<ProcessingJob> ListJobs(string? documentId)
-    {
-        if (!string.IsNullOrWhiteSpace(documentId))
-        {
-            GetDocument(documentId);
-        }
-        return jobs.Values
-            .Where(job => string.IsNullOrWhiteSpace(documentId) || job.DocumentId == documentId)
-            .OrderByDescending(job => job.CreatedAt);
-    }
-
-    public ProcessingJob GetJob(string id)
-    {
-        if (!jobs.TryGetValue(id, out var job))
-        {
-            throw new ApiException(StatusCodes.Status404NotFound, $"Job '{id}' was not found.");
-        }
-        return job;
-    }
-
-    public ProcessingJob? NextQueuedJob()
-    {
-        return jobs.Values
-            .Where(job => job.Status == "queued")
-            .OrderBy(job => job.CreatedAt)
-            .FirstOrDefault();
-    }
-
-    public void UpdateJobStatus(string id, string status)
-    {
-        jobs.AddOrUpdate(id, key => throw new ApiException(StatusCodes.Status404NotFound, $"Job '{key}' was not found."), (_, job) => job with { Status = status });
-    }
-
-    private static IReadOnlyList<string> NormalizeTags(IReadOnlyList<string>? tags)
-    {
-        if (tags is null)
-        {
-            return [];
-        }
-        return tags.Select(tag => PlatformText.Require(tag, "Tag")).Distinct().ToList();
-    }
-
-    private static void ValidateStatus(string status)
-    {
-        if (!Statuses.Contains(status))
-        {
-            throw new ApiException(StatusCodes.Status400BadRequest, $"Unsupported document status '{status}'.");
-        }
-    }
-}
-
-sealed class JobWorker(PlatformStore store) : BackgroundService
+sealed class JobWorker(IPlatformRepository repository) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            var job = store.NextQueuedJob();
+            var job = repository.NextQueuedJob();
             if (job is not null)
             {
-                store.UpdateJobStatus(job.Id, "running");
-                store.UpdateJobStatus(job.Id, "completed");
+                repository.UpdateJobStatus(job.Id, "running");
+                repository.UpdateJobStatus(job.Id, "completed");
             }
             await Task.Delay(250, stoppingToken);
         }
