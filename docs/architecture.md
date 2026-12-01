@@ -31,6 +31,15 @@ The shared platform owns business concepts such as workspaces, documents, docume
 
 The `DocumentService` coordinates validation, repositories, and workers. It does not know whether the repository stores data in memory, SQLite, PostgreSQL, SQL Server, or a remote service.
 
+## Equivalent business-service boundaries across runtimes
+
+Node directly composes the reusable JavaScript `DocumentService`. The Java,
+C# and Python backends also expose an explicit `DocumentService` with a
+repository port, implemented independently in their respective languages.
+They are **architecturally comparable**, not a single shared source library.
+For the source map and compile/HTTP evidence see
+[Cross-runtime DocumentService boundaries](cross-runtime-document-services.md).
+
 ## Contracts
 
 The API boundary is described in `contracts/openapi.yaml`. Backends should implement that contract, and clients should consume it through generated DTOs or client SDKs in a larger production version.
