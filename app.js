@@ -1,0 +1,288 @@
+import snapshot from "./snapshot.js";
+
+const { root, commit, ref, layers, flows, runtimes, snippets, context } = snapshot;
+const views = [
+  ["mapa", "Mapa architektury", "▦"],
+  ["przeplyw", "Przepływ dokumentu", "⇥"],
+  ["runtime", "Porównanie runtime’ów", "▥"],
+];
+const view = document.querySelector("#view");
+const nav = document.querySelector("#views");
+const byKey = (items, key) => items.find((item) => item.key === key);
+const blob = (path, lines = "") => root + "/blob/" + commit + "/" + path + (lines ? "#" + lines : "");
+const sourceUrl = (snippet) => blob(snippet.path, "L" + snippet.start + "-L" + snippet.end);
+const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const external = (url, label, css = "text-link") => `<a class="${css}" href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}</a>`;
+const route = (section, item, runtime) => "#" + [section, item, runtime].join("/");
+const routeLink = (section, item, runtime, content, css, selected = false) =>
+  `<a class="${css}" data-route href="${route(section, item, runtime)}"${selected ? ' aria-current="true"' : ""}>${content}</a>`;
+
+let state;
+let activeSource;
+let pendingFocus;
+
+function readRoute() {
+  const [section, item, runtimeKey] = location.hash.slice(1).split("/");
+  const runtime = byKey(runtimes, runtimeKey) ?? runtimes[0];
+  return {
+    section: views.some(([key]) => key === section) ? section : "mapa",
+    layer: byKey(layers, item) ?? layers[0],
+    flow: byKey(flows, item) ?? flows[0],
+    runtime,
+  };
+}
+
+function runtimeSelector(section, item, runtime) {
+  return `<div class="runtime-picker" role="group" aria-label="Wybierz runtime">
+    ${runtimes.map((candidate) => routeLink(section, item, candidate.key, esc(candidate.name), "runtime-option", candidate === runtime)).join("")}
+  </div>`;
+}
+
+function layerNode(layer, runtime, selected) {
+  const content = `<span class="layer-icon" aria-hidden="true">${layer.icon}</span>
+    <span><strong>${layer.title}</strong><small>${layer.short}</small></span><code>${layer.file}</code>`;
+  return routeLink("mapa", layer.key, runtime.key, content, "layer-node tone-" + layer.key, selected === layer);
+}
+
+function architectureMap({ layer, runtime }) {
+  const contract = byKey(layers, "kontrakt");
+  return `<section class="panel dark architecture" aria-labelledby="map-heading">
+    <div class="panel-top">
+      <div><p class="kicker">ARCHITEKTURA</p><h2 id="map-heading">Gdzie znajduje się wspólna logika?</h2></div>
+      <a class="diagram-link" href="./repo-architecture.svg" target="_blank" rel="noopener">Diagram z repozytorium (SVG)</a>
+    </div>
+    <div class="architecture-graph" aria-label="Hosty korzystają z jednego kontraktu HTTP. Node.js składa pakiet JavaScript. Trzy pozostałe runtime’y implementują kontrakt osobno.">
+      <div class="graph-hosts">
+        <span class="graph-label">HOSTY</span>
+        <span>Web</span><span>Central Admin</span><span>Electron</span><span>.NET Desktop / MAUI</span>
+      </div>
+      <div class="wire wire-one" aria-hidden="true"></div>
+      ${layerNode(contract, runtime, layer)}
+      <div class="wire wire-split" aria-hidden="true"><i></i><i></i></div>
+      <div class="graph-branches">
+        <div class="graph-group graph-js">
+          <div class="group-label"><strong>Node.js</strong><small>Pakiet JavaScript</small></div>
+          <div class="js-sequence">
+            ${["serwis", "domena", "repozytoria"].map((key) => layerNode(byKey(layers, key), runtime, layer)).join("")}
+          </div>
+        </div>
+        <div class="graph-group graph-native">
+          <div class="group-label"><strong>Osobne backendy</strong><small>Ten sam interfejs HTTP</small></div>
+          ${runtimes.slice(1).map((item) => routeLink("runtime", "porownanie", item.key, `<strong>${item.name}</strong><code>:${item.port}</code>`, "native-node")).join("")}
+        </div>
+      </div>
+    </div>
+    <p class="diagram-note"><span class="legend-line" aria-hidden="true"></span> Granice i zależności w kodzie. Wybierz element, aby otworzyć jego implementację.</p>
+  </section>`;
+}
+
+function syntax(line) {
+  const pattern = /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`)|(\/\/.*|#.*)|(\b(?:const|let|return|async|await|function|class|export|import|if|else|throw|new|def|with|for|public|private|static|var|null|None|true|false)\b)|(\b\d+\b)/g;
+  let previous = 0;
+  let result = "";
+  for (const match of line.matchAll(pattern)) {
+    const [token, string, comment, keyword] = match;
+    const css = string ? "tok-string" : comment ? "tok-comment" : keyword ? "tok-keyword" : "tok-number";
+    result += esc(line.slice(previous, match.index)) + `<span class="${css}">${esc(token)}</span>`;
+    previous = match.index + token.length;
+  }
+  return result + esc(line.slice(previous));
+}
+
+function sourceCard(key) {
+  const snippet = snippets[key];
+  const lines = snippet.code.split("\n");
+  return `<div class="code-card">
+    <div class="code-head"><strong>${esc(snippet.path.split("/").at(-1))}</strong><span>Linie ${snippet.start}–${snippet.end}</span></div>
+    <pre tabindex="0" aria-label="${esc(snippet.title)}"><code>${lines.map((line, i) => `<span class="code-line"><span class="line-no" aria-hidden="true">${snippet.start + i}</span><span>${syntax(line)}</span></span>`).join("\n")}</code></pre>
+  </div>
+  <div class="source-row"><span class="source-path">${esc(snippet.path)}</span>${external(sourceUrl(snippet), "Kod na GitHubie")}</div>`;
+}
+
+function evidenceControls(keys) {
+  return `<div class="example-picker" role="group" aria-label="Fragmenty kodu">
+    ${keys.map((key) => `<button class="example-option" type="button" data-source="${key}" aria-pressed="${key === keys[0]}">${esc(snippets[key].title)}</button>`).join("")}
+  </div>
+  <div id="excerpt" class="excerpt">${sourceCard(keys[0])}</div>`;
+}
+
+function inspectLayer({ layer, runtime }) {
+  const flow = byKey(flows, layer.flow);
+  const implementation = layer.source[runtime.key];
+  const keys = layer.key === "kontrakt" ? [...layer.shared, ...implementation] : [...implementation, ...layer.shared];
+  return `<section class="panel inspector" aria-labelledby="inspect-heading">
+    <div class="inspector-head">
+      <span class="inspect-icon tone-${layer.key}" aria-hidden="true">${layer.icon}</span>
+      <div><p class="kicker">IMPLEMENTACJA</p><h2 id="inspect-heading">${layer.title}</h2></div>
+    </div>
+    <p class="explanation">${layer.detail}</p>
+    <p class="concrete">${layer.example}</p>
+    ${runtimeSelector("mapa", layer.key, runtime)}
+    ${evidenceControls(keys)}
+    <div class="panel-actions">
+      ${routeLink("przeplyw", flow.key, runtime.key, "Krok przepływu · " + flow.title, "action")}
+      ${routeLink("runtime", "porownanie", runtime.key, "Porównaj runtime’y", "subtle-action")}
+    </div>
+  </section>`;
+}
+
+function flowMap({ flow, runtime }) {
+  return `<section class="panel dark flow-panel" aria-labelledby="flow-heading">
+    <div class="panel-top"><div><p class="kicker">SCENARIUSZ HTTP</p><h2 id="flow-heading">Jeden cykl życia dokumentu</h2></div></div>
+    <p class="diagram-note compact">Po sprawdzeniu health i znalezieniu workspace Lab wykonuje poniższe kroki na wybranym backendzie.</p>
+    <ol class="flow-sequence">
+      ${flows.map((step) => `<li>${routeLink("przeplyw", step.key, runtime.key, `<span class="flow-symbol" aria-hidden="true">${step.symbol}</span>
+        <span><strong>${step.title}</strong><code>${step.method} ${step.path}</code></span>
+        <span class="flow-status">${step.status.split(" ")[0]}</span>`, "flow-node", step === flow)}</li>`).join("")}
+    </ol>
+    <p class="diagram-note">Kroki odwzorowują lokalny Runtime Experiment Lab. Tutaj można prześledzić kod i oczekiwane odpowiedzi.</p>
+  </section>`;
+}
+
+function inspectFlow({ flow, runtime }) {
+  const keys = [...flow.shared, ...flow.source[runtime.key]];
+  return `<section class="panel inspector" aria-labelledby="flow-inspect-heading">
+    <div class="inspector-head">
+      <span class="inspect-icon tone-kontrakt" aria-hidden="true">${flow.symbol}</span>
+      <div><p class="kicker">KROK SCENARIUSZA</p><h2 id="flow-inspect-heading">${flow.title}</h2></div>
+    </div>
+    <div class="http-route"><code>${flow.method} ${flow.path}</code><span>HTTP ${flow.status}</span></div>
+    <p class="explanation">${flow.detail}</p>
+    <p class="concrete"><strong>Warunek zaliczenia</strong> ${flow.check}</p>
+    ${flow.sample ? `<details class="payload"><summary>Przykładowe żądanie JSON</summary><pre><code>${esc(JSON.stringify(flow.sample, null, 2))}</code></pre></details>` : ""}
+    ${runtimeSelector("przeplyw", flow.key, runtime)}
+    ${evidenceControls(keys)}
+    <div class="relations"><p class="kicker">POWIĄZANE CZĘŚCI PLATFORMY</p>
+      <div>${flow.layers.map((key) => routeLink("mapa", key, runtime.key, byKey(layers, key).title, "relation tone-" + key)).join("")}</div>
+    </div>
+  </section>`;
+}
+
+function proof(runtime) {
+  return `<span class="proof ${runtime.verified ? "verified" : "source-only"}">${runtime.proof}</span>`;
+}
+
+function runtimeComparison({ runtime }) {
+  const rows = [
+    ["Adapter HTTP", (item) => esc(item.transport)],
+    ["Logika dokumentu", (item) => `<code>${item.model}</code><small>${item.key === "node" ? "Pakiet współdzielony w JS" : "Implementacja własna"}</small>`],
+    ["Metadane", (item) => esc(item.storage)],
+    ["Pliki", (item) => `<code>${item.files}</code>`],
+    ["Adres lokalny Lab", (item) => `<code>127.0.0.1:${item.port}</code>`],
+    ["Wynik testów lokalnych", (item) => proof(item)],
+  ];
+  return `<section class="panel compare" aria-labelledby="compare-heading">
+    <div class="compare-intro">
+      <div><p class="kicker">CZTERY IMPLEMENTACJE</p><h2 id="compare-heading">Wspólny kontrakt, osobne magazyny</h2></div>
+      <span class="compare-label">OpenAPI 3.1 · API 0.1.0</span>
+    </div>
+    <div class="table-wrap" tabindex="0" aria-label="Tabela porównawcza runtime’ów, przewijana poziomo">
+      <table>
+        <thead><tr><th scope="col">Obszar</th>${runtimes.map((item) =>
+          `<th scope="col" class="${item === runtime ? "column-selected" : ""}">${routeLink("runtime", "porownanie", item.key, item.name, "column-link", item === runtime)}</th>`).join("")}</tr></thead>
+        <tbody>${rows.map(([label, cell]) => `<tr><th scope="row">${label}</th>${runtimes.map((item) => `<td class="${item === runtime ? "column-selected" : ""}">${cell(item)}</td>`).join("")}</tr>`).join("")}</tbody>
+      </table>
+    </div>
+    <p class="compare-note"><strong>Zakres sprawdzenia.</strong> Na Linuksie przeszły 64 z 67 testów repozytorium, w tym scenariusze HTTP dla Node.js i Pythona. Pominięto testy wymagające Maven, .NET SDK i PowerShell. Każdy backend obsługuje dokumenty we własnym magazynie. Przełączenie runtime’u oznacza uruchomienie scenariusza na innej instancji z jej własnym zestawem danych.</p>
+  </section>
+  <section class="panel runtime-detail" aria-labelledby="runtime-heading">
+    <div class="runtime-text">
+      <p class="kicker">${runtime.cue} · PORT ${runtime.port}</p>
+      <h2 id="runtime-heading">${runtime.name}</h2>
+      <p>${runtime.shared}</p>
+      ${runtimeSelector("runtime", "porownanie", runtime)}
+      <div class="command"><code>${runtime.start}</code><button type="button" data-copy="${runtime.start}">Kopiuj</button></div>
+      <span class="copy-status" role="status"></span>
+      <div class="panel-actions">
+        ${routeLink("przeplyw", "create", runtime.key, "Otwórz przepływ", "action")}
+        ${external(blob(runtime.test), "Test w repozytorium")}
+      </div>
+    </div>
+    <div class="runtime-code">${evidenceControls(runtime.source)}</div>
+  </section>`;
+}
+
+function renderContext() {
+  const [wizard, lab] = context;
+  document.querySelector("#context").innerHTML = `
+    <article class="context-card">
+      <p class="kicker">PRZYGOTOWANIE</p><h3>${wizard.name}</h3>
+      <ol class="phases"><li>Start</li><li>Tools</li><li>Launch</li><li>Verify</li></ol>
+      <p>W lokalnym Central Admin kreator sprawdza wymagania. Instalacja narzędzi i uruchomienie wybranego procesu wymagają osobnych potwierdzeń. Python uruchamia się ręcznie.</p>
+      <div class="context-links">${external(blob(wizard.doc), "Instrukcja w repozytorium")}${external(blob(wizard.code, wizard.lines), "Etapy w kodzie")}</div>
+    </article>
+    <article class="context-card">
+      <p class="kicker">PORÓWNANIE HTTP</p><h3>${lab.name}</h3>
+      <p>W lokalnym Central Admin Lab odtwarza scenariusz na wybranych backendach. Pokazuje PASS/FAIL, czasy poszczególnych operacji i sprzątanie. Wyniki można skopiować jako JSON.</p>
+      <div class="context-links">${routeLink("przeplyw", "create", "node", "Prześledź scenariusz", "text-link")}${external(blob(lab.doc), "Instrukcja w repozytorium")}${external(blob(lab.code, lab.lines), "Scenariusz w kodzie")}</div>
+    </article>`;
+}
+
+function render() {
+  state = readRoute();
+  const { section, layer, flow, runtime } = state;
+  const tableOffset = view.querySelector(".table-wrap")?.scrollLeft ?? 0;
+  const item = section === "mapa" ? layer.key : section === "przeplyw" ? flow.key : "porownanie";
+  for (const link of nav.querySelectorAll("a")) {
+    const key = link.dataset.view;
+    const defaultItem = key === "mapa" ? layers[0].key : key === "przeplyw" ? flows[0].key : "porownanie";
+    link.href = route(key, key === section ? item : defaultItem, runtime.key);
+    if (key === section) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  if (section === "mapa") view.innerHTML = `<div class="workspace-grid">${architectureMap(state)}${inspectLayer(state)}</div>`;
+  if (section === "przeplyw") view.innerHTML = `<div class="workspace-grid flow-grid">${flowMap(state)}${inspectFlow(state)}</div>`;
+  if (section === "runtime") {
+    view.innerHTML = runtimeComparison(state);
+    view.querySelector(".table-wrap").scrollLeft = tableOffset;
+  }
+  activeSource = view.querySelector("[data-source]")?.dataset.source;
+  if (pendingFocus) {
+    const sameLink = [...view.querySelectorAll("[data-route]")].find((item) => item.hash === pendingFocus.hash && item.className === pendingFocus.css);
+    const narrow = matchMedia("(max-width: 850px)").matches;
+    const jumpToInspector = narrow && pendingFocus.diagram;
+    const target = jumpToInspector ? view.querySelector(".inspector h2") : sameLink || view.querySelector("h2");
+    if (target.tagName === "H2") target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    if (jumpToInspector) target.scrollIntoView({ block: "start" });
+    else if (!sameLink) document.querySelector("#explorer").scrollIntoView({ block: "nearest" });
+    pendingFocus = null;
+  }
+}
+
+document.querySelector("#repo-link").href = root;
+document.querySelector("#local-explorer").href = blob("docs/shared-platform-explorer.md");
+document.querySelector("#provenance").innerHTML = `<span class="provenance-label">ŹRÓDŁO IMPLEMENTACJI</span>
+  <strong>expert10000/multi-platform-arch</strong><div><span>${ref}</span>${external(root + "/commit/" + commit, commit.slice(0, 8), "commit-link")}</div>`;
+
+nav.innerHTML = views.map(([key, title, icon]) => `<a data-view="${key}" href="#${key}"><span aria-hidden="true">${icon}</span>${title}</a>`).join("");
+renderContext();
+render();
+window.addEventListener("hashchange", render);
+
+document.addEventListener("click", async (event) => {
+  const routeAnchor = event.target.closest("[data-route]");
+  if (routeAnchor && routeAnchor.hash !== location.hash && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    pendingFocus = {
+      hash: routeAnchor.hash,
+      css: routeAnchor.className,
+      diagram: routeAnchor.matches(".layer-node, .flow-node"),
+    };
+  }
+  const button = event.target.closest("[data-source], [data-copy]");
+  if (!button || !view.contains(button)) return;
+  if (button.dataset.source && button.dataset.source !== activeSource) {
+    activeSource = button.dataset.source;
+    view.querySelectorAll("[data-source]").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+    document.querySelector("#excerpt").innerHTML = sourceCard(activeSource);
+  }
+  if (button.dataset.copy) {
+    const output = view.querySelector(".copy-status");
+    try {
+      await navigator.clipboard.writeText(button.dataset.copy);
+      output.textContent = "Polecenie skopiowane.";
+    } catch {
+      output.textContent = "Zaznacz polecenie i skopiuj je ręcznie.";
+    }
+  }
+});
