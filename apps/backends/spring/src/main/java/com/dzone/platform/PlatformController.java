@@ -32,14 +32,14 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class PlatformController {
-  private final PlatformStore store;
+  private final DocumentService service;
   private final Path fileStorageRoot;
 
   public PlatformController(
-    PlatformStore store,
+    DocumentService service,
     @Value("${DZONE_FILE_STORAGE_PATH:data/spring-files}") String fileStorageRoot
   ) {
-    this.store = store;
+    this.service = service;
     this.fileStorageRoot = Path.of(fileStorageRoot);
   }
 
@@ -50,42 +50,42 @@ public class PlatformController {
 
   @GetMapping("/workspaces")
   List<Workspace> listWorkspaces() {
-    return store.listWorkspaces();
+    return service.listWorkspaces();
   }
 
   @PostMapping("/workspaces")
   ResponseEntity<Workspace> createWorkspace(@RequestBody CreateWorkspaceInput input) {
-    return ResponseEntity.status(HttpStatus.CREATED).body(store.createWorkspace(input));
+    return ResponseEntity.status(HttpStatus.CREATED).body(service.createWorkspace(input));
   }
 
   @GetMapping("/workspaces/{id}")
   Workspace getWorkspace(@PathVariable String id) {
-    return store.getWorkspace(id);
+    return service.getWorkspace(id);
   }
 
   @GetMapping("/documents")
   List<Document> listDocuments(@RequestParam String workspaceId) {
-    return store.listDocuments(workspaceId);
+    return service.listDocuments(workspaceId);
   }
 
   @PostMapping("/documents")
   ResponseEntity<Document> createDocument(@RequestBody CreateDocumentInput input) {
-    return ResponseEntity.status(HttpStatus.CREATED).body(store.createDocument(input));
+    return ResponseEntity.status(HttpStatus.CREATED).body(service.createDocument(input));
   }
 
   @GetMapping("/documents/{id}")
   Document getDocument(@PathVariable String id) {
-    return store.getDocument(id);
+    return service.getDocument(id);
   }
 
   @PutMapping("/documents/{id}")
   Document updateDocument(@PathVariable String id, @RequestBody UpdateDocumentInput input) {
-    return store.updateDocument(id, input);
+    return service.updateDocument(id, input);
   }
 
   @DeleteMapping("/documents/{id}")
   ResponseEntity<Void> deleteDocument(@PathVariable String id) {
-    store.deleteDocument(id);
+    service.deleteDocument(id);
     return ResponseEntity.noContent().build();
   }
 
@@ -100,11 +100,11 @@ public class PlatformController {
     if (content.length == 0) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "File content is required.");
     }
-    store.getDocument(id);
+    service.getDocument(id);
     String fileName = URLDecoder.decode(encodedFileName, StandardCharsets.UTF_8);
     writeDocumentFile(id, fileName, content);
-    Document document = store.attachDocumentFile(id, fileName, mimeType, content.length);
-    ProcessingJob job = store.processDocument(id, "extract-text");
+    Document document = service.attachDocumentFile(id, fileName, mimeType, content.length);
+    ProcessingJob job = service.processDocument(id, "extract-text");
     return ResponseEntity.status(HttpStatus.ACCEPTED).body(new UploadDocumentFileResult(document, job));
   }
 
@@ -114,17 +114,17 @@ public class PlatformController {
     @RequestBody(required = false) ProcessDocumentInput input
   ) {
     String type = input == null ? null : input.type();
-    return ResponseEntity.status(HttpStatus.ACCEPTED).body(store.processDocument(id, type));
+    return ResponseEntity.status(HttpStatus.ACCEPTED).body(service.processDocument(id, type));
   }
 
   @GetMapping("/jobs")
   List<ProcessingJob> listJobs(@RequestParam(required = false) String documentId) {
-    return store.listJobs(documentId);
+    return service.listJobs(documentId);
   }
 
   @GetMapping("/jobs/{id}")
   ProcessingJob getJob(@PathVariable String id) {
-    return store.getJob(id);
+    return service.getJob(id);
   }
 
   private void writeDocumentFile(String documentId, String fileName, byte[] content) throws IOException {
