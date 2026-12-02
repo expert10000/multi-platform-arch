@@ -162,7 +162,7 @@ test("SVG introduction is served as a scalable image through the real Node backe
     );
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("content-type"), "image/svg+xml");
-    assert.match(await response.text(), /Runtime-independent enterprise application platform/);
+    assert.match(await response.text(), /One logical Shared Platform/);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
