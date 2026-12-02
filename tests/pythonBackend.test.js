@@ -31,6 +31,15 @@ test("python backend supports the shared contract flow", async () => {
       tags: ["python", "backend"]
     });
     const fetchedDocument = await api.getDocument(document.id);
+    const rejectedStatus = await fetch(`${backend.baseUrl}/documents/${encodeURIComponent(document.id)}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ status: "pending" })
+    });
+    assert.equal(rejectedStatus.status, 400, "The service must reject unsupported document statuses");
+    assert.equal((await api.getDocument(document.id)).status, "draft",
+      "Invalid input must not update repository state");
+
     const updatedDocument = await api.updateDocument(document.id, {
       status: "review"
     });

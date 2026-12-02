@@ -6,20 +6,20 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class JobWorker {
-  private final PlatformStore store;
+  private final PlatformRepository repository;
 
-  public JobWorker(PlatformStore store) {
-    this.store = store;
+  public JobWorker(PlatformRepository repository) {
+    this.repository = repository;
   }
 
   @Scheduled(fixedDelay = 250)
   void processQueuedJobs() {
-    ProcessingJob job = store.nextQueuedJob();
+    ProcessingJob job = repository.nextQueuedJob();
     if (job == null) {
       return;
     }
-    store.updateJobStatus(job.id(), "running");
-    store.updateJobStatus(job.id(), "completed");
+    repository.updateJobStatus(job.id(), "running");
+    repository.updateJobStatus(job.id(), "completed");
   }
 }
 

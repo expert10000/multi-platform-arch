@@ -147,6 +147,15 @@ Requirements and caveats:
 - Some installers may ask for administrator or UAC approval.
 - If an installer changes `PATH`, restart the terminal before retrying a runtime.
 
+## Comparable service and repository architecture
+
+All four runtimes now expose the same conceptual application boundary:
+HTTP adapter → language-local `DocumentService` → repository port → storage
+adapter. Node shares the original JavaScript service and repository code;
+Spring Boot, ASP.NET Core and Python implement equivalent responsibilities in
+their own languages. See [Cross-runtime DocumentService implementation](docs/cross-runtime-document-services.md)
+for exact code locations, qualification commands and limitations.
+
 ## Backends
 
 Run the Node backend and bundled web host:

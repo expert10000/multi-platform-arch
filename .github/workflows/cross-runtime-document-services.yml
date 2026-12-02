@@ -1,0 +1,69 @@
+name: Cross-runtime DocumentService qualification
+
+on:
+  pull_request:
+    paths:
+      - "apps/backends/spring/**"
+      - "apps/backends/aspnet-core/**"
+      - "apps/backends/python/**"
+      - "tests/crossRuntimeServiceArchitecture.test.js"
+      - ".github/workflows/cross-runtime-document-services.yml"
+  push:
+    branches:
+      - "feature/cross-runtime-document-services"
+
+jobs:
+  architecture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test tests/crossRuntimeServiceArchitecture.test.js tests/contractCoverage.test.js
+
+  python-service:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Python service unit tests
+        run: python -m unittest discover -s apps/backends/python -p 'test_*.py' -v
+      - name: Python contract and experiment HTTP tests
+        run: node --test tests/pythonBackend.test.js tests/runtimeExperimentPython.test.js
+
+  spring-service:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+      - name: Compile Spring backend
+        run: mvn -B -f apps/backends/spring/pom.xml -DskipTests package
+      - name: Spring HTTP contract smoke
+        run: node --test tests/springBackend.test.js
+
+  aspnet-service:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Compile ASP.NET backend
+        run: dotnet build apps/backends/aspnet-core/DzoneAspNetCoreBackend.csproj --configuration Release
+      - name: ASP.NET HTTP contract smoke
+        run: node --test tests/aspNetCoreBackend.test.js

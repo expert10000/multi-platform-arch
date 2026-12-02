@@ -75,11 +75,11 @@
 
   <rect class="other" x="777" y="564" width="543" height="186" rx="17"/>
   <text class="h" x="805" y="598">Contract-equivalent implementations</text>
-  <text class="s" x="805" y="625">Independent Java, C# and Python business behavior</text>
-  <text class="s" x="805" y="652">Each runtime implements the same API operations.</text>
+  <text class="s" x="805" y="625">Language-local DocumentService in Java, C# and Python</text>
+  <text class="s" x="805" y="652">Repository ports backed by separate in-memory adapters</text>
   <text class="s" x="805" y="679">They do not import DocumentService.js.</text>
   <rect x="803" y="696" width="491" height="37" rx="9" fill="#fff" stroke="#ddc79b"/>
-  <text class="t" x="1049" y="720" text-anchor="middle">Validated by backend-specific contract tests</text>
+  <text class="t" x="1049" y="720" text-anchor="middle">Backend-specific compilation, service and HTTP tests</text>
 
   <path class="line" d="M266 750V775"/>
   <path class="line" d="M518 750V775"/>
