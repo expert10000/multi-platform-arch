@@ -52,7 +52,13 @@ export function createServer(
     setupDotnetTooling,
     getDotnetToolingStatus,
     setupElectronDependencies,
-    getElectronDependenciesStatus
+    getElectronDependenciesStatus,
+    getStorageMode = () => ({
+      mode: process.env.DZONE_STORAGE_MODE === "shared" ? "shared" : "independent",
+      managed: false,
+      workers: "unknown"
+    }),
+    updateStorageMode = async () => ({ error: "Start Central Admin using npm run start:admin to change storage mode." })
   } = options;
   const electronHostController =
     launchElectronHost || closeElectronHost
@@ -183,6 +189,37 @@ export function createServer(
 
       if (method === "GET" && path === "/runtime/hosts/maui/setup") {
         return sendJson(response, 200, await mauiSetupStatus());
+      }
+
+      if (method === "GET" && path === "/runtime/storage-mode") {
+        return sendJson(response, 200, getStorageMode());
+      }
+      if (method === "POST" && path === "/runtime/storage-mode") {
+        const input = await readJson(request);
+        if (!input || !["independent", "shared"].includes(input.mode)) {
+          return sendJson(response, 400, { error: "Choose independent or shared storage mode." });
+        }
+        const current = getStorageMode();
+        if (!current.managed) {
+          return sendJson(response, 409, {
+            error: "Restart Central Admin using npm run start:admin to change the database mode in the UI."
+          });
+        }
+        if (input.mode !== current.mode) {
+          // Existing backend processes cannot be changed in place. Refuse mode
+          // changes until the user stops them, preventing split-mode visibility.
+          const states = await Promise.all([
+            springRuntimeState(), aspNetCoreRuntimeState(), pythonRuntimeState()
+          ]);
+          if (states.some((state) => state !== "stopped")) {
+            return sendJson(response, 409, {
+              error: "Stop Spring, ASP.NET Core and Python backends before switching storage mode."
+            });
+          }
+        }
+        const result = await updateStorageMode(input.mode);
+        if (result.error) return sendJson(response, 409, { error: result.error });
+        return sendJson(response, result.restarting ? 202 : 200, result);
       }
 
       if (method === "POST" && path === "/runtime/backends/spring/setup") {
