@@ -53,7 +53,7 @@ public class SqlitePlatformRepository implements PlatformRepository {
     try (Statement setup = connection.createStatement()) {
       setup.execute("PRAGMA busy_timeout=10000");
       setup.execute("PRAGMA foreign_keys=ON");
-      setup.execute("PRAGMA journal_mode=DELETE");
+
     }
     return connection;
   }
