@@ -2,6 +2,7 @@ import {
   PLATFORM_LAYERS, getPlatformLayer, sourceUrl, mapTraceStep, layerEvidence
 } from "./sharedPlatformModel.js";
 import { runBackendExperiment } from "./runtimeExperimentCore.js";
+import { MODULE_EXAMPLES, NODE_RESPONSIBILITY_MAP, getModuleExample, evidenceForModule } from "./sharedPlatformExamples.js";
 
 function el(tag, className = "", value) {
   const node = document.createElement(tag);
@@ -211,6 +212,117 @@ export function createSharedPlatformExplorer({
     return panel;
   }
 
+
+  function renderDocumentJourney() {
+    const section = el("section", "platform-explorer-journey");
+    section.append(el("h3", "", "One document journey across the platform"));
+    section.append(el("p", "platform-explorer-muted",
+      'All examples use the actual document application: workspace "DZONE Runtime Experiment Lab", ' +
+      'a temporary draft document, an update to "review", a second-client read, processing request, and cleanup.'
+    ));
+
+    const flow = el("div", "platform-explorer-journey-steps");
+    for (const [label, operation] of [
+      ["Create", "POST /documents"],
+      ["Update", "PUT /documents/{id}"],
+      ["Read", "GET /documents/{id}"],
+      ["Process", "POST /documents/{id}/process"],
+      ["Cleanup", "DELETE /documents/{id}"]
+    ]) {
+      const item = el("div", "platform-explorer-journey-step");
+      item.append(el("strong", "", label), el("code", "", operation));
+      flow.append(item);
+    }
+    section.append(flow);
+    const heading = el("h4", "", "Select a responsibility in this application");
+    section.append(heading);
+    const map = el("div", "platform-explorer-responsibility-map");
+    for (const entry of NODE_RESPONSIBILITY_MAP) {
+      const button = clickButton(entry.title, () => {
+        selected = entry.key;
+        render();
+      }, { secondary: selected !== entry.key });
+      button.classList.add("platform-explorer-responsibility");
+      button.setAttribute("aria-pressed", String(selected === entry.key));
+      button.append(el("small", "", entry.description));
+      map.append(button);
+    }
+    section.append(map);
+    const demoCommand = el("div", "platform-explorer-example-exercise");
+    demoCommand.append(
+      el("strong", "", "Verify the implemented document application's modules end to end"),
+      el("p", "", "Run a safe local example using a temporary SQLite database, real DocumentService, an injected test job handler, and the Node HTTP adapter. It does not install software or access your normal workspace data."),
+      el("code", "", "npm run demo:platform"),
+      clickButton("Copy demo command", () => copyCommand("npm run demo:platform"), { secondary: true })
+    );
+    section.append(demoCommand);
+    section.append(el("p", "platform-explorer-footnote",
+      "This flow is a logical explanation of code responsibilities. Live HTTP evidence is displayed separately; it is not an instrumented internal call trace."
+    ));
+    return section;
+  }
+
+  function renderModuleExample() {
+    const example = getModuleExample(selected);
+    if (!example) return el("div");
+    const panel = el("section", "platform-explorer-document-example");
+    panel.append(
+      el("p", "eyebrow", "Concrete module example · Document application"),
+      el("h3", "", example.title),
+      el("p", "platform-explorer-description", example.input)
+    );
+
+    const grid = el("div", "platform-explorer-example-grid");
+    const input = el("div", "platform-explorer-example-detail");
+    input.append(el("strong", "", "What the document application does"));
+    input.append(el("p", "", example.observed));
+    const significance = el("div", "platform-explorer-example-detail");
+    significance.append(el("strong", "", "Why this is a shared-platform responsibility"));
+    significance.append(el("p", "", example.significance));
+    grid.append(input, significance);
+    panel.append(grid);
+
+    const codePanel = el("div", "platform-explorer-code-sample");
+    const heading = el("div", "platform-explorer-section-head");
+    heading.append(
+      el("strong", "", "Implementation excerpt from this repository"),
+      sourceLink(example.source)
+    );
+    codePanel.append(heading);
+    const pre = el("pre");
+    pre.append(el("code", "", example.code));
+    codePanel.append(pre);
+    panel.append(codePanel);
+
+    const exercise = el("div", "platform-explorer-example-exercise");
+    exercise.append(el("strong", "", "Verify the example"));
+    exercise.append(el("p", "", example.exercise));
+    exercise.append(el("code", "", example.command));
+    exercise.append(clickButton("Copy test command", () => copyCommand(example.command), { secondary: true }));
+    panel.append(exercise);
+
+    const observation = evidenceForModule(example, evidence);
+    const status = el("div", "platform-explorer-module-observation");
+    if (observation) {
+      status.append(
+        el("strong", "", "Observed in last Node HTTP run"),
+        el("span", "platform-explorer-step-status " + observation.outcome, observation.outcome.toUpperCase()),
+        el("code", "", observation.operation),
+        el("p", "", observation.detail + " · " + observation.durationMs + " ms"),
+        el("small", "", observation.interpretation)
+      );
+    } else {
+      status.append(
+        el("strong", "", "Live document-app evidence"),
+        el("p", "", "Select 'Run Node HTTP example' below to execute the real API journey. " +
+          "The matching operation and timing will appear here. This does not execute internal JavaScript modules directly.")
+      );
+    }
+    panel.append(status);
+    if (example.caveat) panel.append(el("p", "platform-explorer-alert", example.caveat));
+    return panel;
+  }
+
   function renderTrace() {
     const box = el("section", "platform-explorer-trace");
     const heading = el("div", "platform-explorer-section-head");
@@ -277,7 +389,7 @@ export function createSharedPlatformExplorer({
   function render() {
     root.replaceChildren();
     root.append(renderHeader(), renderDiagram(), renderIntro(),
-      renderNavigation(), renderLayer(), renderTrace());
+      renderDocumentJourney(), renderNavigation(), renderLayer(), renderModuleExample(), renderTrace());
   }
 
   render();

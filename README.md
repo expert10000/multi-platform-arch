@@ -39,6 +39,23 @@ docs/
   architecture.md              Implementation notes
 ```
 
+## Document application module examples
+
+Every layer of the Shared Platform Explorer is now illustrated by a step from
+the same document-management workflow (create, update, read, process, cleanup),
+with source excerpts, highlighted responsibilities and optional live evidence.
+
+Run the standalone, non-destructive integration example using:
+
+```bash
+npm run demo:platform
+```
+
+This verifies domain validation, application services, a test worker handler,
+a real Node HTTP adapter, and SQLite persistence in a temporary directory.
+See [DZone document-workflow examples](docs/dzone-document-workflow-examples.md)
+for short article-ready code snippets.
+
 ## Interactive Shared Platform Explorer
 
 Central Admin includes a **Shared Platform** tab with a source-backed architecture
