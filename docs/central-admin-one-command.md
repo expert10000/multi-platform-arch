@@ -21,6 +21,12 @@ The wizard has five stages:
    Electron and MAUI are optional for the backend document demo. The wizard
    does not request administrator privileges without approval.
 3. **Storage:** Choose **Mode A – Independent** or **Mode B – Shared SQLite**.
+   The same **SQLite Storage Mode** toggle is now displayed directly above
+   the six cards under **Local Tooling Installers**. It shows the active mode,
+   actual database path and worker state. Clicking the inactive mode asks for
+   explicit confirmation, then verifies the restarted server before marking
+   the new mode active. Switching is unavailable when Central Admin is not
+   started using `npm run start:admin`.
    The managed Central Admin saves the selection to
    `data/runtime/admin-storage.json` and restarts its Node child. The browser
    connection briefly drops; click **Check active storage mode**.
