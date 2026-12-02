@@ -85,6 +85,19 @@ Do not set `DZONE_STORAGE_MODE`, or set it to `independent`.
 The original repositories and worker behavior remain in use. The Experiment
 Lab demonstrates contract equivalence *without* shared document visibility.
 
+## Local Central Admin lifecycle controls
+
+Open Central Admin from `npm run start:admin`, then use **Local Setup**.
+The **Backend Runtime Controls** panel appears below the SQLite mode toggle
+and before the installer cards. It lists Spring Boot, ASP.NET Core and Python
+with running/stopped state and whether the process belongs to this Admin.
+Use **Stop** or **Stop all managed backends**, each requiring confirmation,
+then refresh health before switching the SQLite mode.
+
+Backends launched in an external terminal remain externally owned; they are
+reported as such and cannot be stopped by Central Admin. Close those processes
+in their original terminals. The Node Admin process itself stays running.
+
 ## Boundaries and safety
 
 - **No automatic worker execution in shared mode.** Existing workers do not

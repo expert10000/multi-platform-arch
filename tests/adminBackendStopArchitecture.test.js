@@ -43,8 +43,8 @@ test("architecture figure describes one logical platform and two storage modes a
     source("apps/hosts/admin/public/sharedPlatformModel.js")
   ]);
   assert.match(figure, /One logical Shared Platform/);
-  assert.match(figure, /Independent or shared SQLite mode/);
+  assert.match(figure, /Mode B · Shared SQLite persistence/);
   assert.match(model, /One logical Shared Platform/);
-  assert.match(model, /each runtime's repository adapter uses the same local SQLite file/);
-  assert.match(model, /not shared application-service source/);
+  assert.match(model, /one same-machine database file/);
+  assert.match(model, /not business-service source or file bytes/);
 });

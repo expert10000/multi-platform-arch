@@ -31,6 +31,33 @@ The shared platform owns business concepts such as workspaces, documents, docume
 
 The `DocumentService` coordinates validation, repositories, and workers. It does not know whether the repository stores data in memory, SQLite, PostgreSQL, SQL Server, or a remote service.
 
+## What is actually shared?
+
+**One logical Shared Platform** describes one set of architecture responsibilities,
+document contracts, lifecycle vocabulary, tested use cases and deployment
+choices. It is not automatically one running platform process.
+
+- **Source reuse:** Node's HTTP adapter directly uses the JavaScript
+  `packages/platform/src` application services and repository contracts.
+- **Architectural/contract reuse:** Java, C# and Python independently implement
+  matching service/repository boundaries and external document operations.
+- **Data reuse:** Mode A keeps stores independent. Mode B points four
+  language-specific SQLite repository adapters to **one same-machine file**.
+- **Operational management:** One local Central Admin starts and can stop only
+  backend processes it launched; externally started backends are shown but
+  cannot be stopped through the UI.
+
+The updated [Figure 1](../apps/hosts/admin/public/diagrams/shared-platform-overview.svg)
+draws a **single logical boundary** around the four implementation choices,
+rather than four independent installations of a JavaScript core.
+
+If the goal were instead **one deployed, authoritative application service**,
+the architecture would be different: Java, C# and Python endpoints would act as
+gateway/facade adapters to the Node business service, rather than execute their
+own `DocumentService`. That option is not implemented and would remove the
+current comparison of independent business-service implementations. Neither
+shared OpenAPI alone nor shared SQLite alone implies one executing core.
+
 ## Equivalent business-service boundaries across runtimes
 
 Node directly composes the reusable JavaScript `DocumentService`. The Java,
