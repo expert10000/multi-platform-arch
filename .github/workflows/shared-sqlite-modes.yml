@@ -6,6 +6,8 @@ on:
       - "apps/backends/**"
       - "packages/platform/**"
       - "tests/sharedSqliteModes.test.js"
+      - "tests/backendLaunch.test.js"
+      - "tests/helpers/backendLaunch.js"
       - "tests/sharedSqliteExperiment.test.js"
       - "apps/hosts/admin/public/runtimeExperimentLab.js"
       - "apps/hosts/admin/public/sharedSqliteExperiment.js"
@@ -57,4 +59,54 @@ jobs:
           dotnet restore apps/backends/aspnet-core/DzoneAspNetCoreBackend.csproj
           mvn -B -f apps/backends/spring/pom.xml -DskipTests package
       - name: Verify the shared document across Node, Spring, ASP.NET and Python
+        run: npm run demo:storage:all
+
+  windows-quick:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate Windows process launch plans
+        run: node --test tests/backendLaunch.test.js
+      - name: Run both storage modes using real Windows Node and Python
+        run: npm run demo:storage
+
+  windows-all-four:
+    runs-on: windows-2025
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Check Windows toolchain
+        shell: pwsh
+        run: |
+          Write-Host "Node: $(node --version)"
+          Write-Host "Python: $(python --version)"
+          Write-Host "Maven:"
+          cmd /d /c "mvn.cmd --version"
+          Write-Host ".NET:"
+          dotnet --version
+      - name: Restore shared SQLite drivers
+        run: |
+          dotnet restore apps/backends/aspnet-core/DzoneAspNetCoreBackend.csproj
+          cmd /d /c "mvn.cmd -B -f apps/backends/spring/pom.xml -DskipTests package"
+      - name: Windows full four-runtime independent and shared workflows
         run: npm run demo:storage:all
