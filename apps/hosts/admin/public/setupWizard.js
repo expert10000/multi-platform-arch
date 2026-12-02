@@ -137,7 +137,9 @@ export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} 
       ...SETUP_TOOLS.map((tool) => api[tool.check]().catch(() => null))
     ]);
     nodeHealth = health;
-    storage = await api.getStorageMode?.().catch(() => null) ?? null;
+    storage = api.getStorageMode
+      ? await api.getStorageMode().catch(() => null)
+      : null;
     statuses = Object.fromEntries(SETUP_TOOLS.map((tool, i) => [tool.key, values[i]]));
   }
 
