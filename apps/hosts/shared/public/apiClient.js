@@ -1,9 +1,14 @@
-export const apiOperations = Object.freeze({
-  getHealth: "GET /health",
+// Node Central Admin-only runtime controls; deliberately excluded from the
+// runtime-independent OpenAPI document-operation contract.
+export const localAdminOperations = Object.freeze({
   getStorageMode: "GET /runtime/storage-mode",
   configureStorageMode: "POST /runtime/storage-mode",
   launchPythonBackend: "POST /runtime/backends/python/open",
-  closePythonBackend: "POST /runtime/backends/python/close",
+  closePythonBackend: "POST /runtime/backends/python/close"
+});
+
+export const apiOperations = Object.freeze({
+  getHealth: "GET /health",
   listWorkspaces: "GET /workspaces",
   createWorkspace: "POST /workspaces",
   getWorkspace: "GET /workspaces/{id}",
