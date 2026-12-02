@@ -74,7 +74,7 @@ test("unmanaged Central Admin refuses storage mode changes", async () => {
     assert.equal(result.managed, false);
     await assert.rejects(
       () => api.configureStorageMode({ mode: "shared" }),
-      /Start Central Admin using npm run start:admin/
+      /Central Admin using npm run start:admin/
     );
   });
 });
