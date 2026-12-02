@@ -159,6 +159,20 @@ and requires the other runtimes to be stopped first.
 See [one-command Central Admin guide](docs/central-admin-one-command.md).
 No separate PostgreSQL, Docker or SQLite installer is needed.
 
+## One logical Shared Platform and managed backend lifecycle
+
+The Shared Platform is one **logical** document-management architecture:
+OpenAPI + domain/service/repository responsibilities. Node directly reuses
+the shared JavaScript module; the three alternative runtimes have independent
+language-local implementations. Mode B adds a shared local SQLite *data store*,
+not a shared in-process business service.
+
+Central Admin → **Local Setup** now includes backend lifecycle controls.
+Spring Boot, ASP.NET Core and Python can be launched, stopped individually,
+or stopped together when those processes were started by the Admin.
+Externally launched backends are visible but protected from accidental
+termination. [Updated architecture diagram](apps/hosts/admin/public/diagrams/shared-platform-overview.svg).
+
 ## Two storage modes — no PostgreSQL required
 
 **Independent (default):** Node uses its own SQLite database; Spring, ASP.NET
