@@ -4,11 +4,13 @@
 // No generic process or arbitrary command execution is exposed.
 import { spawn } from "node:child_process";
 import { readFile, mkdir } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join, resolve, dirname } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
-const configPath = join(root, "data", "runtime", "admin-storage.json");
-const sharedPath = join(root, "data", "shared-platform.sqlite");
+// Optional local environment overrides support isolated automated smoke tests.
+// The browser runtime API never accepts arbitrary file paths.
+const configPath = process.env.DZONE_ADMIN_CONFIG_PATH || join(root, "data", "runtime", "admin-storage.json");
+const sharedPath = process.env.DZONE_SHARED_SQLITE_PATH || join(root, "data", "shared-platform.sqlite");
 const restartCode = 76;
 let child = null;
 let stopping = false;
@@ -24,6 +26,7 @@ async function configuredMode() {
 
 async function start() {
   await mkdir(join(root, "data", "runtime"), { recursive: true });
+  await mkdir(dirname(configPath), { recursive: true });
   const mode = await configuredMode();
   console.log(`[admin] Starting Central Admin in ${mode} storage mode`);
   child = spawn(process.execPath, ["apps/backends/node/src/index.js"], {
