@@ -989,8 +989,12 @@ function implementationSections(metrics) {
       {
         name: "Python Backend",
         status: pythonBackendStatus(),
-        summary: "Interchangeable backend using the same contract with in-memory metadata and local file bytes.",
+        summary: "Interchangeable backend implementation using its own DocumentService and repository port. Supports independent memory or optional shared SQLite.",
         href: "/python-admin/",
+        command: "launchPythonBackend",
+        stopCommand: "closePythonBackend",
+        action: "Start Python",
+        stopAction: "Stop Python",
         hrefAction: "Open Python Admin",
         facts: ["Implements workspaces", "Implements documents and uploads", `Runtime: ${state.pythonHealth?.runtime ?? "stopped"}`]
       },
@@ -1169,13 +1173,22 @@ async function launchHost(command) {
 }
 
 async function closeHost(command) {
+  const name = command === "closePythonBackend" ? "Python backend"
+    : command === "closeSpringBackend" ? "Spring Boot backend"
+    : command === "closeAspNetCoreBackend" ? "ASP.NET Core backend" : "desktop host";
+  if (!window.confirm("Stop " + name + " launched by Central Admin?\n\n" +
+    "Externally started processes are not terminated by this action.")) return;
   await runAction(async () => {
     const result = await platformApi[command]();
     if (result.host === "spring-backend") {
       await loadSpringSetupStatus();
       renderImplementations();
     }
-    showToast(result.status === "stopped" ? `${hostLabel(result.host)} is not running.` : `${hostLabel(result.host)} is closing.`);
+    await loadRuntimeHealth();
+    renderImplementations();
+    showToast(result.status === "stopped"
+      ? `${hostLabel(result.host)}: no managed process to stop (check its actual health).`
+      : `${hostLabel(result.host)}: stop requested; verify health before changing storage mode.`);
   });
 }
 
@@ -1260,6 +1273,9 @@ function hostLabel(host) {
   }
   if (host === "spring") {
     return "Spring Boot";
+  }
+  if (host === "python-backend") {
+    return "Python";
   }
   if (host === "spring-backend") {
     return "Spring Boot";

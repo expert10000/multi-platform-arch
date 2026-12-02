@@ -8,7 +8,7 @@ export const PLATFORM_LAYERS = Object.freeze([
     key: "overview",
     title: "Architecture overview",
     subtitle: "One logical platform, four language-local backend implementations",
-    description: "Shared Platform denotes one logical application architecture and OpenAPI contract. Node directly composes the reusable JavaScript package; Spring Boot, ASP.NET Core and Python implement the same conceptual service/repository boundaries independently. It is not a single running service replicated across languages.",
+    description: "One logical Shared Platform is expressed by the document contract, domain behavior and service/repository responsibilities. A normal deployment selects one backend; the four-runtime lab is an optional interoperability experiment. Node directly reuses the JavaScript modules; Spring Boot, ASP.NET Core and Python provide independent implementations.",
     responsible: ["Separate UI runtime from business use cases", "Define shared external request and response behavior", "Make runtime substitutions verifiable by tests"],
     limitation: "Two SQLite modes exist: independent stores or one same-machine shared file. Neither makes Java, C# or Python load Node's business-service library. A true single business core would require explicit delegation to one service.",
     files: ["docs/architecture.md", "contracts/openapi.yaml", "packages/platform/src/createPlatform.js"],
