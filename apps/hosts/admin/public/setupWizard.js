@@ -37,10 +37,12 @@ export const SETUP_TOOLS = Object.freeze([
 
 export const RUNTIME_CHOICES = Object.freeze([
   { key: "node", name: "Node backend", runtime: "node", port: 3000 },
+  { key: "python", name: "Python", runtime: "python", port: 3100,
+    launch: "launchPythonBackend", close: "closePythonBackend", prerequisite: "python" },
   { key: "spring", name: "Spring Boot", runtime: "spring-boot", port: 3200,
-    launch: "launchSpringBackend", prerequisite: "spring" },
+    launch: "launchSpringBackend", close: "closeSpringBackend", prerequisite: "spring" },
   { key: "aspnet", name: "ASP.NET Core", runtime: "aspnet-core", port: 3300,
-    launch: "launchAspNetCoreBackend", prerequisite: "dotnet" },
+    launch: "launchAspNetCoreBackend", close: "closeAspNetCoreBackend", prerequisite: "dotnet" },
   { key: "electron", name: "Electron host", launch: "launchElectronHost", prerequisite: "electron" },
   { key: "maui", name: ".NET MAUI host", launch: "launchMauiHost", prerequisite: "maui" }
 ]);
@@ -48,8 +50,9 @@ export const RUNTIME_CHOICES = Object.freeze([
 const PHASES = [
   ["1", "Start", "Confirm the local Node runtime"],
   ["2", "Tools", "Check or install optional prerequisites"],
-  ["3", "Launch", "Start a backend or desktop host"],
-  ["4", "Verify", "Check health and inspect the Document Flow"]
+  ["3", "Storage", "Choose independent or shared SQLite mode"],
+  ["4", "Launch", "Start the backend processes from Central Admin"],
+  ["5", "Verify", "Check health and inspect the Document Flow"]
 ];
 
 export function evaluateTool(tool, status) {
@@ -116,6 +119,7 @@ export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} 
   let phase = 0;
   let busy = false;
   let nodeHealth = null;
+  let storage = null;
   let statuses = {};
   let lastAction = "No installation or launch has been requested.";
   let verification = null;
@@ -133,6 +137,9 @@ export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} 
       ...SETUP_TOOLS.map((tool) => api[tool.check]().catch(() => null))
     ]);
     nodeHealth = health;
+    storage = api.getStorageMode
+      ? await api.getStorageMode().catch(() => null)
+      : null;
     statuses = Object.fromEntries(SETUP_TOOLS.map((tool, i) => [tool.key, values[i]]));
   }
 
@@ -166,6 +173,49 @@ export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} 
       update();
     } catch (error) {
       update({ error: error.message || "Installation request failed." });
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
+  async function configureStorage(mode) {
+    if (busy || !localNode() || !["independent", "shared"].includes(mode)) return;
+    if (storage?.mode === mode) return;
+    if (!window.confirm(
+      "Switch the local Central Admin database to " + mode + "?\n\n" +
+      "Existing documents stay in the previous database. Stop all three " +
+      "other backends first. Central Admin will restart; this can briefly " +
+      "disconnect the browser."
+    )) return;
+    busy = true;
+    update();
+    try {
+      const result = await api.configureStorageMode({ mode });
+      lastAction = result.restarting
+        ? "Central Admin is restarting in " + mode + " mode. Click Check again once it is online."
+        : "Storage selection unchanged.";
+      storage = { ...storage, restarting: !!result.restarting };
+    } catch (error) {
+      update({ error: error.message || "Storage mode change failed." });
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
+  async function stop(runtime) {
+    if (busy || !runtime.close || !localNode()) return;
+    if (!window.confirm("Stop the " + runtime.name + " process started by this Central Admin?")) return;
+    busy = true;
+    update();
+    try {
+      const result = await api[runtime.close]();
+      lastAction = runtime.name + ": " + (result.status || "stop requested") +
+        ". Verify it has stopped before changing the database mode.";
+      update();
+    } catch (error) {
+      update({ error: error.message || "Backend stop failed." });
     } finally {
       busy = false;
       render();
@@ -233,7 +283,7 @@ export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} 
   function renderStart(target) {
     target.append(nodeElement("p", "", "The assistant can prepare installation steps, but software is installed only on this computer after you explicitly approve each action. Node.js is the bootstrap prerequisite."));
     const code = nodeElement("pre", "wizard-command",
-      "git clone https://github.com/expert10000/multi-platform-arch.git\ncd multi-platform-arch\nnpm install\nnpm run start:backend:node");
+      "git clone https://github.com/expert10000/multi-platform-arch.git\ncd multi-platform-arch\nnpm install\nnpm run start:admin");
     target.append(code);
     const row = nodeElement("div", "wizard-result");
     row.append(nodeElement("strong", "", "Local Node service"), statusBadge(localNode() ? "ready" : "missing"));
@@ -271,20 +321,58 @@ export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} 
     }
   }
 
+  function renderStorage(target) {
+    target.append(nodeElement("p", "",
+      "Both storage modes use built-in SQLite. No database server is installed. " +
+      "Mode A keeps each backend's data separate; Mode B lets all four use one local SQLite file."));
+    const mode = storage?.mode || "unknown";
+    const row = nodeElement("div", "wizard-result");
+    row.append(nodeElement("strong", "", "Central Admin storage: " + mode),
+      statusBadge(storage?.restarting ? "installing" : storage?.managed ? "ready" : "unknown"));
+    target.append(row);
+    if (storage?.databasePath) {
+      target.append(nodeElement("code", "wizard-command-inline", storage.databasePath));
+    }
+    target.append(nodeElement("p", "wizard-note",
+      storage?.managed
+        ? "Choose a mode below. Changes are saved and Central Admin restarts. Stop other backends first."
+        : "For UI mode switching, launch Central Admin with: npm run start:admin"));
+    for (const [choice, label] of [
+      ["independent", "Use Mode A — Independent storage"],
+      ["shared", "Use Mode B — Shared SQLite"]
+    ]) {
+      const action = actionButton(label, () => configureStorage(choice), {
+        disabled: busy || !localNode() || !storage?.managed || storage?.restarting || choice === mode,
+        secondary: choice !== mode
+      });
+      target.append(action);
+    }
+    target.append(actionButton("Check active storage mode", () => refresh(), {
+      secondary: true, disabled: busy
+    }));
+  }
+
   function renderLaunch(target) {
-    target.append(nodeElement("p", "", "Start only the runtime you want to demonstrate. A launch response means the process was requested, not that it is healthy."));
+    target.append(nodeElement("p", "",
+      "Install the required tools in step 2. Launch each backend from this UI. " +
+      "The processes inherit Central Admin's selected SQLite mode; a launch response is not a health check."));
     for (const runtime of RUNTIME_CHOICES) {
       const ready = runtimeReadiness(runtime, statuses);
       const card = nodeElement("div", "wizard-result");
       card.append(nodeElement("strong", "", runtime.name), statusBadge(runtime.key === "node" && localNode() ? "ready" : ready ? "available" : "missing"));
       if (runtime.launch) {
-        card.append(actionButton("Launch", () => launch(runtime), { disabled: busy || !localNode() || !ready }));
+        card.append(actionButton("Launch", () => launch(runtime), { disabled: busy || !localNode() || !ready || storage?.restarting }));
+        if (runtime.close) card.append(actionButton("Stop", () => stop(runtime), {
+          disabled: busy || !localNode(), secondary: true
+        }));
       } else {
         card.append(nodeElement("span", "wizard-meta", "Already serving this admin interface"));
       }
       target.append(card);
     }
-    target.append(nodeElement("p", "wizard-note", "Only the Node server's local runtime controls are managed here. Python backend startup remains a separate manual step."));
+    target.append(nodeElement("p", "wizard-note",
+      "Spring Boot, ASP.NET Core and Python can all start here. " +
+      "Only processes launched by this Central Admin can be stopped through these buttons."));
     const link = nodeElement("a", "implementation-link", "Open Web Host");
     link.href = "/web/";
     target.append(link);
@@ -330,8 +418,9 @@ export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} 
     panel.append(nodeElement("h4", "", PHASES[phase][2]));
     if (phase === 0) renderStart(panel);
     if (phase === 1) renderTools(panel);
-    if (phase === 2) renderLaunch(panel);
-    if (phase === 3) renderVerify(panel);
+    if (phase === 2) renderStorage(panel);
+    if (phase === 3) renderLaunch(panel);
+    if (phase === 4) renderVerify(panel);
     addMessage(panel);
     const footer = nodeElement("div", "wizard-footer");
     footer.append(actionButton("Back", () => { phase--; render(); }, { secondary: true, disabled: phase === 0 }));

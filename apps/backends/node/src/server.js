@@ -52,7 +52,15 @@ export function createServer(
     setupDotnetTooling,
     getDotnetToolingStatus,
     setupElectronDependencies,
-    getElectronDependenciesStatus
+    getElectronDependenciesStatus,
+    launchPythonBackend,
+    closePythonBackend,
+    getStorageMode = () => ({
+      mode: process.env.DZONE_STORAGE_MODE === "shared" ? "shared" : "independent",
+      managed: false,
+      workers: "unknown"
+    }),
+    updateStorageMode = async () => ({ error: "Start Central Admin using npm run start:admin to change storage mode." })
   } = options;
   const electronHostController =
     launchElectronHost || closeElectronHost
@@ -122,6 +130,13 @@ export function createServer(
   });
   const electronDepsSetup = setupElectronDependencies ?? defaultElectronDepsSetupRunner;
   const electronDepsSetupStatus = getElectronDependenciesStatus ?? defaultElectronDepsSetupRunner.status;
+  const pythonBackendController =
+    launchPythonBackend || closePythonBackend
+      ? {
+          launchPythonBackend,
+          closePythonBackend: closePythonBackend ?? defaultClosePythonBackend
+        }
+      : createPythonBackendController();
   const service = platform.services.documents;
   const localManagementSecurity = createLocalManagementSecurity();
 
@@ -185,6 +200,46 @@ export function createServer(
         return sendJson(response, 200, await mauiSetupStatus());
       }
 
+      if (method === "GET" && path === "/runtime/storage-mode") {
+        return sendJson(response, 200, getStorageMode());
+      }
+      if (method === "POST" && path === "/runtime/storage-mode") {
+        const input = await readJson(request);
+        if (!input || !["independent", "shared"].includes(input.mode)) {
+          return sendJson(response, 400, { error: "Choose independent or shared storage mode." });
+        }
+        const current = getStorageMode();
+        if (!current.managed) {
+          return sendJson(response, 409, {
+            error: "Restart Central Admin using npm run start:admin to change the database mode in the UI."
+          });
+        }
+        if (input.mode !== current.mode) {
+          // Existing backend processes cannot be changed in place. Refuse mode
+          // changes until the user stops them, preventing split-mode visibility.
+          const states = await Promise.all([
+            springRuntimeState(), aspNetCoreRuntimeState(), pythonRuntimeState()
+          ]);
+          if (states.some((state) => state !== "stopped")) {
+            return sendJson(response, 409, {
+              error: "Stop Spring, ASP.NET Core and Python backends before switching storage mode."
+            });
+          }
+        }
+        const result = await updateStorageMode(input.mode);
+        if (result.error) return sendJson(response, 409, { error: result.error });
+        return sendJson(response, result.restarting ? 202 : 200, result);
+      }
+
+      if (method === "GET" && path === "/runtime/backends/status") {
+        const [spring, aspnet, python] = await Promise.all([
+          springBackendController.getStatus?.() ?? Promise.resolve({ key: "spring", state: "unknown", managed: false, canStop: false }),
+          aspNetCoreBackendController.getStatus?.() ?? Promise.resolve({ key: "aspnet", state: "unknown", managed: false, canStop: false }),
+          pythonBackendController.getStatus?.() ?? Promise.resolve({ key: "python", state: "unknown", managed: false, canStop: false })
+        ]);
+        return sendJson(response, 200, { backends: [spring, aspnet, python] });
+      }
+
       if (method === "POST" && path === "/runtime/backends/spring/setup") {
         return sendJson(response, 202, await springSetup());
       }
@@ -223,6 +278,13 @@ export function createServer(
 
       if (method === "POST" && path === "/runtime/backends/spring/close") {
         return sendJson(response, 202, await springBackendController.closeSpringBackend({ backendUrl: "http://localhost:3200" }));
+      }
+
+      if (method === "POST" && path === "/runtime/backends/python/open") {
+        return sendJson(response, 202, await pythonBackendController.launchPythonBackend({ backendUrl: "http://localhost:3100" }));
+      }
+      if (method === "POST" && path === "/runtime/backends/python/close") {
+        return sendJson(response, 202, await pythonBackendController.closePythonBackend({ backendUrl: "http://localhost:3100" }));
       }
 
       if (method === "POST" && path === "/runtime/backends/aspnet-core/open") {
@@ -666,6 +728,17 @@ export function createSpringBackendController({
   let backendProcess = null;
 
   return {
+    async getStatus() {
+      const managed = Boolean(isProcessRunning(backendProcess));
+      const health = await checkSpringRuntime();
+      return {
+        key: "spring",
+        state: health === "running" ? "running"
+          : managed ? "starting" : health === "unknown" ? "unknown" : "stopped",
+        managed,
+        canStop: managed
+      };
+    },
     async launchSpringBackend({ backendUrl }) {
       if (isProcessRunning(backendProcess)) {
         return { host: "spring-backend", status: "running", backendUrl };
@@ -687,7 +760,13 @@ export function createSpringBackendController({
     async closeSpringBackend({ backendUrl }) {
       if (!isProcessRunning(backendProcess)) {
         backendProcess = null;
-        return { host: "spring-backend", status: "stopped", backendUrl };
+        // Never kill or claim to stop an externally launched process.
+        const health = await checkSpringRuntime();
+        return {
+          host: "spring-backend",
+          status: health === "running" ? "external" : "stopped",
+          backendUrl
+        };
       }
 
       const processToStop = backendProcess;
@@ -798,6 +877,67 @@ export function createToolSetupRunner({
   return setupTooling;
 }
 
+export function createPythonBackendController({
+  workingDirectory = repoRoot,
+  spawnProcess = spawn,
+  isProcessRunning = isChildProcessRunning,
+  stopProcess = stopChildProcess,
+  checkPythonRuntime = pythonRuntimeState
+} = {}) {
+  let backendProcess = null;
+  return {
+    async getStatus() {
+      const managed = Boolean(isProcessRunning(backendProcess));
+      const health = await checkPythonRuntime();
+      return {
+        key: "python",
+        state: health === "running" ? "running"
+          : managed ? "starting" : health === "unknown" ? "unknown" : "stopped",
+        managed,
+        canStop: managed
+      };
+    },
+    async launchPythonBackend({ backendUrl }) {
+      if (isProcessRunning(backendProcess)) {
+        return { host: "python-backend", status: "running", backendUrl };
+      }
+      if (await checkPythonRuntime() === "running") {
+        return { host: "python-backend", status: "running", backendUrl };
+      }
+      backendProcess = null;
+      const python = process.env.PYTHON || (process.platform === "win32" ? "python.exe" : "python3");
+      backendProcess = spawnProcess(python, ["apps/backends/python/app.py", "--port", "3100"], {
+        cwd: workingDirectory,
+        detached: true,
+        env: { ...process.env, PORT: "3100" },
+        shell: false,
+        stdio: "ignore",
+        windowsHide: true
+      });
+      backendProcess.once?.("error", () => { backendProcess = null; });
+      backendProcess.once?.("exit", () => { backendProcess = null; });
+      backendProcess.unref?.();
+      return { host: "python-backend", status: "starting", backendUrl };
+    },
+    async closePythonBackend({ backendUrl }) {
+      if (!isProcessRunning(backendProcess)) {
+        backendProcess = null;
+        // Never kill or claim to stop an externally launched process.
+        const health = await checkPythonRuntime();
+        return {
+          host: "python-backend",
+          status: health === "running" ? "external" : "stopped",
+          backendUrl
+        };
+      }
+      const active = backendProcess;
+      backendProcess = null;
+      stopProcess(active, spawnProcess);
+      return { host: "python-backend", status: "stopping", backendUrl };
+    }
+  };
+}
+
 export function createAspNetCoreBackendController({
   workingDirectory = aspNetCoreBackendRoot,
   spawnProcess = spawn,
@@ -808,6 +948,17 @@ export function createAspNetCoreBackendController({
   let backendProcess = null;
 
   return {
+    async getStatus() {
+      const managed = Boolean(isProcessRunning(backendProcess));
+      const health = await checkAspNetCoreRuntime();
+      return {
+        key: "aspnet",
+        state: health === "running" ? "running"
+          : managed ? "starting" : health === "unknown" ? "unknown" : "stopped",
+        managed,
+        canStop: managed
+      };
+    },
     async launchAspNetCoreBackend({ backendUrl }) {
       if (isProcessRunning(backendProcess)) {
         return { host: "aspnet-core-backend", status: "running", backendUrl };
@@ -829,7 +980,13 @@ export function createAspNetCoreBackendController({
     async closeAspNetCoreBackend({ backendUrl }) {
       if (!isProcessRunning(backendProcess)) {
         backendProcess = null;
-        return { host: "aspnet-core-backend", status: "stopped", backendUrl };
+        // Never kill or claim to stop an externally launched process.
+        const health = await checkAspNetCoreRuntime();
+        return {
+          host: "aspnet-core-backend",
+          status: health === "running" ? "external" : "stopped",
+          backendUrl
+        };
       }
 
       const processToStop = backendProcess;
@@ -996,6 +1153,17 @@ async function springRuntimeState() {
   }
 }
 
+async function pythonRuntimeState() {
+  try {
+    const response = await fetch("http://127.0.0.1:3100/health", { signal: AbortSignal.timeout(1200) });
+    if (!response.ok) return "stopped";
+    const health = await response.json();
+    return health.runtime === "python" ? "running" : "unknown";
+  } catch {
+    return "stopped";
+  }
+}
+
 async function aspNetCoreRuntimeState() {
   try {
     const response = await fetch("http://127.0.0.1:3300/health", { signal: AbortSignal.timeout(1200) });
@@ -1084,6 +1252,10 @@ async function defaultCloseMauiHost({ backendUrl }) {
 
 async function defaultCloseSpringBackend({ backendUrl }) {
   return { host: "spring-backend", status: "stopped", backendUrl };
+}
+
+async function defaultClosePythonBackend({ backendUrl }) {
+  return { host: "python-backend", status: "stopped", backendUrl };
 }
 
 async function defaultCloseAspNetCoreBackend({ backendUrl }) {

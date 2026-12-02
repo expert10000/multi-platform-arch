@@ -6,6 +6,7 @@
   "description": "Runtime-independent enterprise application platform starter.",
   "scripts": {
     "start": "node apps/backends/node/src/index.js",
+    "start:admin": "node scripts/start-central-admin.js",
     "start:backend:node": "node apps/backends/node/src/index.js",
     "demo:storage": "node --test tests/sharedSqliteModes.test.js",
     "demo:storage:all": "node scripts/run-shared-sqlite-all.js",

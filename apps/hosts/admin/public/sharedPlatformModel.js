@@ -7,10 +7,10 @@ export const PLATFORM_LAYERS = Object.freeze([
   {
     key: "overview",
     title: "Architecture overview",
-    subtitle: "Stable HTTP boundary and explicit implementation responsibilities",
-    description: "Application hosts consume a versioned API contract. Node directly composes the reusable JavaScript platform; Spring Boot, ASP.NET Core and Python implement compatible HTTP behavior independently.",
+    subtitle: "One logical platform, four language-local backend implementations",
+    description: "One logical Shared Platform is expressed by the document contract, domain behavior and service/repository responsibilities. A normal deployment selects one backend; the four-runtime lab is an optional interoperability experiment. Node directly reuses the JavaScript modules; Spring Boot, ASP.NET Core and Python provide independent implementations.",
     responsible: ["Separate UI runtime from business use cases", "Define shared external request and response behavior", "Make runtime substitutions verifiable by tests"],
-    limitation: "The backends do not automatically share one database or the same in-process service implementation.",
+    limitation: "Two SQLite modes exist: independent stores or one same-machine shared file. Neither makes Java, C# or Python load Node's business-service library. A true single business core would require explicit delegation to one service.",
     files: ["docs/architecture.md", "contracts/openapi.yaml", "packages/platform/src/createPlatform.js"],
     test: "node --test tests/contractCoverage.test.js",
     operations: ["Health and runtime identity"]
@@ -52,9 +52,9 @@ export const PLATFORM_LAYERS = Object.freeze([
     key: "repository",
     title: "Repository ports and adapters",
     subtitle: "Persist application data behind explicit interfaces",
-    description: "Every backend's DocumentService now depends on a repository port. Node supports in-memory and SQLite adapters; Spring, ASP.NET Core and Python use independent in-memory adapters.",
+    description: "Every backend has a repository port. In Mode A, Node uses its own SQLite file while Java, C# and Python use separate in-memory stores. In Mode B, all four runtimes use their own SQLite adapters against one same-machine database file.",
     responsible: ["Separate storage details from application services", "Provide consistent CRUD and search operations", "Verify SQLite data survives reopening"],
-    limitation: "The current Spring, ASP.NET Core and Python examples have separate in-memory metadata stores; switching the backend does not migrate state.",
+    limitation: "Only Mode B shares data, not business-service source or file bytes. Workers are paused in shared mode until cross-runtime atomic job claiming is implemented.",
     files: ["packages/platform/src/repositories/contracts.js", "packages/platform/src/repositories/inMemoryRepositories.js", "packages/platform/src/repositories/sqliteRepositories.js", "apps/backends/spring/src/main/java/com/dzone/platform/PlatformRepository.java", "apps/backends/aspnet-core/PlatformRepository.cs", "apps/backends/python/repository.py", "tests/sqlitePersistence.test.js"],
     test: "node --test tests/sqlitePersistence.test.js",
     operations: ["Find experiment workspace", "Create experiment workspace", "Read persisted document", "Read through second API client", "Verify document deleted"]
@@ -87,7 +87,7 @@ export const PLATFORM_LAYERS = Object.freeze([
     subtitle: "One contract, distinct technology stacks",
     description: "All four backend HTTP adapters delegate document use cases to a DocumentService. Node directly reuses the shared JavaScript module; Spring Boot, ASP.NET Core and Python provide their own services behind language-local repository ports.",
     responsible: ["Host the API in the preferred runtime", "Preserve published request and response behavior", "Use the same contract scenario for comparison"],
-    limitation: "API compatibility must be established per runtime. The current lab does not demonstrate database migration, shared memory or native cross-host automation.",
+    limitation: "Backend choices implement one logical platform contract. Mode B shares SQLite records, not a single business process; the lab does not demonstrate distributed coordination or native cross-host automation.",
     files: ["apps/backends/node/src/server.js", "apps/backends/python/app.py", "apps/backends/spring/src/main/java/com/dzone/platform/PlatformController.java", "apps/backends/aspnet-core/Program.cs"],
     test: "node --test tests/contractCoverage.test.js tests/pythonBackend.test.js",
     operations: ["Health and runtime identity", "Find experiment workspace", "Create document", "Read persisted document"]

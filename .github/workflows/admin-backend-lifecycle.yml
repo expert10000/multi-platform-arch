@@ -1,0 +1,39 @@
+name: Central Admin lifecycle and logical platform boundaries
+
+on:
+  push:
+    branches:
+      - feature/admin-backend-lifecycle-and-platform-boundary
+  pull_request:
+    paths:
+      - "apps/backends/node/**"
+      - "apps/hosts/admin/public/**"
+      - "apps/hosts/shared/public/apiClient.js"
+      - "tests/backendLifecycleControl.test.js"
+      - ".github/workflows/admin-backend-lifecycle.yml"
+
+jobs:
+  ubuntu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate frontend and runtime syntax
+        run: |
+          node --check apps/hosts/admin/public/backendLifecycleControl.js
+          node --check apps/hosts/admin/public/app.js
+          node --check apps/backends/node/src/server.js
+      - name: Local lifecycle ownership, security, and UI tests
+        run: node --test tests/backendLifecycleControl.test.js tests/setupWizard.test.js tests/adminOnboarding.test.js tests/localRuntimeSecurity.test.js tests/sharedPlatformExplorer.test.js tests/contractCoverage.test.js
+
+  windows:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify Windows lifecycle management and contract boundaries
+        run: node --test tests/backendLifecycleControl.test.js tests/adminOnboarding.test.js tests/localRuntimeSecurity.test.js tests/setupWizard.test.js
