@@ -139,6 +139,26 @@ Spring Boot, ASP.NET Core and Python implement equivalent responsibilities in
 their own languages. See [Cross-runtime DocumentService implementation](docs/cross-runtime-document-services.md)
 for exact code locations, qualification commands and limitations.
 
+## Recommended first run: one Central Admin command
+
+With Node.js 22+ installed and the repository checked out, start the managed
+local admin interface using:
+
+```powershell
+npm install
+npm run start:admin
+```
+
+Open `http://127.0.0.1:3000/` and choose **Local Setup**.
+The wizard checks/installs Python, .NET SDK, Java/Maven (each with
+confirmation), chooses Independent or Shared SQLite storage, launches all
+three alternative backends from the interface, and verifies their health.
+Changing storage mode restarts the managed Node backend after confirmation
+and requires the other runtimes to be stopped first.
+
+See [one-command Central Admin guide](docs/central-admin-one-command.md).
+No separate PostgreSQL, Docker or SQLite installer is needed.
+
 ## Two storage modes — no PostgreSQL required
 
 **Independent (default):** Node uses its own SQLite database; Spring, ASP.NET
