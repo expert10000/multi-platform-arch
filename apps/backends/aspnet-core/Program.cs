@@ -22,9 +22,22 @@ builder.Services.AddCors(options =>
     });
 });
 
-builder.Services.AddSingleton<IPlatformRepository, InMemoryPlatformRepository>();
+var storageMode = Environment.GetEnvironmentVariable("DZONE_STORAGE_MODE") ?? "independent";
+if (storageMode != "independent" && storageMode != "shared")
+    throw new InvalidOperationException("DZONE_STORAGE_MODE must be independent or shared");
+if (storageMode == "shared")
+{
+    var sharedPath = Environment.GetEnvironmentVariable("DZONE_SHARED_SQLITE_PATH")
+        ?? Path.Combine(Directory.GetCurrentDirectory(), "data", "shared-platform.sqlite");
+    builder.Services.AddSingleton<IPlatformRepository>(_ => new SqlitePlatformRepository(sharedPath));
+    // No competing workers until atomic claims are implemented.
+}
+else
+{
+    builder.Services.AddSingleton<IPlatformRepository, InMemoryPlatformRepository>();
+    builder.Services.AddHostedService<JobWorker>();
+}
 builder.Services.AddSingleton<DocumentService>();
-builder.Services.AddHostedService<JobWorker>();
 
 var app = builder.Build();
 var repoRoot = FindRepoRoot();
