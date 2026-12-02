@@ -29,7 +29,7 @@ const server = createServer(platform, {
     }
     if (requested === storageMode) return { changed: false, mode: storageMode };
     // Persist only the two supported modes; the supervisor supplies a fixed local file.
-    await writeFile(configPath, JSON.stringify({ mode: requested }, null, 2) + "\\n", "utf8");
+    await writeFile(configPath, JSON.stringify({ mode: requested }, null, 2) + "\n", "utf8");
     // Respond to the authenticated UI request before restarting.
     setTimeout(() => {
       if (workerEnabled) platform.workers.jobs.stop();
