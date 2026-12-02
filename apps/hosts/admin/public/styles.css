@@ -1622,3 +1622,11 @@ td {
   .platform-explorer-responsibilities { grid-template-columns: 1fr; }
   .platform-explorer-layer, .platform-explorer-trace { padding: 12px; }
 }
+
+/* Mode selector for independent vs shared SQLite experiment */
+.experiment-storage-modes { display: flex; flex-wrap: wrap; gap: 9px; }
+.experiment-storage-modes button[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.experiment-storage-modes button { flex: 1 1 220px; }

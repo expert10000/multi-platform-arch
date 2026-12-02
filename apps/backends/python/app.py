@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from document_service import ApiError, DocumentService, JOB_TYPES, require_text
 from repository import InMemoryPlatformRepository, PlatformRepository
+from sqlite_repository import SqlitePlatformRepository
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -269,16 +270,24 @@ def main() -> None:
     args = parser.parse_args()
 
     handler = type("DzonePythonHandler", (RequestHandler,), {})
-    repository = InMemoryPlatformRepository()
+    storage_mode = os.environ.get("DZONE_STORAGE_MODE", "independent")
+    if storage_mode not in ("independent", "shared"):
+        raise ValueError("DZONE_STORAGE_MODE must be independent or shared")
+    repository = (SqlitePlatformRepository(
+        os.environ.get("DZONE_SHARED_SQLITE_PATH", str(REPO_ROOT / "data" / "shared-platform.sqlite"))
+    ) if storage_mode == "shared" else InMemoryPlatformRepository())
     handler.service = DocumentService(repository, Path(args.file_root))
     server = ThreadingHTTPServer(("127.0.0.1", args.port), handler)
     worker = JobWorker(repository)
-    worker.start()
+    # Shared-mode processing is paused until job claims are atomic across languages.
+    if storage_mode != "shared":
+        worker.start()
     print(json.dumps({"url": f"http://127.0.0.1:{server.server_port}", "runtime": "python"}), flush=True)
     try:
         server.serve_forever()
     finally:
-        worker.stop()
+        if storage_mode != "shared":
+            worker.stop()
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 import {
   EXPERIMENT_BACKENDS, runBackendExperiment, summarizeExperiment
 } from "/admin/runtimeExperimentCore.js";
+import { runSharedSqliteScenario } from "/admin/sharedSqliteExperiment.js";
 
 function element(tag, className = "", value) {
   const node = document.createElement(tag);
@@ -40,6 +41,8 @@ export function createRuntimeExperimentLab({
   let progress = [];
   let errorMessage = "";
   let runStartedAt = null;
+  let storageMode = "independent";
+  let sharedEvidence = null;
 
   async function checkHealth() {
     if (running) return;
@@ -64,7 +67,45 @@ export function createRuntimeExperimentLab({
     }
   }
 
+  async function runShared() {
+    if (running) return;
+    if (!confirm(
+      "Run a cross-runtime shared SQLite scenario?\\n\\n" +
+      "All four local backends must be running with DZONE_STORAGE_MODE=shared " +
+      "and point to the same DZONE_SHARED_SQLITE_PATH. A temporary workspace, " +
+      "document and job will be created. Document cleanup is best-effort; " +
+      "the workspace remains. Workers are paused in shared mode."
+    )) return;
+    running = true;
+    activeBackend = "shared SQLite";
+    progress = [];
+    runStartedAt = new Date().toISOString();
+    sharedEvidence = null;
+    errorMessage = "";
+    render();
+    try {
+      sharedEvidence = await runSharedSqliteScenario({
+        createApi,
+        onStep: (step) => {
+          progress.push(step.backend + ": " + step.outcome.toUpperCase() +
+            " — " + step.label + " (" + step.durationMs + " ms)");
+          render();
+        }
+      });
+      if (sharedEvidence.outcome !== "passed") {
+        errorMessage = "Shared run failed; inspect operation errors and cleanup status.";
+      }
+    } catch (error) {
+      errorMessage = "Shared scenario error: " + String(error?.message ?? error);
+    } finally {
+      running = false;
+      activeBackend = null;
+      render();
+    }
+  }
+
   async function runSelected() {
+    if (storageMode === "shared") return runShared();
     if (running || selected.size === 0) return;
     const targets = EXPERIMENT_BACKENDS.filter((backend) => selected.has(backend.key));
     const confirmed = confirm(
@@ -119,6 +160,17 @@ export function createRuntimeExperimentLab({
   }
 
   async function copyEvidence() {
+    if (storageMode === "shared") {
+      if (!sharedEvidence) return;
+      try {
+        await clipboard(JSON.stringify(sharedEvidence, null, 2));
+        errorMessage = "Shared SQLite evidence copied as JSON.";
+      } catch {
+        errorMessage = "Clipboard unavailable.";
+      }
+      render();
+      return;
+    }
     if (results.size === 0) return;
     const report = {
       schema: "dzone-runtime-experiment/v1",
@@ -138,7 +190,40 @@ export function createRuntimeExperimentLab({
     render();
   }
 
+  function renderMode(target) {
+    const row = element("div", "experiment-storage-modes");
+    for (const [key, label] of [
+      ["independent", "Mode A — Independent storage"],
+      ["shared", "Mode B — Shared SQLite"]
+    ]) {
+      const choice = button(label, () => {
+        if (running) return;
+        storageMode = key;
+        progress = [];
+        errorMessage = "";
+        render();
+      }, running, key !== storageMode);
+      choice.setAttribute("aria-pressed", String(key === storageMode));
+      row.append(choice);
+    }
+    target.append(row);
+  }
+
   function renderSelection(target) {
+    if (storageMode === "shared") {
+      target.append(element("h4", "", "One document across four backends"));
+      target.append(element("p", "experiment-small",
+        "Node creates → Spring updates → ASP.NET reads → Python queues a job → Node verifies. " +
+        "Use the same local SQLite file in every process. No database server is installed."));
+      for (const backend of EXPERIMENT_BACKENDS) {
+        target.append(element("p", "experiment-small",
+          backend.name + ": " + backend.baseUrl));
+      }
+      const actions = element("div", "experiment-actions");
+      actions.append(button("Run shared SQLite workflow", runShared, running));
+      target.append(actions);
+      return;
+    }
     const heading = element("div", "experiment-section-title");
     heading.append(element("h4", "", "Select backends"), button("Check health (read-only)", checkHealth, running, true));
     target.append(heading);
@@ -174,6 +259,44 @@ export function createRuntimeExperimentLab({
   }
 
   function renderResults(target) {
+    if (storageMode === "shared") {
+      const head = element("div", "experiment-section-title");
+      head.append(element("h4", "", "Cross-runtime shared database evidence"));
+      if (sharedEvidence) head.append(button("Copy evidence JSON", copyEvidence, running, true));
+      target.append(head);
+      if (!sharedEvidence) {
+        target.append(element("p", "experiment-small",
+          "No shared experiment has run. Start all four backends in shared mode, then confirm the workflow."));
+        return;
+      }
+      target.append(element("p", "experiment-small", "Outcome: " +
+        sharedEvidence.outcome.toUpperCase() + " · " +
+        sharedEvidence.totalMs + " ms · cleanup " + sharedEvidence.cleanup));
+      const table = element("table", "experiment-table");
+      const thead = element("thead");
+      const header = element("tr");
+      for (const key of ["Backend", "Step", "API", "Result", "Time"]) header.append(element("th", "", key));
+      thead.append(header);
+      table.append(thead);
+      const tbody = element("tbody");
+      for (const step of sharedEvidence.steps) {
+        const row = element("tr");
+        row.append(element("td", "", step.backend));
+        row.append(element("td", "", step.label));
+        row.append(element("td", "", step.operation));
+        const cell = element("td"); cell.append(statusPill(step.outcome)); row.append(cell);
+        row.append(element("td", "", step.durationMs + " ms"));
+        tbody.append(row);
+      }
+      table.append(tbody);
+      const scroll = element("div", "experiment-table-scroll");
+      scroll.append(table);
+      target.append(scroll);
+      for (const step of sharedEvidence.steps.filter(item => item.outcome === "fail")) {
+        target.append(element("p", "experiment-warning", step.backend + ": " + step.detail));
+      }
+      return;
+    }
     const heading = element("div", "experiment-section-title");
     heading.append(element("h4", "", "Contract comparison"));
     if (results.size > 0) heading.append(button("Copy evidence JSON", copyEvidence, running, true));
@@ -255,10 +378,11 @@ export function createRuntimeExperimentLab({
     );
     root.append(head);
     root.append(element("p", "experiment-intro",
-      "Execute the same OpenAPI document workflow against Node.js, Spring Boot, ASP.NET Core, or Python. " +
-      "This compares contract behavior—not shared databases, installed desktop UI automation, " +
-      "or statistically reliable performance benchmarks."
+      storageMode === "independent"
+        ? "Mode A: run the same contract workflow independently on each backend. State is not shared."
+        : "Mode B: one local SQLite file; verify a document written by Node is read and updated by the other runtimes. Shared job workers remain paused."
     ));
+    const modePicker = element("section", "experiment-section"); renderMode(modePicker); root.append(modePicker);
     const selection = element("section", "experiment-section"); renderSelection(selection); root.append(selection);
     const output = element("section", "experiment-section"); renderResults(output); root.append(output);
     renderProgress(root);
@@ -275,6 +399,11 @@ export function createRuntimeExperimentLab({
     checkHealth,
     runSelected,
     getResults: () => Array.from(results.values()),
+    getSharedEvidence: () => sharedEvidence,
+    setStorageMode: (next) => {
+      if (next !== "shared" && next !== "independent") throw new Error("Unsupported mode");
+      if (!running) { storageMode = next; render(); }
+    },
     select: (keys) => {
       selected.clear();
       for (const key of keys) {

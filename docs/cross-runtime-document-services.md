@@ -5,6 +5,18 @@ The document-management application now has an explicit, language-local
 This makes the internal architecture comparable, without claiming that Java,
 C#, Python and JavaScript execute identical source code.
 
+## Optional shared SQLite adapters
+
+The comparable DocumentService/repository boundaries work with the existing
+independent stores or a new **same-machine shared SQLite file**. In the
+latter, all four runtimes connect to the same database through language-local
+repository adapters, without PostgreSQL or Docker. Workers are paused by
+default in shared mode until an atomic cross-process job-claim protocol is
+implemented.
+
+See [the two-mode experiment](dual-storage-mode-experiments.md) and
+[Figure 5](figures/storage-modes.svg).
+
 ## Implementation map
 
 | Runtime | HTTP transport | Application service | Repository boundary | Current adapter |
