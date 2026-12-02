@@ -1,0 +1,26 @@
+name: Central Admin backend controls and platform architecture
+
+on:
+  push:
+    branches:
+      - feature/admin-backend-stop-shared-platform-clarity
+  pull_request:
+    paths:
+      - "apps/hosts/admin/public/app.js"
+      - "apps/hosts/admin/public/sharedPlatformModel.js"
+      - "apps/hosts/admin/public/diagrams/shared-platform-overview.svg"
+      - "tests/adminBackendStopArchitecture.test.js"
+      - ".github/workflows/backend-stop-platform-clarity.yml"
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: |
+          node --check apps/hosts/admin/public/app.js
+          node --check apps/hosts/admin/public/sharedPlatformModel.js
+          node --test tests/adminBackendStopArchitecture.test.js tests/setupWizard.test.js tests/adminOnboarding.test.js tests/localRuntimeSecurity.test.js
