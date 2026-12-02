@@ -86,21 +86,38 @@ async function stop(child) {
   });
 }
 
-test("independent mode retains separate Node and Python document state", async () => {
+test("independent mode retains separate document state in every selected backend", async () => {
   const root = await mkdtemp(join(tmpdir(), "dzone-independent-"));
   const processes = [];
   try {
-    const node = await startBackend("node", join(root, "unused.sqlite"), "independent", root);
-    processes.push(node);
-    const python = await startBackend("python", join(root, "unused.sqlite"), "independent", root);
-    processes.push(python);
-    const workspace = await node.api.createWorkspace({ name: "Separate state" });
-    const document = await node.api.createDocument({
+    const backends = {};
+    for (const kind of (full ? ["node", "python", "spring", "aspnet"] : ["node", "python"])) {
+      backends[kind] = await startBackend(kind, join(root, "unused.sqlite"), "independent", root);
+      processes.push(backends[kind]);
+    }
+    const workspace = await backends.node.api.createWorkspace({ name: "Separate state" });
+    const document = await backends.node.api.createDocument({
       workspaceId: workspace.id, title: "Not shared", status: "draft"
     });
-    const pythonWorkspaces = await python.api.listWorkspaces();
-    assert.equal(pythonWorkspaces.some(item => item.id === workspace.id), false);
-    await node.api.deleteDocument(document.id);
+    for (const [kind, backend] of Object.entries(backends)) {
+      if (kind === "node") continue;
+      const foreignWorkspaces = await backend.api.listWorkspaces();
+      assert.equal(foreignWorkspaces.some(item => item.id === workspace.id), false,
+        kind + " unexpectedly shares Node storage in independent mode");
+      // Every backend can run the same contract scenario with its own data.
+      const own = await backend.api.createWorkspace({ name: "Independent " + kind });
+      const separate = await backend.api.createDocument({
+        workspaceId: own.id, title: "Independent draft", status: "draft"
+      });
+      const changed = await backend.api.updateDocument(separate.id, { status: "review" });
+      assert.equal(changed.status, "review");
+      assert.equal((await backend.api.getDocument(separate.id)).status, "review");
+      const job = await backend.api.processDocument(separate.id, { type: "extract-text" });
+      assert.equal((await backend.api.getJob(job.id)).documentId, separate.id);
+      await backend.api.deleteDocument(separate.id);
+      assert.equal((await backend.api.listDocuments(own.id)).length, 0);
+    }
+    await backends.node.api.deleteDocument(document.id);
   } finally {
     for (const item of processes.reverse()) await item.stop();
     await rm(root, { recursive: true, force: true, maxRetries: 6, retryDelay: 500 });
