@@ -11,6 +11,7 @@ on:
       - "apps/hosts/shared/public/apiClient.js"
       - "scripts/start-central-admin.js"
       - "tests/adminOnboarding.test.js"
+      - "tests/adminStorageRestart.test.js"
       - ".github/workflows/central-admin-onboarding.yml"
 
 jobs:
@@ -32,6 +33,8 @@ jobs:
           node --check apps/hosts/admin/public/setupWizard.js
       - name: Wizard, security, and runtime-control tests
         run: node --test tests/setupWizard.test.js tests/adminOnboarding.test.js tests/localRuntimeSecurity.test.js
+      - name: Exercise actual managed storage-mode restarts
+        run: node --test tests/adminStorageRestart.test.js
       - name: Existing dual-mode SQLite smoke
         run: npm run demo:storage
 
@@ -47,5 +50,7 @@ jobs:
           python-version: "3.12"
       - name: Wizard and secured runtime-management acceptance
         run: node --test tests/setupWizard.test.js tests/adminOnboarding.test.js tests/localRuntimeSecurity.test.js tests/backendLaunch.test.js
+      - name: Exercise managed storage-mode restart on Windows
+        run: node --test tests/adminStorageRestart.test.js
       - name: Existing dual-mode SQLite smoke on Windows
         run: npm run demo:storage
