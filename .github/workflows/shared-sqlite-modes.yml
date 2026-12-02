@@ -6,6 +6,9 @@ on:
       - "apps/backends/**"
       - "packages/platform/**"
       - "tests/sharedSqliteModes.test.js"
+      - "tests/sharedSqliteExperiment.test.js"
+      - "apps/hosts/admin/public/runtimeExperimentLab.js"
+      - "apps/hosts/admin/public/sharedSqliteExperiment.js"
       - "scripts/run-shared-sqlite-all.js"
       - ".github/workflows/shared-sqlite-modes.yml"
   push:
@@ -23,6 +26,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Verify mode UI and cross-backend scenario mapping
+        run: |
+          node --check apps/hosts/admin/public/runtimeExperimentLab.js
+          node --check apps/hosts/admin/public/sharedSqliteExperiment.js
+          node --test tests/sharedSqliteExperiment.test.js tests/runtimeExperiment.test.js
       - name: Node and Python, both independent and shared modes
         run: npm run demo:storage
 
