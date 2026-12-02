@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="920" viewBox="0 0 1440 920" role="img" aria-labelledby="diagram-title diagram-desc">
-  <title id="diagram-title">Runtime-independent enterprise application platform</title>
-  <desc id="diagram-desc">Web, Electron, MAUI and Central Admin clients use a shared OpenAPI contract. Node HTTP adapts to reusable JavaScript domain and application services, repository ports and worker queue. Spring Boot, ASP.NET Core and Python independently implement equivalent external contract behavior and do not import the JavaScript service. SQLite and in-memory repositories and a job runner sit behind the Node ports. Security and tests span the architecture.</desc>
+  <title id="diagram-title">One logical Shared Platform · interchangeable backend implementations</title>
+  <desc id="diagram-desc">A single logical application platform is specified through the shared document contract and behavior. Clients select one of Node, Spring Boot, ASP.NET Core, and Python backend implementations. The optional four-process interoperability experiment uses one local SQLite file, while independent mode keeps separate repositories. JavaScript business source is directly reused only in Node.</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto-start-reverse"><path d="M1 1L9 5L1 9" fill="none" stroke="#64748b" stroke-width="1.8"/></marker>
     <style>
@@ -27,8 +27,8 @@
   <rect class="canvas" width="1440" height="920"/>
   <rect x="36" y="30" width="1368" height="852" fill="#ffffff" rx="26" stroke="#e1e9ef" stroke-width="2"/>
   <text class="eyebrow" x="85" y="88">FIGURE 1 · IMPLEMENTATION MAP</text>
-  <text class="title" x="85" y="135">Runtime-independent enterprise application platform</text>
-  <text class="subtitle" x="85" y="169">One API boundary, several runtime hosts, explicit responsibilities and replaceable implementations</text>
+  <text class="title" x="85" y="135">One logical Shared Platform, four backend choices</text>
+  <text class="subtitle" x="85" y="169">One document API and behavior contract; normally one active backend · four-backend lab is optional</text>
 
   <rect class="host" x="85" y="202" width="400" height="79" rx="16"/>
   <text class="h" x="285" y="233" text-anchor="middle">Browser + Electron</text>
@@ -44,8 +44,8 @@
   <path class="line" d="M720 309V340"/>
 
   <rect class="contract" x="315" y="342" width="810" height="71" rx="16"/>
-  <text class="h" x="720" y="371" text-anchor="middle">OpenAPI HTTP contract</text>
-  <text class="s" x="720" y="394" text-anchor="middle">contracts/openapi.yaml · workspace, documents, jobs · common external behavior</text>
+  <text class="h" x="720" y="371" text-anchor="middle">One logical Shared Platform · OpenAPI contract</text>
+  <text class="s" x="720" y="394" text-anchor="middle">contracts/openapi.yaml · workspaces, documents, jobs · consistent external behavior</text>
 
   <path d="M720 413V442H391M720 442H1048" stroke="#708599" stroke-width="2" fill="none"/>
   <path class="line" d="M391 442V462"/>
@@ -62,7 +62,7 @@
   <path class="dashed" d="M1049 532V562"/>
 
   <rect class="core" x="120" y="564" width="543" height="186" rx="17"/>
-  <text class="h" x="147" y="598">Shared JavaScript platform</text>
+  <text class="h" x="147" y="598">Node.js shared-source implementation</text>
   <text class="s" x="147" y="620">packages/platform/src/ · directly composed by Node</text>
   <rect class="corecard" x="147" y="639" width="238" height="45" rx="9"/>
   <text class="t" x="266" y="667" text-anchor="middle">DocumentService</text>
@@ -76,7 +76,7 @@
   <rect class="other" x="777" y="564" width="543" height="186" rx="17"/>
   <text class="h" x="805" y="598">Contract-equivalent implementations</text>
   <text class="s" x="805" y="625">Language-local DocumentService in Java, C# and Python</text>
-  <text class="s" x="805" y="652">Repository ports backed by separate in-memory adapters</text>
+  <text class="s" x="805" y="652">Language-local repository ports; memory or SQLite</text>
   <text class="s" x="805" y="679">They do not import DocumentService.js.</text>
   <rect x="803" y="696" width="491" height="37" rx="9" fill="#fff" stroke="#ddc79b"/>
   <text class="t" x="1049" y="720" text-anchor="middle">Backend-specific compilation, service and HTTP tests</text>
@@ -88,8 +88,8 @@
   <text class="s" x="392" y="820" text-anchor="middle">In-memory / SQLite repositories · JobWorker</text>
 
   <rect x="777" y="778" width="543" height="58" rx="12" fill="#f3f6fa" stroke="#c8d6e0" stroke-width="1.6"/>
-  <text class="t" x="1049" y="800" text-anchor="middle">Independent persistence and lifecycle</text>
-  <text class="s" x="1049" y="820" text-anchor="middle">No automatic shared database or migration</text>
+  <text class="t" x="1049" y="800" text-anchor="middle">Independent or shared SQLite mode</text>
+  <text class="s" x="1049" y="820" text-anchor="middle">Shared: one local SQLite · independent: separate stores</text>
 
-  <text class="note" x="720" y="867" text-anchor="middle">Cross-cutting: local installation security · validation · contract tests · runtime experiments</text>
+  <text class="note" x="720" y="867" text-anchor="middle">Cross-cutting: installation security · validation · contract tests · optional four-runtime lab</text>
 </svg>
