@@ -53,6 +53,8 @@ export function createServer(
     getDotnetToolingStatus,
     setupElectronDependencies,
     getElectronDependenciesStatus,
+    launchPythonBackend,
+    closePythonBackend,
     getStorageMode = () => ({
       mode: process.env.DZONE_STORAGE_MODE === "shared" ? "shared" : "independent",
       managed: false,
@@ -128,6 +130,13 @@ export function createServer(
   });
   const electronDepsSetup = setupElectronDependencies ?? defaultElectronDepsSetupRunner;
   const electronDepsSetupStatus = getElectronDependenciesStatus ?? defaultElectronDepsSetupRunner.status;
+  const pythonBackendController =
+    launchPythonBackend || closePythonBackend
+      ? {
+          launchPythonBackend,
+          closePythonBackend: closePythonBackend ?? defaultClosePythonBackend
+        }
+      : createPythonBackendController();
   const service = platform.services.documents;
   const localManagementSecurity = createLocalManagementSecurity();
 
@@ -260,6 +269,13 @@ export function createServer(
 
       if (method === "POST" && path === "/runtime/backends/spring/close") {
         return sendJson(response, 202, await springBackendController.closeSpringBackend({ backendUrl: "http://localhost:3200" }));
+      }
+
+      if (method === "POST" && path === "/runtime/backends/python/open") {
+        return sendJson(response, 202, await pythonBackendController.launchPythonBackend({ backendUrl: "http://localhost:3100" }));
+      }
+      if (method === "POST" && path === "/runtime/backends/python/close") {
+        return sendJson(response, 202, await pythonBackendController.closePythonBackend({ backendUrl: "http://localhost:3100" }));
       }
 
       if (method === "POST" && path === "/runtime/backends/aspnet-core/open") {
@@ -835,6 +851,50 @@ export function createToolSetupRunner({
   return setupTooling;
 }
 
+export function createPythonBackendController({
+  workingDirectory = repoRoot,
+  spawnProcess = spawn,
+  isProcessRunning = isChildProcessRunning,
+  stopProcess = stopChildProcess,
+  checkPythonRuntime = pythonRuntimeState
+} = {}) {
+  let backendProcess = null;
+  return {
+    async launchPythonBackend({ backendUrl }) {
+      if (isProcessRunning(backendProcess)) {
+        return { host: "python-backend", status: "running", backendUrl };
+      }
+      if (await checkPythonRuntime() === "running") {
+        return { host: "python-backend", status: "running", backendUrl };
+      }
+      backendProcess = null;
+      const python = process.env.PYTHON || (process.platform === "win32" ? "python.exe" : "python3");
+      backendProcess = spawnProcess(python, ["apps/backends/python/app.py", "--port", "3100"], {
+        cwd: workingDirectory,
+        detached: true,
+        env: { ...process.env, PORT: "3100" },
+        shell: false,
+        stdio: "ignore",
+        windowsHide: true
+      });
+      backendProcess.once?.("error", () => { backendProcess = null; });
+      backendProcess.once?.("exit", () => { backendProcess = null; });
+      backendProcess.unref?.();
+      return { host: "python-backend", status: "starting", backendUrl };
+    },
+    async closePythonBackend({ backendUrl }) {
+      if (!isProcessRunning(backendProcess)) {
+        backendProcess = null;
+        return { host: "python-backend", status: "stopped", backendUrl };
+      }
+      const active = backendProcess;
+      backendProcess = null;
+      stopProcess(active, spawnProcess);
+      return { host: "python-backend", status: "stopping", backendUrl };
+    }
+  };
+}
+
 export function createAspNetCoreBackendController({
   workingDirectory = aspNetCoreBackendRoot,
   spawnProcess = spawn,
@@ -1033,6 +1093,17 @@ async function springRuntimeState() {
   }
 }
 
+async function pythonRuntimeState() {
+  try {
+    const response = await fetch("http://127.0.0.1:3100/health", { signal: AbortSignal.timeout(1200) });
+    if (!response.ok) return "stopped";
+    const health = await response.json();
+    return health.runtime === "python" ? "running" : "unknown";
+  } catch {
+    return "stopped";
+  }
+}
+
 async function aspNetCoreRuntimeState() {
   try {
     const response = await fetch("http://127.0.0.1:3300/health", { signal: AbortSignal.timeout(1200) });
@@ -1121,6 +1192,10 @@ async function defaultCloseMauiHost({ backendUrl }) {
 
 async function defaultCloseSpringBackend({ backendUrl }) {
   return { host: "spring-backend", status: "stopped", backendUrl };
+}
+
+async function defaultClosePythonBackend({ backendUrl }) {
+  return { host: "python-backend", status: "stopped", backendUrl };
 }
 
 async function defaultCloseAspNetCoreBackend({ backendUrl }) {
