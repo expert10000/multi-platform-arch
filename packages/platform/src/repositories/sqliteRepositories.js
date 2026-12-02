@@ -7,6 +7,10 @@ export function openSqliteDatabase(databasePath) {
   mkdirSync(dirname(databasePath), { recursive: true });
   const database = new DatabaseSync(databasePath);
   database.exec("PRAGMA foreign_keys = ON");
+  database.exec("PRAGMA busy_timeout = 10000");
+  // Use SQLite rollback journal for this small local multi-process experiment;
+  // no WAL dependency on runtime-bundled SQLite versions or network filesystems.
+  database.exec("PRAGMA journal_mode = DELETE");
   migrate(database);
   return database;
 }
