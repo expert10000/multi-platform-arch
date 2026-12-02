@@ -1,0 +1,94 @@
+name: Shared SQLite dual-mode experiment
+
+on:
+  pull_request:
+    paths:
+      - "apps/backends/**"
+      - "packages/platform/**"
+      - "tests/sharedSqliteModes.test.js"
+      - "tests/sharedSqliteExperiment.test.js"
+      - "apps/hosts/admin/public/runtimeExperimentLab.js"
+      - "apps/hosts/admin/public/sharedSqliteExperiment.js"
+      - "scripts/run-shared-sqlite-all.js"
+      - ".github/workflows/shared-sqlite-modes.yml"
+  push:
+    branches:
+      - "feature/sqlite-dual-storage-modes"
+
+jobs:
+  quick-node-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify mode UI and cross-backend scenario mapping
+        run: |
+          node --check apps/hosts/admin/public/runtimeExperimentLab.js
+          node --check apps/hosts/admin/public/sharedSqliteExperiment.js
+          node --test tests/sharedSqliteExperiment.test.js tests/runtimeExperiment.test.js
+      - name: Node and Python, both independent and shared modes
+        run: npm run demo:storage
+
+  all-four-runtimes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Restore SQLite provider and JDBC dependency
+        run: |
+          dotnet restore apps/backends/aspnet-core/DzoneAspNetCoreBackend.csproj
+          mvn -B -f apps/backends/spring/pom.xml -DskipTests package
+      - name: Verify the shared document across Node, Spring, ASP.NET and Python
+        run: npm run demo:storage:all
+
+  windows-all-four:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Check Windows prerequisites
+        shell: pwsh
+        run: |
+          node --version
+          python --version
+          mvn -version
+          dotnet --version
+      - name: Restore SQLite providers
+        shell: pwsh
+        run: |
+          dotnet restore apps/backends/aspnet-core/DzoneAspNetCoreBackend.csproj
+          mvn -B -f apps/backends/spring/pom.xml -DskipTests package
+      - name: Independent and shared SQLite, real four-backend HTTP experiment
+        shell: pwsh
+        run: npm run demo:storage:all
