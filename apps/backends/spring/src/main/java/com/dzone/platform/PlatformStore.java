@@ -8,9 +8,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Repository;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 /** In-memory storage adapter. Validation and use cases belong to DocumentService. */
 @Repository
+@ConditionalOnProperty(name = "dzone.storage.mode", havingValue = "independent", matchIfMissing = true)
 public class PlatformStore implements PlatformRepository {
   private final Map<String, Workspace> workspaces = new ConcurrentHashMap<>();
   private final Map<String, Document> documents = new ConcurrentHashMap<>();
