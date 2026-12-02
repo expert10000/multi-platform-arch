@@ -1396,10 +1396,15 @@ td {
 }
 
 .wizard-state.ready,
-.wizard-state.completed {
+.wizard-state.completed,
+.wizard-state.running {
   background: #e5f4ec;
   color: #17633b;
 }
+.wizard-state.stopped { background: #eef2f4; color: #536271; }
+.wizard-state.starting { background: #fff1d7; color: #855400; }
+.wizard-state.unverified,
+.wizard-state.unknown { background: #edf3fa; color: var(--blue); }
 
 .wizard-state.available { background: #edf3fa; color: var(--blue); }
 .wizard-state.installing { background: #fff1d7; color: #855400; }
@@ -1417,6 +1422,18 @@ td {
   font-size: 13px;
 }
 
+.wizard-runtime-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 290px;
+  max-width: 55%;
+}
+.wizard-runtime-status .wizard-meta { margin: 0; }
+@media (max-width: 780px) {
+  .wizard-runtime-status { max-width: 100%; width: 100%; }
+}
 .wizard-result strong { margin-right: auto; }
 .wizard-log { width: 100%; font-size: 13px; }
 .wizard-log summary { cursor: pointer; font-weight: 700; }

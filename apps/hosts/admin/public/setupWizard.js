@@ -78,6 +78,60 @@ export function runtimeReadiness(runtime, toolStates) {
   return result === "ready" || result === "completed";
 }
 
+/**
+ * Runtime health is distinct from prerequisite installation readiness.
+ * Only GET /runtime/backends/status (backed by each local health check) may
+ * claim a server is running. Missing status information must not become STOPPED.
+ */
+export function runtimeDisplayState(runtime, observed, { nodeHealthy = false, toolsReady = false } = {}) {
+  if (runtime.key === "node") {
+    return {
+      state: nodeHealthy ? "running" : "stopped",
+      detail: nodeHealthy ? "Central Admin is responding on port 3000." : "Central Admin not responding.",
+      canLaunch: false, canStop: false
+    };
+  }
+  if (!runtime.runtime) {
+    return {
+      state: toolsReady ? "unverified" : "missing",
+      detail: toolsReady
+        ? "Prerequisites ready; desktop window state is not monitored."
+        : "Install its optional prerequisites in step 2.",
+      canLaunch: nodeHealthy && toolsReady, canStop: false
+    };
+  }
+  if (!observed || !["running", "starting", "stopped"].includes(observed.state)) {
+    return {
+      state: "unknown",
+      detail: "Backend health unavailable. Refresh status before launching.",
+      canLaunch: false, canStop: false
+    };
+  }
+  if (observed.state === "running") {
+    return {
+      state: "running",
+      detail: observed.managed
+        ? "Healthy on port " + runtime.port + " · managed by Central Admin"
+        : "Healthy on port " + runtime.port + " · started externally; stop in its terminal",
+      canLaunch: false, canStop: observed.canStop === true
+    };
+  }
+  if (observed.state === "starting") {
+    return {
+      state: "starting",
+      detail: "Process launched, waiting for health on port " + runtime.port,
+      canLaunch: false, canStop: observed.canStop === true
+    };
+  }
+  return {
+    state: "stopped",
+    detail: toolsReady
+      ? "Not running on port " + runtime.port + " · prerequisites ready"
+      : "Not running on port " + runtime.port + " · prerequisites missing",
+    canLaunch: nodeHealthy && toolsReady, canStop: false
+  };
+}
+
 function nodeElement(tag, className, text) {
   const el = document.createElement(tag);
   if (className) el.className = className;
@@ -121,6 +175,8 @@ export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} 
   let nodeHealth = null;
   let storage = null;
   let statuses = {};
+  let backendStatuses = new Map();
+  let backendStatusError = "";
   let lastAction = "No installation or launch has been requested.";
   let verification = null;
   let lastError = "";
@@ -132,15 +188,24 @@ export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} 
   }
 
   async function readStatus() {
-    const [health, ...values] = await Promise.all([
+    const [health, values, activeStorage, backends] = await Promise.all([
       api.getHealth().catch(() => null),
-      ...SETUP_TOOLS.map((tool) => api[tool.check]().catch(() => null))
+      Promise.all(SETUP_TOOLS.map((tool) => api[tool.check]().catch(() => null))),
+      api.getStorageMode ? api.getStorageMode().catch(() => null) : Promise.resolve(null),
+      api.getManagedBackendStatus
+        ? api.getManagedBackendStatus().catch((error) => ({ error: String(error?.message ?? error) }))
+        : Promise.resolve({ error: "Backend status endpoint is unavailable." })
     ]);
     nodeHealth = health;
-    storage = api.getStorageMode
-      ? await api.getStorageMode().catch(() => null)
-      : null;
+    storage = activeStorage;
     statuses = Object.fromEntries(SETUP_TOOLS.map((tool, i) => [tool.key, values[i]]));
+    if (Array.isArray(backends?.backends)) {
+      backendStatuses = new Map(backends.backends.map((item) => [item.key, item]));
+      backendStatusError = "";
+    } else {
+      backendStatuses = new Map(); // Do not mistake a failed health check for STOPPED.
+      backendStatusError = backends?.error || "No backend health information returned.";
+    }
   }
 
   async function refresh() {
@@ -205,14 +270,18 @@ export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} 
   }
 
   async function stop(runtime) {
-    if (busy || !runtime.close || !localNode()) return;
+    const state = runtimeDisplayState(runtime, backendStatuses.get(runtime.key), {
+      nodeHealthy: localNode(), toolsReady: runtimeReadiness(runtime, statuses)
+    });
+    if (busy || !runtime.close || !localNode() || !state.canStop) return;
     if (!window.confirm("Stop the " + runtime.name + " process started by this Central Admin?")) return;
     busy = true;
     update();
     try {
       const result = await api[runtime.close]();
       lastAction = runtime.name + ": " + (result.status || "stop requested") +
-        ". Verify it has stopped before changing the database mode.";
+        ". Its runtime badge will change to STOPPED only after health is no longer reachable.";
+      await readStatus();
       update();
     } catch (error) {
       update({ error: error.message || "Backend stop failed." });
@@ -223,13 +292,16 @@ export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} 
   }
 
   async function launch(runtime) {
-    if (busy || !localNode() || !runtimeReadiness(runtime, statuses)) return;
+    const state = runtimeDisplayState(runtime, backendStatuses.get(runtime.key), {
+      nodeHealthy: localNode(), toolsReady: runtimeReadiness(runtime, statuses)
+    });
+    if (busy || !state.canLaunch) return;
     if (!window.confirm(`Launch ${runtime.name} on this computer?\n\nNo installer will be started by this action.`)) return;
     busy = true;
     update();
     try {
       const result = await api[runtime.launch]();
-      lastAction = `${runtime.name}: ${result.status || "launch requested"}. Verify its health before proceeding.`;
+      lastAction = `${runtime.name}: ${result.status || "launch requested"}. Waiting for the health check to confirm RUNNING.`;
       verification = null;
       await readStatus();
       update();
@@ -354,25 +426,40 @@ export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} 
 
   function renderLaunch(target) {
     target.append(nodeElement("p", "",
-      "Install the required tools in step 2. Launch each backend from this UI. " +
-      "The processes inherit Central Admin's selected SQLite mode; a launch response is not a health check."));
+      "RUNNING / STOPPED / STARTING comes from live backend health checks, not from installed tools. " +
+      "Optional desktop hosts have no automatic window-health verification."));
+    target.append(actionButton("Refresh runtime status", () => refresh(), {
+      disabled: busy, secondary: true
+    }));
+    if (backendStatusError) {
+      target.append(nodeElement("p", "wizard-note",
+        "Backend status unavailable: " + backendStatusError));
+    }
     for (const runtime of RUNTIME_CHOICES) {
       const ready = runtimeReadiness(runtime, statuses);
+      const observed = backendStatuses.get(runtime.key);
+      const display = runtimeDisplayState(runtime, observed, {
+        nodeHealthy: localNode(), toolsReady: ready
+      });
       const card = nodeElement("div", "wizard-result");
-      card.append(nodeElement("strong", "", runtime.name), statusBadge(runtime.key === "node" && localNode() ? "ready" : ready ? "available" : "missing"));
+      const status = nodeElement("div", "wizard-runtime-status");
+      status.append(statusBadge(display.state), nodeElement("span", "wizard-meta", display.detail));
+      card.append(nodeElement("strong", "", runtime.name), status);
       if (runtime.launch) {
-        card.append(actionButton("Launch", () => launch(runtime), { disabled: busy || !localNode() || !ready || storage?.restarting }));
+        card.append(actionButton("Launch", () => launch(runtime), {
+          disabled: busy || storage?.restarting || !display.canLaunch
+        }));
         if (runtime.close) card.append(actionButton("Stop", () => stop(runtime), {
-          disabled: busy || !localNode(), secondary: true
+          disabled: busy || !display.canStop, secondary: true
         }));
       } else {
-        card.append(nodeElement("span", "wizard-meta", "Already serving this admin interface"));
+        card.append(nodeElement("span", "wizard-meta", "Central Admin is this running Node backend."));
       }
       target.append(card);
     }
     target.append(nodeElement("p", "wizard-note",
-      "Spring Boot, ASP.NET Core and Python can all start here. " +
-      "Only processes launched by this Central Admin can be stopped through these buttons."));
+      "Status refreshes automatically while Local Setup is open. " +
+      "Stop is enabled only for processes managed by this Central Admin; externally started backends must be stopped in their own terminals."));
     const link = nodeElement("a", "implementation-link", "Open Web Host");
     link.href = "/web/";
     target.append(link);
