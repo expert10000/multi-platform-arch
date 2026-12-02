@@ -139,6 +139,22 @@ Spring Boot, ASP.NET Core and Python implement equivalent responsibilities in
 their own languages. See [Cross-runtime DocumentService implementation](docs/cross-runtime-document-services.md)
 for exact code locations, qualification commands and limitations.
 
+## Two storage modes — no PostgreSQL required
+
+**Independent (default):** Node uses its own SQLite database; Spring, ASP.NET
+Core and Python use independent in-memory stores. **Shared (opt-in):** all four
+document services use one local SQLite file through their own repository
+adapters. No separate database server is installed.
+
+Try both modes with `npm run demo:storage` (Node + Python), or the full
+four-runtime cross-language experiment with `npm run demo:storage:all` after
+installing Java/Maven and .NET 10. The Central Admin Experiment Lab also
+offers an Independent / Shared SQLite selector. The shared UI run requires
+all four backends to have been started with the same SQLite path.
+
+See [two storage modes and Windows setup](docs/dual-storage-mode-experiments.md)
+and [storage topology Figure 5](docs/figures/storage-modes.svg).
+
 ## Backends
 
 Run the Node backend and bundled web host:
