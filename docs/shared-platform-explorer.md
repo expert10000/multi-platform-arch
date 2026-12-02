@@ -30,6 +30,25 @@ The diagram is a self-contained SVG source file at
 It can be opened directly from the Explorer or included in article assets
 without rasterizing tiny labels.
 
+## Concrete document-application examples
+
+The Explorer now includes a five-step journey: **Create → Update → Read →
+Process → Cleanup**. Selecting a layer shows what that same document workflow
+does in the module, a short source-accurate code excerpt, a code link, a test
+command, and the last matching HTTP observation if a run was approved.
+
+The interactive responsibility map lets readers move from host to contract,
+backend adapter, application service, domain, repository and worker without
+switching to an unrelated toy application. **The map is architectural rather
+than an instrumented call stack.**
+
+You can also verify the actual in-process JavaScript modules using
+`npm run demo:platform`. The demo uses an isolated memory instance and a
+temporary SQLite database, with a no-op-like injected handler that proves
+worker invocation but does not extract document text. See
+[the article examples](dzone-document-workflow-examples.md) for a concise
+version suitable for DZone.
+
 ## Implemented boundaries
 
 | Area | Source | Verification |
