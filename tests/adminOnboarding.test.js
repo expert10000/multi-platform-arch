@@ -26,7 +26,7 @@ test("wizard includes Python backend and displays both real storage modes", asyn
   assert.match(wizard, /Use Mode A — Independent storage/);
   assert.match(wizard, /Use Mode B — Shared SQLite/);
   assert.match(wizard, /api\.configureStorageMode\(\{ mode \}\)/);
-  assert.match(wizard, /Stop Spring, ASP\.NET Core and Python/);
+  assert.match(wizard, /Stop all three/);
 });
 
 test("storage and Python process control endpoints are restricted to local admin session", async () => {
