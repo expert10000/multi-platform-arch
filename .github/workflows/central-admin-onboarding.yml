@@ -1,0 +1,63 @@
+name: Central Admin first-run wizard
+
+on:
+  push:
+    branches:
+      - feature/admin-first-run-shared-storage
+  pull_request:
+    paths:
+      - "apps/backends/node/**"
+      - "apps/hosts/admin/public/setupWizard.js"
+      - "apps/hosts/admin/public/localStorageModeControl.js"
+      - "apps/hosts/admin/public/app.js"
+      - "apps/hosts/admin/public/index.html"
+      - "apps/hosts/admin/public/styles.css"
+      - "apps/hosts/shared/public/apiClient.js"
+      - "scripts/start-central-admin.js"
+      - "tests/adminOnboarding.test.js"
+      - "tests/adminStorageRestart.test.js"
+      - "tests/localStorageModeControl.test.js"
+      - ".github/workflows/central-admin-onboarding.yml"
+
+jobs:
+  ubuntu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate JavaScript syntax
+        run: |
+          node --check scripts/start-central-admin.js
+          node --check apps/backends/node/src/index.js
+          node --check apps/backends/node/src/server.js
+          node --check apps/hosts/admin/public/setupWizard.js
+          node --check apps/hosts/admin/public/localStorageModeControl.js
+          node --check apps/hosts/admin/public/app.js
+      - name: Wizard, security, and runtime-control tests
+        run: node --test tests/setupWizard.test.js tests/adminOnboarding.test.js tests/localRuntimeSecurity.test.js tests/localStorageModeControl.test.js
+      - name: Exercise actual managed storage-mode restarts
+        run: node --test tests/adminStorageRestart.test.js
+      - name: Existing dual-mode SQLite smoke
+        run: npm run demo:storage
+
+  windows:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Wizard and secured runtime-management acceptance
+        run: node --test tests/setupWizard.test.js tests/adminOnboarding.test.js tests/localRuntimeSecurity.test.js tests/backendLaunch.test.js
+      - name: Exercise managed storage-mode restart on Windows
+        run: node --test tests/adminStorageRestart.test.js
+      - name: Existing dual-mode SQLite smoke on Windows
+        run: npm run demo:storage

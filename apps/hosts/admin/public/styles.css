@@ -1307,7 +1307,7 @@ td {
 
 .wizard-steps {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -1630,3 +1630,93 @@ td {
   outline-offset: 2px;
 }
 .experiment-storage-modes button { flex: 1 1 220px; }
+
+/* Actual managed SQLite topology selector in Local Tooling Installers. */
+.local-storage-mode {
+  padding: 16px 16px 0;
+}
+.setup-storage-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #f9fbfb;
+}
+.setup-storage-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+.setup-storage-heading h4 {
+  margin: 0;
+  font-size: 16px;
+}
+.setup-storage-status {
+  border-radius: 7px;
+  padding: 5px 8px;
+  background: #e8f4ed;
+  color: var(--accent-strong);
+  font-size: 12px;
+  font-weight: 850;
+  white-space: nowrap;
+}
+.setup-storage-intro,
+.setup-storage-note,
+.setup-storage-feedback,
+.setup-storage-error {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.setup-storage-intro,
+.setup-storage-note {
+  color: var(--muted);
+}
+.setup-storage-feedback { color: var(--accent-strong); font-weight: 700; }
+.setup-storage-error { color: var(--danger); font-weight: 750; }
+.setup-storage-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.setup-storage-choice {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 13px 15px;
+  color: var(--ink);
+  background: #fff;
+}
+.setup-storage-choice strong { font-size: 14px; }
+.setup-storage-choice span {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.setup-storage-choice.active {
+  border-color: var(--accent);
+  background: #edf7f4;
+}
+.setup-storage-choice:focus-visible {
+  outline: 3px solid rgba(20, 108, 99, 0.25);
+  outline-offset: 2px;
+}
+.setup-storage-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.setup-storage-details span { overflow-wrap: anywhere; }
+.setup-storage-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 700px) {
+  .setup-storage-choices { grid-template-columns: 1fr; }
+  .setup-storage-heading { flex-direction: column; }
+  .wizard-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
