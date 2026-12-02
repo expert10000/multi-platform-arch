@@ -8,9 +8,9 @@ export const PLATFORM_LAYERS = Object.freeze([
     key: "overview",
     title: "Architecture overview",
     subtitle: "Stable HTTP boundary and explicit implementation responsibilities",
-    description: "Application hosts consume a versioned API contract. Node directly composes the reusable JavaScript platform; Spring Boot, ASP.NET Core and Python implement compatible HTTP behavior independently.",
+    description: "One logical Shared Platform is expressed as a versioned document contract and behavior. A normal application selects one backend: Node directly reuses the JavaScript modules; Spring Boot, ASP.NET Core and Python each implement the same conceptual service/repository boundaries in their own languages.",
     responsible: ["Separate UI runtime from business use cases", "Define shared external request and response behavior", "Make runtime substitutions verifiable by tests"],
-    limitation: "The backends do not automatically share one database or the same in-process service implementation.",
+    limitation: "Independent mode uses separate stores. Shared mode connects the four alternative implementations to one local SQLite file; neither mode makes Java/C#/Python import the JavaScript service.",
     files: ["docs/architecture.md", "contracts/openapi.yaml", "packages/platform/src/createPlatform.js"],
     test: "node --test tests/contractCoverage.test.js",
     operations: ["Health and runtime identity"]
@@ -52,9 +52,9 @@ export const PLATFORM_LAYERS = Object.freeze([
     key: "repository",
     title: "Repository ports and adapters",
     subtitle: "Persist application data behind explicit interfaces",
-    description: "Every backend's DocumentService now depends on a repository port. Node supports in-memory and SQLite adapters; Spring, ASP.NET Core and Python use independent in-memory adapters.",
+    description: "Every backend's DocumentService depends on a repository port. In independent mode, Node uses SQLite and Spring, ASP.NET Core and Python use their own memory stores. In shared mode, each runtime's repository adapter uses the same local SQLite file.",
     responsible: ["Separate storage details from application services", "Provide consistent CRUD and search operations", "Verify SQLite data survives reopening"],
-    limitation: "The current Spring, ASP.NET Core and Python examples have separate in-memory metadata stores; switching the backend does not migrate state.",
+    limitation: "Changing the repository mode does not migrate documents. Shared-file visibility is a same-machine experiment, not shared application-service source, distributed transactions or safe concurrent worker processing.",
     files: ["packages/platform/src/repositories/contracts.js", "packages/platform/src/repositories/inMemoryRepositories.js", "packages/platform/src/repositories/sqliteRepositories.js", "apps/backends/spring/src/main/java/com/dzone/platform/PlatformRepository.java", "apps/backends/aspnet-core/PlatformRepository.cs", "apps/backends/python/repository.py", "tests/sqlitePersistence.test.js"],
     test: "node --test tests/sqlitePersistence.test.js",
     operations: ["Find experiment workspace", "Create experiment workspace", "Read persisted document", "Read through second API client", "Verify document deleted"]
@@ -87,7 +87,7 @@ export const PLATFORM_LAYERS = Object.freeze([
     subtitle: "One contract, distinct technology stacks",
     description: "All four backend HTTP adapters delegate document use cases to a DocumentService. Node directly reuses the shared JavaScript module; Spring Boot, ASP.NET Core and Python provide their own services behind language-local repository ports.",
     responsible: ["Host the API in the preferred runtime", "Preserve published request and response behavior", "Use the same contract scenario for comparison"],
-    limitation: "API compatibility must be established per runtime. The current lab does not demonstrate database migration, shared memory or native cross-host automation.",
+    limitation: "API compatibility must be established per runtime. The four-runtime lab demonstrates metadata interoperability with shared SQLite; it does not demonstrate database migration, shared file bytes or native cross-host automation.",
     files: ["apps/backends/node/src/server.js", "apps/backends/python/app.py", "apps/backends/spring/src/main/java/com/dzone/platform/PlatformController.java", "apps/backends/aspnet-core/Program.cs"],
     test: "node --test tests/contractCoverage.test.js tests/pythonBackend.test.js",
     operations: ["Health and runtime identity", "Find experiment workspace", "Create document", "Read persisted document"]
