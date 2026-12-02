@@ -39,23 +39,38 @@ async function startBackend(kind, path, mode, root) {
       "apps/backends/aspnet-core/DzoneAspNetCoreBackend.csproj",
       "--urls", "http://127.0.0.1:" + port]]
   };
-  const [cmd, args] = names[kind];
-  const child = spawn(cmd, args, {
-    cwd: projectRoot, env,
-    shell: false,
-    detached: process.platform !== "win32",
-    stdio: ["ignore", "pipe", "pipe"]
-  });
+  const [backendCommand, backendArgs] = names[kind];
+  // Windows cannot reliably CreateProcess() a .cmd batch file directly.
+  // Launch Maven via cmd.exe, without enabling a shell for other runtimes.
+  // All arguments here are fixed repository-owned strings.
+  const usesBatch = process.platform === "win32" && kind === "spring";
+  const cmd = usesBatch ? (process.env.ComSpec || "cmd.exe") : backendCommand;
+  const args = usesBatch ? ["/d", "/c", backendCommand, ...backendArgs] : backendArgs;
+  let child;
+  try {
+    child = spawn(cmd, args, {
+      cwd: projectRoot, env,
+      shell: false,
+      detached: process.platform !== "win32",
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+  } catch (error) {
+    throw new Error("Cannot launch " + kind + " using " + cmd + ": " + error.message, { cause: error });
+  }
   let log = "";
   for (const stream of [child.stdout, child.stderr]) {
-    stream.on("data", chunk => { log = (log + chunk).slice(-6000); });
+    if (stream) stream.on("data", chunk => { log = (log + chunk).slice(-6000); });
   }
   let exit = null;
+  let spawnError = null;
+  child.once("error", error => { spawnError = error; });
   child.once("exit", code => { exit = code; });
   const baseUrl = "http://127.0.0.1:" + port;
   const deadline = Date.now() + (kind === "spring" ? 120000 : 65000);
   try {
     while (Date.now() < deadline) {
+      if (spawnError) throw new Error(
+        "Cannot launch " + kind + " using " + cmd + ": " + spawnError.message, { cause: spawnError });
       if (exit !== null) throw new Error(kind + " exited " + exit + ": " + log);
       try {
         const response = await fetch(baseUrl + "/health", { signal: AbortSignal.timeout(2000) });
@@ -80,8 +95,15 @@ async function stop(child) {
     const timeout = setTimeout(resolve, 4000);
     child.once("exit", () => { clearTimeout(timeout); resolve(); });
     try {
-      if (process.platform === "win32") child.kill();
-      else process.kill(-child.pid, "SIGTERM");
+      if (process.platform === "win32") {
+        // Maven runs as a child of cmd.exe; stop the entire test process tree.
+        const killer = spawn("taskkill.exe", ["/PID", String(child.pid), "/T", "/F"], {
+          stdio: "ignore"
+        });
+        killer.once("error", () => { try { child.kill(); } catch {} });
+      } else {
+        process.kill(-child.pid, "SIGTERM");
+      }
     } catch { clearTimeout(timeout); resolve(); }
   });
 }
