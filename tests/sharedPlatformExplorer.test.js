@@ -143,9 +143,11 @@ test("SVG introduction is served as a scalable image through the real Node backe
   ), "utf8");
   assert.match(diagram, /<svg [^>]+viewBox=/);
   assert.match(diagram, /<title id="diagram-title">/);
-  assert.match(diagram, /Shared JavaScript platform/);
-  assert.match(diagram, /Alternative backend implementations/);
-  assert.match(diagram, /do not import DocumentService/);
+  assert.match(diagram, /One logical Shared Platform/);
+  assert.match(diagram, /Direct JavaScript source reuse/);
+  assert.match(diagram, /Independent Java service/);
+  assert.match(diagram, /Mode B · Shared SQLite persistence/);
+  assert.match(diagram, /does not imply a single shared process|not a single running service|not a single shared business process|not automatically one running platform/i);
   assert.doesNotMatch(diagram, /<script\b|foreignObject|onload=/i);
 
   const server = createServer(createPlatform());

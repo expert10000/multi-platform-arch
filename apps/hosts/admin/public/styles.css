@@ -1720,3 +1720,37 @@ td {
   .setup-storage-heading { flex-direction: column; }
   .wizard-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Backend lifecycle controls — Local Setup / Central Admin */
+.local-backend-lifecycle { padding: 14px 16px 0; }
+.backend-lifecycle-card {
+  border: 1px solid var(--line); border-radius: 9px;
+  padding: 16px; background: #f9fbfb; display: grid; gap: 12px;
+}
+.backend-lifecycle-card h4 { margin: 0; font-size: 16px; }
+.backend-lifecycle-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
+}
+.backend-lifecycle-item {
+  display: grid; align-content: start; gap: 9px;
+  border: 1px solid var(--line); border-radius: 8px; padding: 13px;
+  background: white;
+}
+.backend-lifecycle-title {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  flex-wrap: wrap; gap: 8px; font-size: 13px;
+}
+.backend-lifecycle-state {
+  padding: 3px 7px; border-radius: 7px; background: #eff3f7;
+  color: #295878; font-size: 11px; font-weight: 850; text-transform: uppercase;
+}
+.backend-lifecycle-note {
+  margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5;
+}
+.backend-lifecycle-actions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+}
+.backend-lifecycle-error { margin: 0; color: var(--danger); font-size: 12px; }
+@media (max-width: 760px) {
+  .backend-lifecycle-grid { grid-template-columns: 1fr; }
+}

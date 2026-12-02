@@ -14,6 +14,7 @@ const runtimeMethods = new Map([
   ["/runtime/backends/spring/open", new Set(["POST"])],
   ["/runtime/backends/spring/close", new Set(["POST"])],
   ["/runtime/backends/spring/setup", new Set(["GET", "POST"])],
+  ["/runtime/backends/status", new Set(["GET"])],
   ["/runtime/backends/python/open", new Set(["POST"])],
   ["/runtime/backends/python/close", new Set(["POST"])],
   ["/runtime/storage-mode", new Set(["GET", "POST"])],

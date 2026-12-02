@@ -1,6 +1,7 @@
 // Node Central Admin-only runtime controls; deliberately excluded from the
 // runtime-independent OpenAPI document-operation contract.
 export const localAdminOperations = Object.freeze({
+  getManagedBackendStatus: "GET /runtime/backends/status",
   getStorageMode: "GET /runtime/storage-mode",
   configureStorageMode: "POST /runtime/storage-mode",
   launchPythonBackend: "POST /runtime/backends/python/open",
@@ -49,6 +50,9 @@ export function createPlatformApi({ baseUrl = "" } = {}) {
   return {
     getHealth() {
       return request(baseUrl, "/health");
+    },
+    getManagedBackendStatus() {
+      return request(baseUrl, "/runtime/backends/status");
     },
     getStorageMode() {
       return request(baseUrl, "/runtime/storage-mode");

@@ -231,6 +231,15 @@ export function createServer(
         return sendJson(response, result.restarting ? 202 : 200, result);
       }
 
+      if (method === "GET" && path === "/runtime/backends/status") {
+        const [spring, aspnet, python] = await Promise.all([
+          springBackendController.getStatus?.() ?? Promise.resolve({ key: "spring", state: "unknown", managed: false, canStop: false }),
+          aspNetCoreBackendController.getStatus?.() ?? Promise.resolve({ key: "aspnet", state: "unknown", managed: false, canStop: false }),
+          pythonBackendController.getStatus?.() ?? Promise.resolve({ key: "python", state: "unknown", managed: false, canStop: false })
+        ]);
+        return sendJson(response, 200, { backends: [spring, aspnet, python] });
+      }
+
       if (method === "POST" && path === "/runtime/backends/spring/setup") {
         return sendJson(response, 202, await springSetup());
       }
@@ -719,6 +728,17 @@ export function createSpringBackendController({
   let backendProcess = null;
 
   return {
+    async getStatus() {
+      const managed = Boolean(isProcessRunning(backendProcess));
+      const health = await checkSpringRuntime();
+      return {
+        key: "spring",
+        state: health === "running" ? "running"
+          : managed ? "starting" : health === "unknown" ? "unknown" : "stopped",
+        managed,
+        canStop: managed
+      };
+    },
     async launchSpringBackend({ backendUrl }) {
       if (isProcessRunning(backendProcess)) {
         return { host: "spring-backend", status: "running", backendUrl };
@@ -740,7 +760,13 @@ export function createSpringBackendController({
     async closeSpringBackend({ backendUrl }) {
       if (!isProcessRunning(backendProcess)) {
         backendProcess = null;
-        return { host: "spring-backend", status: "stopped", backendUrl };
+        // Never kill or claim to stop an externally launched process.
+        const health = await checkSpringRuntime();
+        return {
+          host: "spring-backend",
+          status: health === "running" ? "external" : "stopped",
+          backendUrl
+        };
       }
 
       const processToStop = backendProcess;
@@ -860,6 +886,17 @@ export function createPythonBackendController({
 } = {}) {
   let backendProcess = null;
   return {
+    async getStatus() {
+      const managed = Boolean(isProcessRunning(backendProcess));
+      const health = await checkPythonRuntime();
+      return {
+        key: "python",
+        state: health === "running" ? "running"
+          : managed ? "starting" : health === "unknown" ? "unknown" : "stopped",
+        managed,
+        canStop: managed
+      };
+    },
     async launchPythonBackend({ backendUrl }) {
       if (isProcessRunning(backendProcess)) {
         return { host: "python-backend", status: "running", backendUrl };
@@ -885,7 +922,13 @@ export function createPythonBackendController({
     async closePythonBackend({ backendUrl }) {
       if (!isProcessRunning(backendProcess)) {
         backendProcess = null;
-        return { host: "python-backend", status: "stopped", backendUrl };
+        // Never kill or claim to stop an externally launched process.
+        const health = await checkPythonRuntime();
+        return {
+          host: "python-backend",
+          status: health === "running" ? "external" : "stopped",
+          backendUrl
+        };
       }
       const active = backendProcess;
       backendProcess = null;
@@ -905,6 +948,17 @@ export function createAspNetCoreBackendController({
   let backendProcess = null;
 
   return {
+    async getStatus() {
+      const managed = Boolean(isProcessRunning(backendProcess));
+      const health = await checkAspNetCoreRuntime();
+      return {
+        key: "aspnet",
+        state: health === "running" ? "running"
+          : managed ? "starting" : health === "unknown" ? "unknown" : "stopped",
+        managed,
+        canStop: managed
+      };
+    },
     async launchAspNetCoreBackend({ backendUrl }) {
       if (isProcessRunning(backendProcess)) {
         return { host: "aspnet-core-backend", status: "running", backendUrl };
@@ -926,7 +980,13 @@ export function createAspNetCoreBackendController({
     async closeAspNetCoreBackend({ backendUrl }) {
       if (!isProcessRunning(backendProcess)) {
         backendProcess = null;
-        return { host: "aspnet-core-backend", status: "stopped", backendUrl };
+        // Never kill or claim to stop an externally launched process.
+        const health = await checkAspNetCoreRuntime();
+        return {
+          host: "aspnet-core-backend",
+          status: health === "running" ? "external" : "stopped",
+          backendUrl
+        };
       }
 
       const processToStop = backendProcess;

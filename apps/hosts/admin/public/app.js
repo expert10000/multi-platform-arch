@@ -1,6 +1,7 @@
 import { createPlatformApi, platformApi } from "/shared/apiClient.js";
 import { createSetupWizard } from "/admin/setupWizard.js";
 import { createLocalStorageModeControl } from "/admin/localStorageModeControl.js";
+import { createBackendLifecycleControl } from "/admin/backendLifecycleControl.js";
 import { createRuntimeExperimentLab } from "/admin/runtimeExperimentLab.js";
 import { createSharedPlatformExplorer } from "/admin/sharedPlatformExplorer.js";
 
@@ -100,6 +101,7 @@ const elements = {
   implementationDetail: document.querySelector("#implementationDetail"),
   localSetupDetail: document.querySelector("#localSetupDetail"),
   localStorageModeControl: document.querySelector("#localStorageModeControl"),
+  backendLifecycleControl: document.querySelector("#backendLifecycleControl"),
   flowBackendUrl: document.querySelector("#flowBackendUrl"),
   flowWalkthrough: document.querySelector("#flowWalkthrough"),
   flowTrack: document.querySelector("#flowTrack"),
@@ -154,6 +156,11 @@ const localStorageModeControl = createLocalStorageModeControl({
   onModeApplied: () => setupWizard.refresh()
 });
 
+const backendLifecycleControl = createBackendLifecycleControl({
+  root: elements.backendLifecycleControl,
+  api: platformApi
+});
+
 const runtimeExperimentLab = createRuntimeExperimentLab({
   root: document.querySelector("#runtimeExperimentLab"),
   createApi: createPlatformApi
@@ -166,7 +173,8 @@ const sharedPlatformExplorer = createSharedPlatformExplorer({
     state.activeCentralSection = "setup";
     renderCentralView();
     runAction(async () => {
-      await Promise.all([setupWizard.refresh(), localStorageModeControl.refresh()]);
+      await Promise.all([setupWizard.refresh(), localStorageModeControl.refresh(),
+        backendLifecycleControl.refresh()]);
     });
   },
   onOpenExperiments: () => {
@@ -227,7 +235,8 @@ elements.centralTabs.addEventListener("click", (event) => {
   renderCentralView();
   if (state.activeCentralSection === "setup") {
     runAction(async () => {
-      await Promise.all([setupWizard.refresh(), localStorageModeControl.refresh()]);
+      await Promise.all([setupWizard.refresh(), localStorageModeControl.refresh(),
+        backendLifecycleControl.refresh()]);
     });
   }
 });
@@ -266,6 +275,7 @@ window.setInterval(() => {
     if (state.activeCentralSection === "setup") {
       await setupWizard.refresh();
       await localStorageModeControl.refresh();
+      await backendLifecycleControl.refresh();
     }
     if (state.activeWorkspaceId) {
       await refreshActiveWorkspace();
@@ -282,6 +292,7 @@ async function initialize() {
   await loadLocalSetupStatus();
   await setupWizard.refresh();
   await localStorageModeControl.refresh();
+  await backendLifecycleControl.refresh();
   await loadWorkspaces();
   setDocumentFormEnabled(false);
   render();
