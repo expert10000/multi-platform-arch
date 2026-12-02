@@ -7,6 +7,8 @@
   "scripts": {
     "start": "node apps/backends/node/src/index.js",
     "start:backend:node": "node apps/backends/node/src/index.js",
+    "demo:storage": "node --test tests/sharedSqliteModes.test.js",
+    "demo:storage:all": "node scripts/run-shared-sqlite-all.js",
     "start:backend:python": "python apps/backends/python/app.py",
     "start:backend:spring": "mvn -f apps/backends/spring/pom.xml spring-boot:run",
     "start:backend:aspnet": "dotnet run --project apps/backends/aspnet-core/DzoneAspNetCoreBackend.csproj --urls http://127.0.0.1:3300",
