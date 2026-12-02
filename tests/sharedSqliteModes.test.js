@@ -4,10 +4,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { backendLaunch } from "./helpers/backendLaunch.js";
 import test from "node:test";
 import { createPlatformApi } from "../apps/hosts/shared/public/apiClient.js";
 
-const projectRoot = new URL("..", import.meta.url);
+const projectRoot = fileURLToPath(new URL("..", import.meta.url));
 const full = process.env.DZONE_INTEROP_ALL === "1";
 
 async function freePort() {
@@ -29,26 +31,28 @@ async function startBackend(kind, path, mode, root) {
     PORT: String(port), SERVER_PORT: String(port),
     PYTHONDONTWRITEBYTECODE: "1"
   };
-  const names = {
-    node: ["node", ["apps/backends/node/src/index.js"]],
-    python: [process.env.PYTHON || (process.platform === "win32" ? "python" : "python3"),
-      ["apps/backends/python/app.py", "--port", String(port), "--file-root", join(root,"python-files")]],
-    spring: [process.platform === "win32" ? "mvn.cmd" : "mvn",
-      ["-f", "apps/backends/spring/pom.xml", "spring-boot:run"]],
-    aspnet: ["dotnet", ["run", "--project",
-      "apps/backends/aspnet-core/DzoneAspNetCoreBackend.csproj",
-      "--urls", "http://127.0.0.1:" + port]]
-  };
-  const [cmd, args] = names[kind];
-  const child = spawn(cmd, args, {
-    cwd: projectRoot, env,
-    shell: false,
-    detached: process.platform !== "win32",
-    stdio: ["ignore", "pipe", "pipe"]
-  });
+  const { file, args } = backendLaunch(kind, port, root);
+  let child;
+  try {
+    child = spawn(file, args, {
+      cwd: projectRoot,
+      env,
+      shell: false,
+      windowsHide: true,
+      detached: process.platform !== "win32",
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+  } catch (error) {
+    throw new Error(
+      "Failed to launch " + kind + " using " + file + ": " + error.message,
+      { cause: error }
+    );
+  }
+  let spawnError = null;
+  child.once("error", error => { spawnError = error; });
   let log = "";
   for (const stream of [child.stdout, child.stderr]) {
-    stream.on("data", chunk => { log = (log + chunk).slice(-6000); });
+    stream?.on("data", chunk => { log = (log + chunk).slice(-6000); });
   }
   let exit = null;
   child.once("exit", code => { exit = code; });
@@ -56,7 +60,8 @@ async function startBackend(kind, path, mode, root) {
   const deadline = Date.now() + (kind === "spring" ? 120000 : 65000);
   try {
     while (Date.now() < deadline) {
-      if (exit !== null) throw new Error(kind + " exited " + exit + ": " + log);
+      if (spawnError) throw new Error(kind + " launch error (" + file + "): " + spawnError.message, { cause: spawnError });
+      if (exit !== null) throw new Error(kind + " exited " + exit + " (command " + file + "): " + log);
       try {
         const response = await fetch(baseUrl + "/health", { signal: AbortSignal.timeout(2000) });
         if (response.ok && (await response.json()).ok) {
@@ -75,13 +80,24 @@ async function startBackend(kind, path, mode, root) {
 }
 
 async function stop(child) {
-  if (child.exitCode !== null || child.signalCode !== null) return;
+  if (!child || !child.pid || child.exitCode !== null || child.signalCode !== null) return;
+  if (process.platform === "win32") {
+    // When Maven is launched via cmd.exe, child.kill() may leave java.exe
+    // running. taskkill /T terminates the process tree instead.
+    await new Promise(resolve => {
+      const killer = spawn("taskkill.exe", ["/PID", String(child.pid), "/T", "/F"], {
+        windowsHide: true, stdio: "ignore"
+      });
+      killer.once("error", () => { child.kill(); resolve(); });
+      killer.once("exit", resolve);
+    });
+    return;
+  }
   await new Promise(resolve => {
     const timeout = setTimeout(resolve, 4000);
     child.once("exit", () => { clearTimeout(timeout); resolve(); });
     try {
-      if (process.platform === "win32") child.kill();
-      else process.kill(-child.pid, "SIGTERM");
+      process.kill(-child.pid, "SIGTERM");
     } catch { clearTimeout(timeout); resolve(); }
   });
 }
