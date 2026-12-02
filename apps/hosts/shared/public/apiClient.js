@@ -1,5 +1,9 @@
 export const apiOperations = Object.freeze({
   getHealth: "GET /health",
+  getStorageMode: "GET /runtime/storage-mode",
+  configureStorageMode: "POST /runtime/storage-mode",
+  launchPythonBackend: "POST /runtime/backends/python/open",
+  closePythonBackend: "POST /runtime/backends/python/close",
   listWorkspaces: "GET /workspaces",
   createWorkspace: "POST /workspaces",
   getWorkspace: "GET /workspaces/{id}",
@@ -40,6 +44,21 @@ export function createPlatformApi({ baseUrl = "" } = {}) {
   return {
     getHealth() {
       return request(baseUrl, "/health");
+    },
+    getStorageMode() {
+      return request(baseUrl, "/runtime/storage-mode");
+    },
+    configureStorageMode(input) {
+      return request(baseUrl, "/runtime/storage-mode", {
+        method: "POST",
+        body: input
+      });
+    },
+    launchPythonBackend() {
+      return request(baseUrl, "/runtime/backends/python/open", { method: "POST" });
+    },
+    closePythonBackend() {
+      return request(baseUrl, "/runtime/backends/python/close", { method: "POST" });
     },
 
     listWorkspaces() {
