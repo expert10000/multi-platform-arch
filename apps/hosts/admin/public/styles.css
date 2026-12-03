@@ -1863,3 +1863,125 @@ td {
   .platform-explorer-journey-steps, .platform-explorer-responsibility-map,
   .platform-explorer-example-grid { grid-template-columns: 1fr; }
 }
+
+/* Document Flow modes: default reuse, retained new runs, or verified cleanup. */
+.flow-mode-picker {
+  border: 0;
+  padding: 16px 20px;
+  margin: 0;
+  min-width: 0;
+  border-bottom: 1px solid var(--line);
+}
+.flow-mode-picker legend {
+  padding: 0;
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 15px;
+}
+.flow-mode-picker > p {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.flow-mode-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.flow-mode-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  cursor: pointer;
+}
+.flow-mode-option:has(input:checked) {
+  border-color: var(--accent);
+  background: #edf7f4;
+}
+.flow-mode-option input {
+  flex: 0 0 auto;
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+.flow-mode-option span {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.flow-mode-option strong {
+  font-size: 13px;
+  line-height: 1.35;
+}
+.flow-mode-option em {
+  color: var(--accent-strong);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 850;
+  white-space: nowrap;
+}
+.flow-mode-option small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.flow-history {
+  padding: 20px;
+  border-top: 1px solid var(--line);
+  background: #fff;
+}
+.flow-history-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.flow-history-heading h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.flow-history-heading p,
+.flow-history-empty {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.flow-history-table {
+  overflow-x: auto;
+}
+.flow-history-table table {
+  width: 100%;
+  min-width: 770px;
+  font-size: 12px;
+}
+.flow-history-table td,
+.flow-history-table th {
+  padding: 10px 8px;
+  vertical-align: middle;
+}
+.flow-history-id {
+  max-width: 165px;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+}
+.flow-history-pass {
+  color: var(--accent-strong);
+  font-weight: 800;
+}
+.flow-history-fail {
+  color: var(--danger);
+  font-weight: 800;
+}
+@media (max-width: 850px) {
+  .flow-mode-options { grid-template-columns: 1fr; }
+  .flow-mode-picker { padding: 14px 16px; }
+  .flow-history { padding: 16px; }
+}

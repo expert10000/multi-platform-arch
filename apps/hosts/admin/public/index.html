@@ -190,6 +190,29 @@
           <button class="primary" id="runFlowDemo" type="button">Run Demo</button>
         </div>
 
+
+        <fieldset class="flow-mode-picker">
+          <legend>Demo data behavior</legend>
+          <div class="flow-mode-options">
+            <label class="flow-mode-option">
+              <input type="radio" name="flowDemoMode" value="reuse" checked>
+              <span><strong>Reuse existing document <em>Default</em></strong>
+                <small>Update the same document ID on each run.</small></span>
+            </label>
+            <label class="flow-mode-option">
+              <input type="radio" name="flowDemoMode" value="new">
+              <span><strong>Create new document each run</strong>
+                <small>Retain a separate document for every run.</small></span>
+            </label>
+            <label class="flow-mode-option">
+              <input type="radio" name="flowDemoMode" value="temporary">
+              <span><strong>Temporary experiment</strong>
+                <small>Verify readback, then delete the created document.</small></span>
+            </label>
+          </div>
+          <p>Changes apply to the next run. Temporary documents are cleaned up after verification; interrupted manual steps may need cleanup.</p>
+        </fieldset>
+
         <div class="flow-steps" role="group" aria-label="Document flow steps">
           <button class="flow-step" id="prepareFlowDemo" type="button">
             <span class="flow-step-number">1</span>
@@ -242,6 +265,26 @@
           <p id="flowMessage" role="status" aria-live="polite">Ready to prepare a document.</p>
           <button class="ghost" id="viewFlowWorkspace" type="button" disabled>View Workspace Data</button>
         </div>
+
+        <section class="flow-history" aria-labelledby="flowHistoryTitle">
+          <div class="flow-history-heading">
+            <div>
+              <h3 id="flowHistoryTitle">Run History</h3>
+              <p>Last 20 full walkthroughs · stored in this browser (not in the shared database)</p>
+            </div>
+            <button type="button" class="ghost" id="clearFlowHistory" disabled>Clear history</button>
+          </div>
+          <div class="table-wrap flow-history-table">
+            <table>
+              <thead><tr>
+                <th>Time</th><th>Mode</th><th>Backend</th><th>Document ID</th>
+                <th>Result</th><th>Cleanup</th><th>Duration</th>
+              </tr></thead>
+              <tbody id="flowRunHistoryRows"></tbody>
+            </table>
+          </div>
+          <p class="flow-history-empty" id="flowHistoryEmpty">No walkthrough runs recorded yet.</p>
+        </section>
       </section>
     </main>
 

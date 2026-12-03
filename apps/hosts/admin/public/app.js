@@ -4,6 +4,14 @@ import { createLocalStorageModeControl } from "/admin/localStorageModeControl.js
 import { createBackendLifecycleControl } from "/admin/backendLifecycleControl.js";
 import { createRuntimeExperimentLab } from "/admin/runtimeExperimentLab.js";
 import { createSharedPlatformExplorer } from "/admin/sharedPlatformExplorer.js";
+import {
+  FLOW_MODES, prepareDemoDocument, updateDemoDocument, cleanupTemporaryDocument,
+  appendFlowHistory, loadFlowHistory, saveFlowHistory, clearFlowHistory
+} from "/admin/flowDemoModes.js";
+
+const flowHistoryStorage = (() => {
+  try { return window.localStorage; } catch { return null; }
+})();
 
 const state = {
   workspaces: [],
@@ -21,6 +29,11 @@ const state = {
   pythonHealth: null,
   runtimeName: "unknown",
   flowDemo: {
+    mode: "reuse",
+    runMode: "reuse",
+    runId: null,
+    history: loadFlowHistory(flowHistoryStorage),
+    cleanup: "not-applicable",
     workspace: null,
     document: null,
     observed: null,
@@ -116,6 +129,10 @@ const elements = {
   replayFlowWalkthrough: document.querySelector("#replayFlowWalkthrough"),
   closeFlowWalkthrough: document.querySelector("#closeFlowWalkthrough"),
   runFlowDemo: document.querySelector("#runFlowDemo"),
+  flowDemoModeControls: [...document.querySelectorAll('input[name="flowDemoMode"]')],
+  flowRunHistoryRows: document.querySelector("#flowRunHistoryRows"),
+  flowHistoryEmpty: document.querySelector("#flowHistoryEmpty"),
+  clearFlowHistory: document.querySelector("#clearFlowHistory"),
   prepareFlowDemo: document.querySelector("#prepareFlowDemo"),
   updateFlowDemo: document.querySelector("#updateFlowDemo"),
   readFlowDemo: document.querySelector("#readFlowDemo"),
@@ -200,6 +217,22 @@ elements.refreshButton.addEventListener("click", async () => {
     render();
     showToast("Workspace refreshed.");
   });
+});
+
+for (const radio of elements.flowDemoModeControls) {
+  radio.addEventListener("change", () => {
+    if (state.flowDemo.busy || !FLOW_MODES.some(item => item.value === radio.value)) return;
+    state.flowDemo.mode = radio.value;
+    renderFlowDemo();
+  });
+}
+
+elements.clearFlowHistory.addEventListener("click", () => {
+  if (state.flowDemo.busy || state.flowDemo.history.length === 0) return;
+  if (!window.confirm("Clear Document Flow run history stored in this browser? Documents will not be deleted.")) return;
+  state.flowDemo.history = [];
+  clearFlowHistory(flowHistoryStorage);
+  renderFlowHistory();
 });
 
 elements.runFlowDemo.addEventListener("click", () => {
@@ -476,6 +509,13 @@ async function runFlowAction(action) {
   } catch (error) {
     state.flowDemo.message = error.message || "Document flow failed.";
     state.flowDemo.walkthroughError = true;
+    if (action !== runFlowWalkthrough && state.flowDemo.runMode === "temporary" &&
+        state.flowDemo.cleanup === "pending") {
+      try { await cleanupTemporaryDemo(); }
+      catch (cleanupError) {
+        state.flowDemo.message += " Cleanup also failed: " + cleanupError.message;
+      }
+    }
     showToast(state.flowDemo.message);
   } finally {
     state.flowDemo.busy = false;
@@ -485,6 +525,11 @@ async function runFlowAction(action) {
 
 async function runFlowWalkthrough() {
   const demo = state.flowDemo;
+  const mode = demo.mode;
+  const runId = crypto.randomUUID();
+  const startedAt = new Date().toISOString();
+  const started = performance.now();
+  let runError = null;
   demo.phase = 0;
   demo.walkthroughError = false;
   demo.stored = null;
@@ -492,112 +537,142 @@ async function runFlowWalkthrough() {
   demo.message = "Preparing a draft document...";
   renderFlowDemo();
 
-  await prepareFlowDemo();
-  demo.phase = 1;
-  demo.message = "The dashboard has prepared the edit on the Electron write path.";
-  renderFlowDemo();
-  await pauseFlow();
+  try {
+    await prepareFlowDemo({ mode, runId });
+    demo.phase = 1;
+    demo.message = "The dashboard prepared the edit through the shared API.";
+    renderFlowDemo();
+    await pauseFlow();
 
-  demo.phase = 2;
-  demo.request = `PUT /documents/${demo.document.id}`;
-  demo.message = "Sending the update through the shared document API.";
-  renderFlowDemo();
-  await pauseFlow();
+    demo.phase = 2;
+    demo.request = `PUT /documents/${demo.document.id}`;
+    demo.message = "Sending the update through the shared document API.";
+    renderFlowDemo();
+    await pauseFlow();
 
-  await updateFlowDemo();
-  demo.phase = 3;
-  demo.message = `${state.runtimeName} accepted the document update.`;
-  renderFlowDemo();
-  await pauseFlow();
+    await updateFlowDemo();
+    demo.phase = 3;
+    demo.message = `${state.runtimeName} accepted the document update.`;
+    renderFlowDemo();
+    await pauseFlow();
 
-  demo.stored = await flowReadApi.getDocument(demo.document.id);
-  if (demo.stored.title !== demo.document.title || demo.stored.status !== demo.document.status) {
-    throw new Error("The stored document does not match the update.");
+    demo.stored = await flowReadApi.getDocument(demo.document.id);
+    if (demo.stored.title !== demo.document.title || demo.stored.status !== demo.document.status) {
+      throw new Error("The stored document does not match the update.");
+    }
+    demo.phase = 4;
+    demo.request = `GET /documents/${demo.document.id}`;
+    demo.message = "The updated document is available by its shared resource ID.";
+    renderFlowDemo();
+    await pauseFlow();
+
+    await readFlowDemo();
+    demo.phase = 5;
+    demo.message = mode === "temporary"
+      ? "Verified through a second API client; temporary document deleted and absence checked."
+      : "Verified: a second API client reads the updated title and status. Launch MAUI to inspect its live list.";
+    renderFlowDemo();
+  } catch (error) {
+    runError = error;
+  } finally {
+    if (demo.runMode === "temporary" && demo.cleanup === "pending" && demo.document) {
+      try {
+        await cleanupTemporaryDemo();
+      } catch (cleanupError) {
+        runError ??= cleanupError;
+      }
+    }
+    const entry = {
+      runId,
+      timestamp: startedAt,
+      mode,
+      backend: state.runtimeName,
+      documentId: demo.document?.id ?? null,
+      outcome: runError ? "failed" : "passed",
+      cleanup: demo.runMode === "temporary" ? demo.cleanup : "not-applicable",
+      durationMs: Math.max(0, Math.round(performance.now() - started)),
+      error: runError ? String(runError.message ?? runError) : null
+    };
+    demo.history = appendFlowHistory(demo.history, entry);
+    saveFlowHistory(flowHistoryStorage, demo.history);
+    renderFlowHistory();
   }
-  demo.phase = 4;
-  demo.request = `GET /documents/${demo.document.id}`;
-  demo.message = "The updated document is available by its shared resource ID.";
-  renderFlowDemo();
-  await pauseFlow();
-
-  await readFlowDemo();
-  demo.phase = 5;
-  demo.message = "Verified: a second API client reads the updated title and status. Launch MAUI to view its live list.";
-  renderFlowDemo();
+  if (runError) throw runError;
 }
 
 function pauseFlow() {
   return new Promise((resolve) => window.setTimeout(resolve, 850));
 }
 
-async function prepareFlowDemo() {
+async function prepareFlowDemo({ mode = state.flowDemo.mode, runId = crypto.randomUUID() } = {}) {
   const demo = state.flowDemo;
-  const workspaces = await platformApi.listWorkspaces();
-  let workspace = workspaces.find((item) => item.name === "Cross-Host Demo");
-  if (!workspace) {
-    workspace = await platformApi.createWorkspace({ name: "Cross-Host Demo" });
+  // A previous unfinished manual temporary step must not be reused.
+  if (demo.runMode === "temporary" && demo.cleanup === "pending" && demo.document) {
+    await cleanupTemporaryDemo();
   }
+  demo.runMode = mode;
+  demo.runId = runId;
+  demo.cleanup = mode === "temporary" ? "pending" : "not-applicable";
+  demo.document = null;
+  demo.workspace = null;
+  demo.stage = 0;
 
-  const documents = await platformApi.listDocuments(workspace.id);
-  let documentItem = documents.find((item) => item.tags?.includes("cross-host-demo"));
-  const reusedDocument = Boolean(documentItem);
-  if (documentItem) {
-    documentItem = await platformApi.updateDocument(documentItem.id, {
-      title: "Project Plan",
-      status: "draft",
-      tags: ["cross-host-demo"]
-    });
-  } else {
-    documentItem = await platformApi.createDocument({
-      workspaceId: workspace.id,
-      title: "Project Plan",
-      status: "draft",
-      tags: ["cross-host-demo"]
-    });
-  }
-
-  demo.workspace = workspace;
-  demo.document = documentItem;
+  const prepared = await prepareDemoDocument({ api: platformApi, mode, runId });
+  demo.workspace = prepared.workspace;
+  demo.document = prepared.document;
   demo.observed = null;
   demo.stage = 1;
-  demo.request = reusedDocument ? "PUT /documents/{id}" : "POST /documents";
-  demo.message = "Draft document prepared in the shared backend.";
+  demo.request = prepared.reused ? "PUT /documents/{id}" : "POST /documents";
+  demo.message = prepared.reused ? "Existing demo document reset to draft."
+    : mode === "temporary" ? "Temporary document prepared; it will be removed after readback."
+    : "New document prepared in the shared backend.";
   renderFlowDemo();
 }
 
 async function updateFlowDemo() {
   const demo = state.flowDemo;
-  if (!demo.document) {
-    throw new Error("Prepare the document first.");
-  }
-
-  demo.document = await platformApi.updateDocument(demo.document.id, {
-    title: "Project Plan - Updated",
-    status: "review",
-    tags: ["cross-host-demo", "electron"]
+  if (!demo.document) throw new Error("Prepare the document first.");
+  demo.document = await updateDemoDocument({
+    api: platformApi, mode: demo.runMode, runId: demo.runId, document: demo.document
   });
   demo.stage = 2;
   demo.request = "PUT /documents/{id}";
-  demo.message = "Update stored. The read step checks what another client sees.";
+  demo.message = "Update stored. The read step checks what another API client sees.";
   renderFlowDemo();
+}
+
+async function cleanupTemporaryDemo() {
+  const demo = state.flowDemo;
+  if (demo.runMode !== "temporary" || demo.cleanup !== "pending") return;
+  try {
+    await cleanupTemporaryDocument({
+      api: platformApi, readApi: flowReadApi, workspace: demo.workspace,
+      document: demo.document
+    });
+    demo.cleanup = "passed";
+  } catch (error) {
+    demo.cleanup = "failed";
+    throw new Error("Temporary document cleanup failed: " + String(error.message ?? error));
+  }
 }
 
 async function readFlowDemo() {
   const demo = state.flowDemo;
-  if (!demo.workspace || demo.stage < 2) {
-    throw new Error("Send the update first.");
-  }
-
+  if (!demo.workspace || demo.stage < 2) throw new Error("Send the update first.");
   const documents = await flowReadApi.listDocuments(demo.workspace.id);
-  const observed = documents.find((item) => item.id === demo.document.id);
+  const observed = documents.find(item => item.id === demo.document.id);
   if (!observed || observed.title !== demo.document.title || observed.status !== demo.document.status) {
-    throw new Error("The second client did not read the updated document.");
+    throw new Error("The second API client did not read the updated document.");
   }
-
   demo.observed = observed;
   demo.stage = 3;
   demo.request = "GET /documents?workspaceId=...";
-  demo.message = "Verified through a second API client. Launch MAUI to see its live document list.";
+  if (demo.runMode === "temporary") {
+    await cleanupTemporaryDemo();
+    demo.message = "Verified through a second API client; temporary document removed.";
+  } else {
+    demo.message = "Verified through a second API client. Launch MAUI to inspect its list.";
+  }
   renderFlowDemo();
 }
 
@@ -621,6 +696,11 @@ function renderFlowDemo() {
   elements.updateFlowDemo.classList.toggle("active", demo.stage >= 2);
   elements.readFlowDemo.classList.toggle("active", demo.stage >= 3);
   elements.runFlowDemo.disabled = demo.busy;
+  for (const radio of elements.flowDemoModeControls) {
+    radio.checked = radio.value === demo.mode;
+    radio.disabled = demo.busy;
+  }
+  renderFlowHistory();
   elements.prepareFlowDemo.disabled = demo.busy;
   elements.updateFlowDemo.disabled = demo.busy || demo.stage < 1;
   elements.readFlowDemo.disabled = demo.busy || demo.stage < 2;
@@ -636,7 +716,7 @@ function renderFlowWalkthrough() {
     step.classList.toggle("active", index + 1 === demo.phase);
     step.classList.toggle("complete", index + 1 < demo.phase);
   });
-  elements.flowWalkthroughTitleValue.textContent = "Project Plan - Updated";
+  elements.flowWalkthroughTitleValue.textContent = demo.document?.title ?? "Waiting for update...";
   elements.flowWalkthroughStatusValue.textContent = "review";
   elements.flowWalkthroughRequest.textContent = demo.phase === 0 ? "Preparing document..." : demo.request;
   elements.flowWalkthroughResource.textContent = `Resource ID: ${demo.document?.id ?? "-"}`;
@@ -645,6 +725,36 @@ function renderFlowWalkthrough() {
   elements.flowWalkthroughMessage.textContent = demo.message;
   elements.flowWalkthroughMessage.classList.toggle("error", demo.walkthroughError);
   elements.replayFlowWalkthrough.disabled = demo.busy;
+}
+
+function renderFlowHistory() {
+  const demo = state.flowDemo;
+  elements.flowHistoryEmpty.hidden = demo.history.length > 0;
+  elements.clearFlowHistory.disabled = demo.busy || demo.history.length === 0;
+  elements.flowRunHistoryRows.replaceChildren(...demo.history.map(entry => {
+    const row = document.createElement("tr");
+    const fields = [
+      new Date(entry.timestamp).toLocaleString(),
+      FLOW_MODES.find(item => item.value === entry.mode)?.title ?? entry.mode,
+      entry.backend,
+      entry.documentId ?? "-",
+      entry.outcome,
+      entry.cleanup === "not-applicable" ? "-" : entry.cleanup,
+      entry.durationMs + " ms"
+    ];
+    for (const [index, value] of fields.entries()) {
+      const cell = document.createElement("td");
+      cell.textContent = String(value);
+      if (index === 3) {
+        cell.className = "flow-history-id";
+        cell.title = String(value);
+      }
+      if (index === 4) cell.className = entry.outcome === "passed" ? "flow-history-pass" : "flow-history-fail";
+      row.append(cell);
+    }
+    row.title = entry.error ?? "Run ID: " + entry.runId;
+    return row;
+  }));
 }
 
 function renderWorkspaces() {

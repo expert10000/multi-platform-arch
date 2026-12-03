@@ -215,6 +215,20 @@ all four backends to have been started with the same SQLite path.
 See [two storage modes and Windows setup](docs/dual-storage-mode-experiments.md)
 and [storage topology Figure 5](docs/figures/storage-modes.svg).
 
+## Document Flow demo modes and run history
+
+Central Admin → **Document Flow** now offers three optional data behaviors:
+
+- **Reuse existing document** (default): resets and updates the same tagged document; three runs leave one document.
+- **Create new document each run**: creates a new fixture with its own document ID and preserves earlier runs.
+- **Temporary experiment**: creates a fixture, verifies it through a second API client, then deletes that fixture and verifies its absence. An interrupted manual sequence may require cleanup.
+
+Full walkthrough runs are recorded in **Run History** with timestamp, selected mode,
+backend, document ID, outcome, cleanup status, and duration. The most recent
+20 records are stored in the browser's localStorage, not in the shared SQLite
+database. Clearing history never deletes documents. A successful API readback
+is not a native Electron or MAUI UI test.
+
 ## Backends
 
 Run the Node backend and bundled web host:
