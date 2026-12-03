@@ -61,11 +61,11 @@ test("Local Tooling selector renders only two real SQLite modes and active statu
     };
     const control = createLocalStorageModeControl({ root, api });
     await control.refresh();
-    assert.deepEqual(STORAGE_CHOICES.map(value => value.mode), ["independent", "shared"]);
-    assert.equal(button(root, "Mode A — Independent").disabled, true);
-    assert.equal(button(root, "Mode B — Shared SQLite").disabled, false);
-    assert.equal(button(root, "Mode A — Independent").attributes["aria-pressed"], "true");
-    assert.ok(root.find(node => node.textContent === "INDEPENDENT ACTIVE"));
+    assert.deepEqual(STORAGE_CHOICES.map(value => value.mode), ["shared", "independent"]);
+    assert.equal(button(root, "Isolated databases · Testing only").disabled, true);
+    assert.equal(button(root, "Shared data · Recommended").disabled, false);
+    assert.equal(button(root, "Isolated databases · Testing only").attributes["aria-pressed"], "true");
+    assert.ok(root.find(node => node.textContent === "ISOLATED TESTING"));
     assert.ok(root.find(node => node.textContent.includes("platform.sqlite")));
   }));
 
@@ -91,15 +91,15 @@ test("mode switching requires confirmation and only reports success after live v
       delay: async () => {}, onModeApplied: () => calls.push("sync wizard")
     });
     await control.refresh();
-    await button(root, "Mode B — Shared SQLite").click();
+    await button(root, "Shared data · Recommended").click();
     assert.deepEqual(calls, [], "Declining confirmation must not change mode");
 
     approved = true;
-    await button(root, "Mode B — Shared SQLite").click();
+    await button(root, "Shared data · Recommended").click();
     assert.deepEqual(calls, ["shared", "sync wizard"]);
     assert.equal(control.getStatus().mode, "shared");
-    assert.ok(root.find(node => node.textContent === "SHARED ACTIVE"));
-    assert.equal(button(root, "Mode B — Shared SQLite").disabled, true);
+    assert.ok(root.find(node => node.textContent === "SHARED DATA ACTIVE"));
+    assert.equal(button(root, "Shared data · Recommended").disabled, true);
   }));
 
 test("unmanaged Central Admin and failed backend-running interlock cannot switch modes", async () =>
@@ -116,7 +116,7 @@ test("unmanaged Central Admin and failed backend-running interlock cannot switch
     };
     const control = createLocalStorageModeControl({ root, api, confirm: () => true });
     await control.refresh();
-    assert.equal(button(root, "Mode B — Shared SQLite").disabled, true);
+    assert.equal(button(root, "Shared data · Recommended").disabled, true);
     await control.selectMode("shared");
     assert.equal(calls, 0);
     managed = true;
