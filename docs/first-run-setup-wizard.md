@@ -2,7 +2,7 @@
 
 The Node Central Admin now contains a four-stage **First-Run Setup Wizard** above
 its existing Local Tooling Installers cards. It runs in a browser at
-`http://127.0.0.1:3000/` and uses only existing, explicitly allowlisted local
+`http://127.0.0.1:3400/` and uses only existing, explicitly allowlisted local
 runtime actions from the Node backend.
 
 ## Open the wizard
@@ -14,7 +14,7 @@ runtime actions from the Node backend.
    npm install
    npm run start:backend:node
    ```
-3. Visit `http://127.0.0.1:3000/` and select **Local Setup**.
+3. Visit `http://127.0.0.1:3400/` and select **Local Setup**.
 4. Follow **Start → Tools → Launch → Verify**.
 
 ## Stage behavior

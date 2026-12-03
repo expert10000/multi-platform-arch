@@ -10,7 +10,7 @@ npm install
 npm run start:admin
 ```
 
-Open **http://127.0.0.1:3000/** and choose **Local Setup / First-Run Setup Wizard**.
+Open **http://127.0.0.1:3400/** and choose **Local Setup / First-Run Setup Wizard**.
 
 The wizard has five stages:
 
@@ -29,7 +29,7 @@ The wizard has five stages:
    individually with confirmation. Those processes inherit the selected
    database mode from the managed Node backend; no second environment-variable
    setup in separate terminals is needed. The fixed ports are 3100, 3200 and
-   3300. Central Admin itself runs on port 3000.
+   3300. Central Admin itself runs on port 3400.
 5. **Verify:** Check backend health. Open Experiment Lab and run either
    individual backend contract experiments (Mode A) or the single document
    crossing Node → Spring → ASP.NET → Python → Node (Mode B).

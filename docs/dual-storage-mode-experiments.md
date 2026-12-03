@@ -13,7 +13,7 @@ repository interfaces remain the same in both modes.
 
 Only use shared mode on **the same local computer**, with the **same absolute
 path**. SQLite is an embedded file, not a network database service.
-All runtimes keep their own HTTP endpoints (3000, 3200, 3300, 3100).
+All runtimes keep their own HTTP endpoints (3400, 3200, 3300, 3100).
 The default database path is `data/platform.sqlite` from the repository root.
 A custom `DZONE_SHARED_SQLITE_PATH` must be identical across runtimes.
 Previously created `data/shared-platform.sqlite` files are not moved automatically.
@@ -54,7 +54,7 @@ They are repeatable acceptance experiments rather than latency benchmarks.
 ## Interactive Experiment Lab — both modes
 
 Start the local backends manually, then open
-`http://127.0.0.1:3000/` → **Experiment Lab**.
+`http://127.0.0.1:3400/` → **Experiment Lab**.
 
 **Mode A**, an advanced isolated testing option, runs a contract scenario per backend.
 **Mode B**, the default shared data setup, runs the above single cross-backend workflow. It requires *all four

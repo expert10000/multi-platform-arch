@@ -18,7 +18,7 @@ Persistence and worker execution remain implementation-specific.*
 
 1. Install Node.js 22+ and Git on Windows, clone the repository.
 2. Run \`npm install\` and \`npm run start:backend:node\`.
-3. Open \`http://127.0.0.1:3000/\` and select **Shared Platform**.
+3. Open \`http://127.0.0.1:3400/\` and select **Shared Platform**.
 4. Use the architecture diagram, layer navigation, linked source files and
    copyable \`node --test\` commands to explore each responsibility.
 5. Optionally select **Run Node HTTP example**, read the confirmation and

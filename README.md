@@ -76,9 +76,9 @@ npm test
 npm start
 ```
 
-The backend listens on `http://localhost:3000` by default.
-Open `http://localhost:3000` for the central admin console.
-Open `http://localhost:3000/web/` for the separate web host.
+The backend listens on `http://localhost:3400` by default.
+Open `http://localhost:3400` for the central admin console.
+Open `http://localhost:3400/web/` for the separate web host.
 Data is stored locally in `data/platform.sqlite`.
 Uploaded files are stored locally under `data/files/`.
 
@@ -134,7 +134,7 @@ npm install
 npm run start:backend:node
 ```
 
-Then open `http://localhost:3000/` and use the Central Admin **Local Setup** tab.
+Then open `http://localhost:3400/` and use the Central Admin **Local Setup** tab.
 From there, install or repair Python, .NET SDK, Electron dependencies,
 Spring Java/Maven tooling, and MAUI as needed.
 
@@ -166,7 +166,7 @@ npm install
 npm run start:admin
 ```
 
-Open `http://127.0.0.1:3000/` and choose **Local Setup**.
+Open `http://127.0.0.1:3400/` and choose **Local Setup**.
 The wizard checks/installs Python, .NET SDK, Java/Maven (each with
 confirmation), uses Shared SQLite by default (isolated storage is optional), launches all
 three alternative backends from the interface, and verifies their health.
@@ -301,7 +301,7 @@ npm install
 npm start
 ```
 
-By default the Electron host talks to `http://localhost:3000`. Set
+By default the Electron host talks to `http://localhost:3400`. Set
 `DZONE_BACKEND_URL` to point it at another compatible backend.
 
 The optional .NET MAUI host is not required for a default clone. Install it only
@@ -330,8 +330,8 @@ npm run start:host:maui
 Example:
 
 ```bash
-curl http://localhost:3000/health
-curl http://localhost:3000/workspaces
+curl http://localhost:3400/health
+curl http://localhost:3400/workspaces
 ```
 
 To use a different database file:
