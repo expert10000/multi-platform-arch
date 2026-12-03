@@ -2233,3 +2233,56 @@ body { line-height: 1.45; }
 @media (prefers-reduced-motion: reduce) {
   .central-tab, .workspace-item { transition: none; }
 }
+
+/* Local Setup: runtime and installer views are mutually exclusive. */
+.local-setup-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 760px;
+  padding: 5px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: #eaf0f1;
+}
+.local-setup-tab {
+  display: grid;
+  gap: 3px;
+  justify-items: start;
+  text-align: left;
+  min-height: 65px;
+  padding: 10px 15px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.local-setup-tab strong { font-size: 13px; font-weight: 800; }
+.local-setup-tab small { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.local-setup-tab:hover:not(.active) { background: rgba(255,255,255,.7); }
+.local-setup-tab.active {
+  border-color: #b7d8d0;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(13,77,71,.08);
+  color: var(--accent-strong);
+}
+.local-setup-pane { display: grid; gap: 16px; min-width: 0; }
+.local-setup-pane[hidden] { display: none !important; }
+.local-setup-advanced { padding: 14px 18px; box-shadow: none; }
+.local-setup-advanced > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.local-setup-advanced > p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.local-setup-advanced .local-backend-lifecycle { padding: 15px 0 0; }
+@media (max-width: 560px) {
+  .local-setup-tabs { grid-template-columns: 1fr; max-width: 100%; }
+  .local-setup-tab { min-height: 55px; }
+}

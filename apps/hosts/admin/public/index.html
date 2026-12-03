@@ -62,18 +62,47 @@
       </section>
 
       <section class="central-view" data-central-view="setup" role="tabpanel" hidden>
-        <section class="panel wizard-shell" id="setupWizard" aria-label="First-run setup wizard"></section>
-        <section class="panel implementation-panel">
-          <div class="panel-header">
-            <div>
-              <p class="eyebrow">Fresh Clone Setup</p>
-              <h3>Local Tooling Installers</h3>
+        <nav class="local-setup-tabs" role="tablist" aria-label="Local Setup sections">
+          <button type="button" class="local-setup-tab active" role="tab"
+            id="localSetupRuntimesTab" data-local-setup-tab="runtimes"
+            aria-controls="localSetupRuntimesPane" aria-selected="true">
+            <strong>Runtimes &amp; verification</strong>
+            <small>Launch and inspect backend health</small>
+          </button>
+          <button type="button" class="local-setup-tab" role="tab"
+            id="localSetupInstallersTab" data-local-setup-tab="installers"
+            aria-controls="localSetupInstallersPane" aria-selected="false">
+            <strong>Installers &amp; storage</strong>
+            <small>Prerequisites and database configuration</small>
+          </button>
+        </nav>
+
+        <div class="local-setup-pane" data-local-setup-pane="runtimes"
+          id="localSetupRuntimesPane" role="tabpanel" aria-labelledby="localSetupRuntimesTab">
+          <section class="panel wizard-shell" id="setupWizard" aria-label="First-run setup wizard"></section>
+          <details class="panel local-setup-advanced">
+            <summary>Advanced backend lifecycle controls</summary>
+            <p>Additional process controls for managed and externally started backends.</p>
+            <div class="local-backend-lifecycle" id="backendLifecycleControl"
+              aria-label="Backend runtime lifecycle" aria-live="polite"></div>
+          </details>
+        </div>
+
+        <div class="local-setup-pane" data-local-setup-pane="installers"
+          id="localSetupInstallersPane" role="tabpanel" aria-labelledby="localSetupInstallersTab" hidden>
+          <section class="panel implementation-panel">
+            <div class="panel-header">
+              <div>
+                <p class="eyebrow">Fresh Clone Setup</p>
+                <h3>Local Tooling Installers</h3>
+              </div>
             </div>
-          </div>
-          <div class="local-storage-mode" id="localStorageModeControl" aria-label="SQLite storage selection" aria-live="polite"></div>
-          <div class="local-backend-lifecycle" id="backendLifecycleControl" aria-label="Backend runtime lifecycle" aria-live="polite"></div>
-          <div class="implementation-grid setup-grid" id="localSetupDetail" role="tabpanel" aria-live="polite"></div>
-        </section>
+            <div class="local-storage-mode" id="localStorageModeControl"
+              aria-label="SQLite storage selection" aria-live="polite"></div>
+            <div class="implementation-grid setup-grid" id="localSetupDetail"
+              role="group" aria-label="Local tooling" aria-live="polite"></div>
+          </section>
+        </div>
       </section>
 
       <section class="central-view" data-central-view="experiment" role="tabpanel" hidden>
