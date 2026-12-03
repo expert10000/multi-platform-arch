@@ -1,5 +1,6 @@
 import { createPlatformApi, platformApi } from "/shared/apiClient.js";
 import { createSetupWizard } from "/admin/setupWizard.js";
+import { createLocalSetupNavigation } from "/admin/localSetupNavigation.js";
 import { createLocalStorageModeControl } from "/admin/localStorageModeControl.js";
 import { createBackendLifecycleControl } from "/admin/backendLifecycleControl.js";
 import { createRuntimeExperimentLab } from "/admin/runtimeExperimentLab.js";
@@ -159,10 +160,15 @@ const elements = {
   toast: document.querySelector("#toast")
 };
 
+const localSetupNavigation = createLocalSetupNavigation({
+  root: document.querySelector('[data-central-view="setup"]')
+});
+
 const setupWizard = createSetupWizard({
   root: document.querySelector("#setupWizard"),
   api: platformApi,
   createApi: createPlatformApi,
+  onOpenInstallers: () => localSetupNavigation.show("installers"),
   onOpenFlow: () => {
     state.activeCentralSection = "flow";
     renderCentralView();

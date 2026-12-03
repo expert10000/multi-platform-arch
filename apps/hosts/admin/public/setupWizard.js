@@ -114,7 +114,9 @@ function isWindowsClient() {
   return /win/i.test(platform);
 }
 
-export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} }) {
+export function createSetupWizard({
+  root, api, createApi, onOpenFlow = () => {}, onOpenInstallers = () => {}
+}) {
   if (!root) throw new Error("First-run wizard root element is missing.");
   let phase = 0;
   let busy = false;
@@ -322,6 +324,9 @@ export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} 
 
   function renderTools(target) {
     target.append(nodeElement("p", "", "Only Node.js is required for the core demo. Install other runtimes as needed. No installations run automatically."));
+    target.append(actionButton("View all installers", onOpenInstallers, {
+      secondary: true, disabled: busy
+    }));
     target.append(actionButton("Refresh prerequisite checks", () => refresh(), { secondary: true, disabled: busy }));
     for (const tool of SETUP_TOOLS) {
       const result = statuses[tool.key];
@@ -369,8 +374,11 @@ export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} 
         ? "Isolated databases do not synchronize. Use the Shared Data Configuration panel below to enable shared storage."
         : "Each backend reads and writes this same local database when launched with the shared configuration. Client views refresh periodically."));
     target.append(nodeElement("p", "wizard-note",
-      "Advanced storage switching is available once below the wizard. Stop other backends before switching; existing records are not automatically migrated."));
+      "Use the Installers & storage tab for advanced database configuration. Stop other backends before switching; existing records are not automatically migrated."));
     target.append(actionButton("Check database status", () => refresh(), {
+      secondary: true, disabled: busy
+    }));
+    target.append(actionButton("Open storage configuration", onOpenInstallers, {
       secondary: true, disabled: busy
     }));
   }
@@ -413,7 +421,7 @@ export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} 
           const tool = SETUP_TOOLS.find(item => item.key === runtime.prerequisite);
           card.append(nodeElement("span", "wizard-meta",
             tool ? `Requires ${tool.name} — check/install in step 2.` : "Missing required tooling"));
-          card.append(actionButton("Open Tools", () => { phase = 1; render(); }, {
+          card.append(actionButton("Open Tools", onOpenInstallers, {
             secondary: true, disabled: busy
           }));
         }

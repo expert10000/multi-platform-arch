@@ -8,6 +8,7 @@ on:
     paths:
       - "apps/backends/node/**"
       - "apps/hosts/admin/public/setupWizard.js"
+      - "apps/hosts/admin/public/localSetupNavigation.js"
       - "apps/hosts/admin/public/localStorageModeControl.js"
       - "apps/hosts/admin/public/app.js"
       - "apps/hosts/admin/public/index.html"
@@ -15,6 +16,7 @@ on:
       - "apps/hosts/shared/public/apiClient.js"
       - "scripts/start-central-admin.js"
       - "tests/adminOnboarding.test.js"
+      - "tests/localSetupNavigation.test.js"
       - "tests/adminStorageRestart.test.js"
       - "tests/localStorageModeControl.test.js"
       - ".github/workflows/central-admin-onboarding.yml"
@@ -36,10 +38,11 @@ jobs:
           node --check apps/backends/node/src/index.js
           node --check apps/backends/node/src/server.js
           node --check apps/hosts/admin/public/setupWizard.js
+          node --check apps/hosts/admin/public/localSetupNavigation.js
           node --check apps/hosts/admin/public/localStorageModeControl.js
           node --check apps/hosts/admin/public/app.js
       - name: Wizard, security, and runtime-control tests
-        run: node --test tests/setupWizard.test.js tests/adminOnboarding.test.js tests/localRuntimeSecurity.test.js tests/localStorageModeControl.test.js tests/flowDemoModes.test.js
+        run: node --test tests/setupWizard.test.js tests/adminOnboarding.test.js tests/localRuntimeSecurity.test.js tests/localStorageModeControl.test.js tests/flowDemoModes.test.js tests/localSetupNavigation.test.js
       - name: Exercise actual managed storage-mode restarts
         run: node --test tests/adminStorageRestart.test.js
       - name: Existing dual-mode SQLite smoke

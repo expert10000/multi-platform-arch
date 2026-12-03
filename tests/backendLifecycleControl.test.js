@@ -115,8 +115,10 @@ test("Local Setup panel renders alongside storage toggle and existing installer 
     readFile(new URL("../apps/hosts/admin/public/index.html", import.meta.url), "utf8"),
     readFile(new URL("../apps/hosts/admin/public/app.js", import.meta.url), "utf8")
   ]);
-  assert.ok(html.indexOf('id="backendLifecycleControl"') > html.indexOf('id="localStorageModeControl"'));
-  assert.ok(html.indexOf('id="backendLifecycleControl"') < html.indexOf('id="localSetupDetail"'));
+  assert.ok(html.indexOf('id="backendLifecycleControl"') > html.indexOf('id="localSetupRuntimesPane"'));
+  assert.ok(html.indexOf('id="backendLifecycleControl"') < html.indexOf('id="localSetupInstallersPane"'));
+  assert.ok(html.indexOf('id="localStorageModeControl"') > html.indexOf('id="localSetupInstallersPane"'));
+  assert.ok(html.indexOf('id="localStorageModeControl"') < html.indexOf('id="localSetupDetail"'));
   assert.match(app, /createBackendLifecycleControl/);
   assert.match(app, /backendLifecycleControl\.refresh\(\)/);
 });
