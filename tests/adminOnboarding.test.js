@@ -24,7 +24,7 @@ test("wizard includes Python backend and displays both real storage modes", asyn
   );
   const wizard = await readFile(new URL("../apps/hosts/admin/public/setupWizard.js", import.meta.url), "utf8");
   assert.match(wizard, /Shared database active/);
-  assert.match(wizard, /Advanced storage switching is available once below the wizard/);
+  assert.match(wizard, /Use the Installers & storage tab for advanced database configuration/);
   assert.doesNotMatch(wizard, /api\.configureStorageMode\(\{ mode \}\)/);
   assert.match(wizard, /Stop other backends before switching/);
 });
