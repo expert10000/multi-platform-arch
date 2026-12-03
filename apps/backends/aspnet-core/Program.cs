@@ -22,13 +22,13 @@ builder.Services.AddCors(options =>
     });
 });
 
-var storageMode = Environment.GetEnvironmentVariable("DZONE_STORAGE_MODE") ?? "independent";
+var storageMode = Environment.GetEnvironmentVariable("DZONE_STORAGE_MODE") ?? "shared";
 if (storageMode != "independent" && storageMode != "shared")
     throw new InvalidOperationException("DZONE_STORAGE_MODE must be independent or shared");
 if (storageMode == "shared")
 {
     var sharedPath = Environment.GetEnvironmentVariable("DZONE_SHARED_SQLITE_PATH")
-        ?? Path.Combine(Directory.GetCurrentDirectory(), "data", "shared-platform.sqlite");
+        ?? Path.Combine(Directory.GetCurrentDirectory(), "data", "platform.sqlite");
     builder.Services.AddSingleton<IPlatformRepository>(_ => new SqlitePlatformRepository(sharedPath));
     // No competing workers until atomic claims are implemented.
 }
