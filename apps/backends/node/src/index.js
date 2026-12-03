@@ -1,8 +1,10 @@
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { writeFile } from "node:fs/promises";
 import { createServer } from "./server.js";
 import { createSqlitePlatform } from "../../../../packages/platform/src/index.js";
 
+const repoRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 const port = Number.parseInt(process.env.PORT ?? "3000", 10);
 // Keep the installer-capable admin runtime local by default.
 const host = process.env.DZONE_HOST ?? "127.0.0.1";
@@ -11,8 +13,8 @@ if (!["independent", "shared"].includes(storageMode)) {
   throw new Error("DZONE_STORAGE_MODE must be 'independent' or 'shared'.");
 }
 const databasePath = storageMode === "shared"
-  ? (process.env.DZONE_SHARED_SQLITE_PATH ?? join(process.cwd(), "data", "platform.sqlite"))
-  : (process.env.DZONE_DATABASE_PATH ?? join(process.cwd(), "data", "isolated-node.sqlite"));
+  ? (process.env.DZONE_SHARED_SQLITE_PATH ?? join(repoRoot, "data", "platform.sqlite"))
+  : (process.env.DZONE_DATABASE_PATH ?? join(repoRoot, "data", "isolated-node.sqlite"));
 const platform = createSqlitePlatform({ databasePath });
 const managed = process.env.DZONE_ADMIN_MANAGED === "1";
 const configPath = process.env.DZONE_ADMIN_CONFIG_PATH;
