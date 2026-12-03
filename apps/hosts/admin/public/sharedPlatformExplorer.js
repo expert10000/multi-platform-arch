@@ -46,7 +46,7 @@ export function createSharedPlatformExplorer({
   function localNodeAdmin() {
     const location = locationInfo();
     return ["127.0.0.1", "localhost"].includes(location.hostname) &&
-      location.port === "3000" && location.protocol === "http:";
+      location.port === "3400" && location.protocol === "http:";
   }
 
   async function copyCommand(command) {
@@ -342,7 +342,7 @@ export function createSharedPlatformExplorer({
     box.append(heading);
     if (!localNodeAdmin()) {
       box.append(el("p", "platform-explorer-alert",
-        "Live execution requires local Node Central Admin at http://127.0.0.1:3000/. The diagram and source links are still readable here."));
+        "Live execution requires local Node Central Admin at http://127.0.0.1:3400/. The diagram and source links are still readable here."));
     }
     if (feedback) box.append(el("p", "platform-explorer-feedback", feedback));
     if (evidence) {

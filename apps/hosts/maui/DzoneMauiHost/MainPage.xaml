@@ -19,7 +19,7 @@
                         <Entry x:Name="BackendUrlEntry"
                                Grid.Column="0"
                                Keyboard="Url"
-                               Placeholder="http://localhost:3000"
+                               Placeholder="http://localhost:3400"
                                SemanticProperties.Description="Backend URL used by this desktop host" />
                         <Button Grid.Column="1" Text="Connect" Clicked="OnConnectClicked" />
                     </Grid>

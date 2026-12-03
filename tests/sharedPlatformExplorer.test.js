@@ -96,7 +96,7 @@ test("Explorer is opt-in: browsing layers does not create data or install softwa
       createApi: () => { apiClients++; throw new Error("should not run on page load"); },
       confirm: () => { confirmations++; return false; },
       copy: async () => {},
-      locationInfo: () => ({ protocol: "http:", hostname: "localhost", port: "3000" })
+      locationInfo: () => ({ protocol: "http:", hostname: "localhost", port: "3400" })
     });
     assert.equal(explorer.selectedLayer(), "overview");
     explorer.selectLayer("repository");

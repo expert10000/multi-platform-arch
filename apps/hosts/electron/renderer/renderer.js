@@ -2,7 +2,7 @@ import { createPlatformApi } from "../../shared/public/apiClient.js";
 
 const backendStorageKey = "dzoneElectronBackendUrl";
 const query = new URLSearchParams(window.location.search);
-let backendUrl = query.get("backendUrl") || localStorage.getItem(backendStorageKey) || "http://localhost:3000";
+let backendUrl = query.get("backendUrl") || localStorage.getItem(backendStorageKey) || "http://localhost:3400";
 let platformApi = createPlatformApi({ baseUrl: backendUrl });
 
 const state = {
@@ -389,7 +389,7 @@ function parseTags(value) {
 function normalizeBackendUrl(value) {
   const url = String(value ?? "").trim();
   if (!url) {
-    return "http://localhost:3000";
+    return "http://localhost:3400";
   }
   return url.replace(/\/+$/, "");
 }

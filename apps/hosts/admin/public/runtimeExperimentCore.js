@@ -2,7 +2,7 @@
 // Every target is explicitly pinned to a local backend. The same scenario is
 // executed independently in each backend's own repository.
 export const EXPERIMENT_BACKENDS = Object.freeze([
-  Object.freeze({ key: "node", name: "Node.js", runtime: "node", baseUrl: "http://127.0.0.1:3000" }),
+  Object.freeze({ key: "node", name: "Node.js", runtime: "node", baseUrl: "http://127.0.0.1:3400" }),
   Object.freeze({ key: "spring", name: "Spring Boot", runtime: "spring-boot", baseUrl: "http://127.0.0.1:3200" }),
   Object.freeze({ key: "aspnet", name: "ASP.NET Core", runtime: "aspnet-core", baseUrl: "http://127.0.0.1:3300" }),
   Object.freeze({ key: "python", name: "Python", runtime: "python", baseUrl: "http://127.0.0.1:3100" })

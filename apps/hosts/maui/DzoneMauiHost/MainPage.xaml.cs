@@ -12,7 +12,7 @@ public partial class MainPage : ContentPage
     private CancellationTokenSource? refreshCancellation;
     private IReadOnlyList<DocumentView> displayedDocuments = [];
     private string backendUrl = (Environment.GetEnvironmentVariable("DZONE_BACKEND_URL") ??
-        Preferences.Default.Get(BackendPreferenceKey, "http://localhost:3000")).TrimEnd('/');
+        Preferences.Default.Get(BackendPreferenceKey, "http://localhost:3400")).TrimEnd('/');
 
     public MainPage()
     {

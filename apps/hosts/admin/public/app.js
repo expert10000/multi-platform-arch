@@ -71,7 +71,7 @@ const architectureSections = {
   }
 };
 
-const nodeApi = createPlatformApi({ baseUrl: "http://localhost:3000" });
+const nodeApi = createPlatformApi({ baseUrl: "http://localhost:3400" });
 const aspNetCoreApi = createPlatformApi({ baseUrl: "http://localhost:3300" });
 const pythonApi = createPlatformApi({ baseUrl: "http://localhost:3100" });
 const flowReadApi = createPlatformApi({ baseUrl: window.location.origin });

@@ -5,7 +5,7 @@ import { createServer } from "./server.js";
 import { createSqlitePlatform } from "../../../../packages/platform/src/index.js";
 
 const repoRoot = fileURLToPath(new URL("../../../../", import.meta.url));
-const port = Number.parseInt(process.env.PORT ?? "3000", 10);
+const port = Number.parseInt(process.env.PORT ?? "3400", 10);
 // Keep the installer-capable admin runtime local by default.
 const host = process.env.DZONE_HOST ?? "127.0.0.1";
 const storageMode = process.env.DZONE_STORAGE_MODE ?? "shared";

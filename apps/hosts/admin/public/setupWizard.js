@@ -36,7 +36,7 @@ export const SETUP_TOOLS = Object.freeze([
 ]);
 
 export const RUNTIME_CHOICES = Object.freeze([
-  { key: "node", name: "Node backend", runtime: "node", port: 3000 },
+  { key: "node", name: "Node backend", runtime: "node", port: 3400 },
   { key: "python", name: "Python", runtime: "python", port: 3100,
     launch: "launchPythonBackend", close: "closePythonBackend", prerequisite: "python" },
   { key: "spring", name: "Spring Boot", runtime: "spring-boot", port: 3200,
@@ -262,7 +262,7 @@ export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} 
     target.append(code);
     const row = nodeElement("div", "wizard-result");
     row.append(nodeElement("strong", "", "Local Node service"), statusBadge(localNode() ? "ready" : "missing"));
-    row.append(nodeElement("span", "", localNode() ? "Node API is responding." : "Open this wizard from the Node Central Admin on 127.0.0.1:3000."));
+    row.append(nodeElement("span", "", localNode() ? "Node API is responding." : "Open this wizard from the Node Central Admin on 127.0.0.1:3400."));
     target.append(row);
     target.append(actionButton("Check again", () => refresh(), { secondary: true, disabled: busy }));
   }

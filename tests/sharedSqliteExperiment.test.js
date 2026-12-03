@@ -7,7 +7,7 @@ function fakeApis(shared = true) {
   const repository = { workspaces: [], documents: [], jobs: [], next: 0 };
   const perBackend = {};
   const kinds = {
-    "3000": "node", "3100": "python", "3200": "spring-boot", "3300": "aspnet-core"
+    "3400": "node", "3100": "python", "3200": "spring-boot", "3300": "aspnet-core"
   };
   function client({ baseUrl }) {
     const port = new URL(baseUrl).port;
