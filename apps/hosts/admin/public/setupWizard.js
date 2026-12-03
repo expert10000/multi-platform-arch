@@ -125,6 +125,9 @@ export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} 
   let verification = null;
   let lastError = "";
   let refreshRequest = null;
+  let backendStates = new Map();
+  let backendStatusChecked = false;
+  const pause = (milliseconds) => new Promise(resolve => setTimeout(resolve, milliseconds));
 
   function update({ error = "" } = {}) {
     lastError = error;
@@ -141,6 +144,17 @@ export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} 
       ? await api.getStorageMode().catch(() => null)
       : null;
     statuses = Object.fromEntries(SETUP_TOOLS.map((tool, i) => [tool.key, values[i]]));
+    if (typeof api.getManagedBackendStatus === "function") {
+      try {
+        const response = await api.getManagedBackendStatus();
+        if (!Array.isArray(response?.backends)) throw new Error("Missing backend status list");
+        backendStates = new Map(response.backends.map(item => [item.key, item]));
+        backendStatusChecked = true;
+      } catch {
+        backendStates.clear();
+        backendStatusChecked = false;
+      }
+    }
   }
 
   async function refresh() {
@@ -197,17 +211,56 @@ export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} 
     }
   }
 
+  async function waitForBackend(runtime) {
+    // POST /open indicates a process was requested, not that its HTTP API is ready.
+    // The local backend-status endpoint checks the actual runtime identity.
+    if (!runtime.runtime || runtime.key === "node" ||
+        typeof api.getManagedBackendStatus !== "function") return null;
+    const attempts = runtime.key === "spring" ? 60 : 30;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      try {
+        const response = await api.getManagedBackendStatus();
+        const observed = response?.backends?.find(item => item.key === runtime.key);
+        if (observed) {
+          backendStatusChecked = true;
+          backendStates.set(runtime.key, observed);
+          if (observed.state === "running") return true;
+          if (attempt > 2 && observed.state === "stopped" && !observed.managed) return false;
+        }
+      } catch {
+        // Temporary API or health-check failure during startup.
+      }
+      await pause(500);
+    }
+    return false;
+  }
+
   async function launch(runtime) {
     if (busy || !localNode() || !runtimeReadiness(runtime, statuses)) return;
     if (!window.confirm(`Launch ${runtime.name} on this computer?\n\nNo installer will be started by this action.`)) return;
     busy = true;
+    lastError = "";
     update();
     try {
       const result = await api[runtime.launch]();
-      lastAction = `${runtime.name}: ${result.status || "launch requested"}. Verify its health before proceeding.`;
       verification = null;
+      if (runtime.runtime && runtime.key !== "node") {
+        lastAction = `${runtime.name}: ${result.status || "requested"}; checking :${runtime.port}/health…`;
+        render();
+        const healthy = await waitForBackend(runtime);
+        if (healthy === true) {
+          lastAction = `${runtime.name}: RUNNING and health verified on http://127.0.0.1:${runtime.port}/health.`;
+        } else if (healthy === false) {
+          lastAction = `${runtime.name}: launch requested, but the backend is not healthy at :${runtime.port}.`;
+          lastError = "Startup was not verified. Check the port and run the backend manually in PowerShell to see the error output. A launch response is not proof of readiness.";
+        } else {
+          lastAction = `${runtime.name}: launch requested. Use Verify to check HTTP health.`;
+        }
+      } else {
+        lastAction = `${runtime.name}: ${result.status || "launch requested"}. Desktop window startup must be checked manually.`;
+      }
       await readStatus();
-      update();
+      render();
     } catch (error) {
       update({ error: error.message || "Runtime launch failed." });
     } finally {
@@ -324,25 +377,56 @@ export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} 
 
   function renderLaunch(target) {
     target.append(nodeElement("p", "",
-      "Install the required tools in step 2. Launch each backend from this UI. " +
-      "The processes inherit Central Admin's selected SQLite mode; a launch response is not a health check."));
+      "Optional runtimes use Central Admin's selected SQLite mode. " +
+      "Launch and health are separate states; only a verified HTTP response means a backend is running."));
     for (const runtime of RUNTIME_CHOICES) {
       const ready = runtimeReadiness(runtime, statuses);
+      const observed = backendStates.get(runtime.key);
+      const backend = Boolean(runtime.runtime && runtime.key !== "node");
+      const running = backend && observed?.state === "running";
+      const starting = backend && observed?.state === "starting";
       const card = nodeElement("div", "wizard-result");
-      card.append(nodeElement("strong", "", runtime.name), statusBadge(runtime.key === "node" && localNode() ? "ready" : ready ? "available" : "missing"));
+      const badge = runtime.key === "node" && localNode() ? "ready"
+        : running ? "ready" : starting ? "installing"
+          : ready ? "available" : "missing";
+      const caption = runtime.key === "node" && localNode() ? "RUNNING"
+        : running ? "RUNNING" : starting ? "STARTING"
+          : !ready ? "MISSING" : observed?.state === "stopped" ? "STOPPED" : "AVAILABLE";
+      card.append(nodeElement("strong", "", runtime.name),
+        nodeElement("span", "wizard-state " + badge, caption));
+      if (backend) {
+        const detail = observed?.state === "running"
+          ? `Healthy on :${runtime.port}${observed.managed ? " · managed" : " · external"}`
+          : starting ? `Starting on :${runtime.port} (not yet healthy)`
+            : observed?.state === "stopped" ? `Not running on :${runtime.port}`
+              : backendStatusChecked ? `Check health on :${runtime.port}` : "Runtime health not checked";
+        card.append(nodeElement("span", "wizard-meta", detail));
+      }
       if (runtime.launch) {
-        card.append(actionButton("Launch", () => launch(runtime), { disabled: busy || !localNode() || !ready || storage?.restarting }));
-        if (runtime.close) card.append(actionButton("Stop", () => stop(runtime), {
-          disabled: busy || !localNode(), secondary: true
+        card.append(actionButton("Launch", () => launch(runtime), {
+          disabled: busy || !localNode() || !ready || storage?.restarting || running || starting
         }));
+        if (runtime.close) card.append(actionButton("Stop", () => stop(runtime), {
+          disabled: busy || !localNode() || (backend && observed?.canStop !== true), secondary: true
+        }));
+        if (!ready && runtime.prerequisite) {
+          const tool = SETUP_TOOLS.find(item => item.key === runtime.prerequisite);
+          card.append(nodeElement("span", "wizard-meta",
+            tool ? `Requires ${tool.name} — check/install in step 2.` : "Missing required tooling"));
+          card.append(actionButton("Open Tools", () => { phase = 1; render(); }, {
+            secondary: true, disabled: busy
+          }));
+        }
       } else {
         card.append(nodeElement("span", "wizard-meta", "Already serving this admin interface"));
       }
       target.append(card);
     }
+    target.append(actionButton("Refresh runtime health", () => refresh(), {
+      secondary: true, disabled: busy
+    }));
     target.append(nodeElement("p", "wizard-note",
-      "Spring Boot, ASP.NET Core and Python can all start here. " +
-      "Only processes launched by this Central Admin can be stopped through these buttons."));
+      "Spring Boot, ASP.NET Core and Python can be launched here. Only managed processes can be stopped here; externally started processes must be stopped in their own terminal."));
     const link = nodeElement("a", "implementation-link", "Open Web Host");
     link.href = "/web/";
     target.append(link);

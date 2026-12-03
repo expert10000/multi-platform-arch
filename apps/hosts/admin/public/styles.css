@@ -1891,6 +1891,8 @@ td {
 }
 .flow-mode-option {
   display: flex;
+  width: 100%;
+  text-transform: none;
   align-items: flex-start;
   gap: 9px;
   min-width: 0;
@@ -1904,15 +1906,24 @@ td {
   border-color: var(--accent);
   background: #edf7f4;
 }
-.flow-mode-option input {
-  flex: 0 0 auto;
-  margin-top: 3px;
+.flow-mode-option input[type="radio"] {
+  /* Override the global 100%-width / 40px-tall text input rule. */
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  box-sizing: border-box;
+  padding: 0;
+  margin: 2px 0 0;
+  border-radius: 50%;
   accent-color: var(--accent);
 }
-.flow-mode-option span {
+.flow-mode-option > span {
+  flex: 1 1 0;
+  min-width: 0;
   display: grid;
   gap: 5px;
-  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .flow-mode-option strong {
   font-size: 13px;
