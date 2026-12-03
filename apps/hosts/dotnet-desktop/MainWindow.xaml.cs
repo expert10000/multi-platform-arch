@@ -12,7 +12,7 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<WorkspaceItem> workspaces = new();
     private readonly ObservableCollection<DocumentItem> documents = new();
     private readonly ObservableCollection<JobItem> jobs = new();
-    private string backendUrl = Environment.GetEnvironmentVariable("DZONE_BACKEND_URL") ?? "http://localhost:3000";
+    private string backendUrl = Environment.GetEnvironmentVariable("DZONE_BACKEND_URL") ?? "http://localhost:3400";
 
     public MainWindow()
     {
@@ -29,7 +29,7 @@ public partial class MainWindow : Window
         backendUrl = BackendUrlBox.Text.Trim().TrimEnd('/');
         if (string.IsNullOrWhiteSpace(backendUrl))
         {
-            backendUrl = "http://localhost:3000";
+            backendUrl = "http://localhost:3400";
             BackendUrlBox.Text = backendUrl;
         }
         await RefreshAllAsync();

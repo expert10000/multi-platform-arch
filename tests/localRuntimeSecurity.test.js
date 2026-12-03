@@ -130,10 +130,10 @@ test("loopback-only security helper rejects remote peers and DNS-rebinding hostn
     socket: { remoteAddress: address }
   });
 
-  assert.deepEqual(security.authorize(request("127.0.0.1:3000"), "POST", "/runtime/setup/python"), { ok: true });
-  assert.equal(security.authorize(request("127.0.0.1:3000", "10.2.1.55"), "POST", "/runtime/setup/python").status, 403);
-  assert.equal(security.authorize(request("rebind.example:3000"), "POST", "/runtime/setup/python").status, 403);
-  assert.equal(security.authorize(request("127.0.0.1:3000"), "POST", "/runtime/unlisted-command").status, 404);
+  assert.deepEqual(security.authorize(request("127.0.0.1:3400"), "POST", "/runtime/setup/python"), { ok: true });
+  assert.equal(security.authorize(request("127.0.0.1:3400", "10.2.1.55"), "POST", "/runtime/setup/python").status, 403);
+  assert.equal(security.authorize(request("rebind.example:3400"), "POST", "/runtime/setup/python").status, 403);
+  assert.equal(security.authorize(request("127.0.0.1:3400"), "POST", "/runtime/unlisted-command").status, 404);
 });
 
 test("runtime sessions are per-server, not a reusable global token", () => {

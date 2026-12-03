@@ -23,10 +23,10 @@ test("wizard includes Python backend and displays both real storage modes", asyn
     ["launchPythonBackend", "closePythonBackend", "python"]
   );
   const wizard = await readFile(new URL("../apps/hosts/admin/public/setupWizard.js", import.meta.url), "utf8");
-  assert.match(wizard, /Use Mode A — Independent storage/);
-  assert.match(wizard, /Use Mode B — Shared SQLite/);
-  assert.match(wizard, /api\.configureStorageMode\(\{ mode \}\)/);
-  assert.match(wizard, /Stop all three/);
+  assert.match(wizard, /Shared database active/);
+  assert.match(wizard, /Advanced storage switching is available once below the wizard/);
+  assert.doesNotMatch(wizard, /api\.configureStorageMode\(\{ mode \}\)/);
+  assert.match(wizard, /Stop other backends before switching/);
 });
 
 test("storage and Python process control endpoints are restricted to local admin session", async () => {

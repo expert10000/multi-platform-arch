@@ -2,7 +2,7 @@ const { app, BrowserWindow, ipcMain, shell } = require("electron");
 const path = require("node:path");
 
 const configuredBackendUrl = process.env.DZONE_BACKEND_URL;
-const backendUrl = configuredBackendUrl || "http://localhost:3000";
+const backendUrl = configuredBackendUrl || "http://localhost:3400";
 const browserPaths = new Set(["/admin/", "/web/"]);
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 let mainWindow = null;

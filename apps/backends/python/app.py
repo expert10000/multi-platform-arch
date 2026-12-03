@@ -270,11 +270,11 @@ def main() -> None:
     args = parser.parse_args()
 
     handler = type("DzonePythonHandler", (RequestHandler,), {})
-    storage_mode = os.environ.get("DZONE_STORAGE_MODE", "independent")
+    storage_mode = os.environ.get("DZONE_STORAGE_MODE", "shared")
     if storage_mode not in ("independent", "shared"):
         raise ValueError("DZONE_STORAGE_MODE must be independent or shared")
     repository = (SqlitePlatformRepository(
-        os.environ.get("DZONE_SHARED_SQLITE_PATH", str(REPO_ROOT / "data" / "shared-platform.sqlite"))
+        os.environ.get("DZONE_SHARED_SQLITE_PATH", str(REPO_ROOT / "data" / "platform.sqlite"))
     ) if storage_mode == "shared" else InMemoryPlatformRepository())
     handler.service = DocumentService(repository, Path(args.file_root))
     server = ThreadingHTTPServer(("127.0.0.1", args.port), handler)

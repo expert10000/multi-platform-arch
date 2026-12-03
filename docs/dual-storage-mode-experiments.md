@@ -1,17 +1,23 @@
-# Two storage modes for Paper 5: independent vs shared SQLite
+# Shared database by default, isolated databases for experiments
 
+One local SQLite database is the normal document store; all four backends
+can access its committed metadata through independent repository adapters.
 No PostgreSQL, Docker or separate database installation is required.
 The document API, four language-local DocumentService implementations, and
 repository interfaces remain the same in both modes.
 
 | Mode | Node.js | Spring Boot | ASP.NET Core | Python |
 |---|---|---|---|---|
-| A: independent (default) | private SQLite `data/platform.sqlite` | in memory | in memory | in memory |
-| B: shared (opt-in) | one common SQLite file | same file via SQLite JDBC | same file via Microsoft.Data.Sqlite | same file via stdlib sqlite3 |
+| B: shared (default) | one common `data/platform.sqlite` file | same file via SQLite JDBC | same file via Microsoft.Data.Sqlite | same file via stdlib sqlite3 |
+| A: independent (advanced tests) | private SQLite `data/isolated-node.sqlite` | in memory | in memory | in memory |
 
 Only use shared mode on **the same local computer**, with the **same absolute
 path**. SQLite is an embedded file, not a network database service.
-All runtimes keep their own HTTP endpoints (3000, 3200, 3300, 3100).
+All runtimes keep their own HTTP endpoints (3400, 3200, 3300, 3100).
+The default database path is `data/platform.sqlite` from the repository root.
+A custom `DZONE_SHARED_SQLITE_PATH` must be identical across runtimes.
+Previously created `data/shared-platform.sqlite` files are not moved automatically.
+Existing saved Central Admin selections are retained.
 
 ## Fast, standalone demonstrations (no server installation)
 
@@ -48,23 +54,26 @@ They are repeatable acceptance experiments rather than latency benchmarks.
 ## Interactive Experiment Lab — both modes
 
 Start the local backends manually, then open
-`http://127.0.0.1:3000/` → **Experiment Lab**.
+`http://127.0.0.1:3400/` → **Experiment Lab**.
 
-**Mode A** runs the existing contract scenario separately per backend.
-**Mode B** runs the above single cross-backend workflow. It requires *all four
+**Mode A**, an advanced isolated testing option, runs a contract scenario per backend.
+**Mode B**, the default shared data setup, runs the above single cross-backend workflow. It requires *all four
 backends* to be running with the same shared-file configuration. The UI
 does not silently modify running processes or switch their storage modes.
 
 ### Windows shared-mode setup
 
-In **each** of four PowerShell terminals, from the repo root, set:
+For an explicit custom shared database, in **each** of four PowerShell terminals, from the repo root, set:
 
 ```powershell
 $env:DZONE_STORAGE_MODE = 'shared'
 $env:DZONE_SHARED_SQLITE_PATH = 'D:\multi-platform-arch-latest\data\shared-platform.sqlite'
 ```
 
-Then run one process per terminal:
+The `DZONE_STORAGE_MODE=shared` setting shown above is optional on new
+clones; it is explicit here to make the experiment reproducible. The custom
+shared path is required only when overriding the default file. Then run one
+process per terminal:
 
 ```powershell
 npm run start:backend:node
@@ -81,8 +90,8 @@ sequence and uses a rollback journal rather than WAL.
 
 ### Windows independent-mode setup
 
-Do not set `DZONE_STORAGE_MODE`, or set it to `independent`.
-The original repositories and worker behavior remain in use. The Experiment
+Explicitly set `DZONE_STORAGE_MODE=independent`; leaving it unset now selects shared storage.
+The isolated repositories and worker behavior remain in use. The Experiment
 Lab demonstrates contract equivalence *without* shared document visibility.
 
 ## Local Central Admin lifecycle controls

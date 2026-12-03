@@ -4,14 +4,13 @@ This is the recommended interactive entry point for the DZone Paper 5 local
 document application. It needs Node.js 22+ and a clone of the repository.
 
 ```powershell
-cd D:\multi-platform-arch-latest
-git fetch origin
-git switch --track origin/feature/admin-first-run-shared-storage
+git clone https://github.com/expert10000/multi-platform-arch.git
+cd multi-platform-arch
 npm install
 npm run start:admin
 ```
 
-Open **http://127.0.0.1:3000/** and choose **Local Setup / First-Run Setup Wizard**.
+Open **http://127.0.0.1:3400/** and choose **Local Setup / First-Run Setup Wizard**.
 
 The wizard has five stages:
 
@@ -20,29 +19,32 @@ The wizard has five stages:
    prerequisites individually using the UI, after reviewing each confirmation.
    Electron and MAUI are optional for the backend document demo. The wizard
    does not request administrator privileges without approval.
-3. **Storage:** Choose **Mode A – Independent** or **Mode B – Shared SQLite**.
-   The managed Central Admin saves the selection to
-   `data/runtime/admin-storage.json` and restarts its Node child. The browser
-   connection briefly drops; click **Check active storage mode**.
+3. **Data:** Confirm the default shared SQLite database
+   `data/platform.sqlite`. All runtime implementations use that file unless
+   overridden. The isolated test mode is an advanced option in the single
+   Shared Data Configuration panel below the wizard. An explicit change is
+   saved in `data/runtime/admin-storage.json` and restarts the Node child.
    SQLite is embedded: no separate database installation.
 4. **Launch:** Launch Python, Spring Boot and ASP.NET Core using the UI,
    individually with confirmation. Those processes inherit the selected
    database mode from the managed Node backend; no second environment-variable
    setup in separate terminals is needed. The fixed ports are 3100, 3200 and
-   3300. Central Admin itself runs on port 3000.
+   3300. Central Admin itself runs on port 3400.
 5. **Verify:** Check backend health. Open Experiment Lab and run either
    individual backend contract experiments (Mode A) or the single document
    crossing Node → Spring → ASP.NET → Python → Node (Mode B).
 
 **To change storage mode:** stop the three managed backends from the Launch
-stage (or manually stop existing external processes). Then choose the other
-mode. The server rejects the change if the backends are still listening.
+stage (or manually stop existing external processes). Then choose the optional isolated
+or default shared mode in the advanced configuration panel. The server rejects the change if the backends are still listening.
 Central Admin restarts with a new local admin token; the browser client
 refreshes this token automatically on its next privileged operation.
 
 **State boundaries:** switching modes never migrates or deletes previous
-documents. Independent mode uses a dedicated Node SQLite file plus three
-in-memory stores. Shared mode uses `data/shared-platform.sqlite`. Do not
+documents. Independent mode uses `data/isolated-node.sqlite` for Node plus three
+in-memory stores. Shared mode uses `data/platform.sqlite` by default.
+Previous `data/shared-platform.sqlite` files are not migrated automatically;
+use `DZONE_SHARED_SQLITE_PATH` to select an existing one. Do not
 copy this database over a live writer or place it on an SMB/NFS/cloud-mounted
 directory. All processes must be on the same machine.
 

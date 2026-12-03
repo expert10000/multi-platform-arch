@@ -59,35 +59,36 @@ test("supervised Central Admin changes real SQLite mode and restarts from the UI
     const api = createPlatformApi({ baseUrl });
     const first = await until(async () => {
       const value = await api.getStorageMode();
-      return value.mode === "independent" && value.managed ? value : null;
+      return value.mode === "shared" && value.managed ? value : null;
     });
-    assert.equal(first.workers, "running");
-    const a = await api.createWorkspace({ name: "Original independent database" });
-    assert.ok(a.id);
-    const changed = await api.configureStorageMode({ mode: "shared" });
-    assert.equal(changed.restarting, true);
+    assert.equal(first.workers, "paused");
+    assert.equal(first.databasePath, join(root, "shared.sqlite"));
+    const sharedWorkspace = await api.createWorkspace({ name: "Primary shared database" });
+    assert.ok(sharedWorkspace.id);
 
+    const isolatedSwitch = await api.configureStorageMode({ mode: "independent" });
+    assert.equal(isolatedSwitch.restarting, true);
     const second = await until(async () => {
+      const value = await api.getStorageMode();
+      return value.mode === "independent" && value.managed ? value : null;
+    }, 25000);
+    assert.equal(second.workers, "running");
+    assert.equal(second.databasePath, join(root, "independent.sqlite"));
+    assert.deepEqual(await api.listWorkspaces(), [],
+      "Isolated mode must not share data from the default database");
+    const isolatedWorkspace = await api.createWorkspace({ name: "Isolated test database" });
+    assert.ok(isolatedWorkspace.id);
+
+    const restoreShared = await api.configureStorageMode({ mode: "shared" });
+    assert.equal(restoreShared.restarting, true);
+    const third = await until(async () => {
       const value = await api.getStorageMode();
       return value.mode === "shared" && value.managed ? value : null;
     }, 25000);
-    assert.equal(second.workers, "paused");
-    assert.equal(second.databasePath, join(root, "shared.sqlite"));
-    assert.deepEqual(await api.listWorkspaces(), [],
-      "Shared SQLite must not silently migrate the independent-mode workspace");
-
-    const b = await api.createWorkspace({ name: "Shared database" });
-    assert.ok(b.id);
-    const goBack = await api.configureStorageMode({ mode: "independent" });
-    assert.equal(goBack.restarting, true);
-    const third = await until(async () => {
-      const value = await api.getStorageMode();
-      return value.mode === "independent" && value.managed ? value : null;
-    }, 25000);
-    assert.equal(third.workers, "running");
+    assert.equal(third.workers, "paused");
     const workspaces = await api.listWorkspaces();
-    assert.equal(workspaces.some(item => item.id === a.id), true);
-    assert.equal(workspaces.some(item => item.id === b.id), false);
+    assert.equal(workspaces.some(item => item.id === sharedWorkspace.id), true);
+    assert.equal(workspaces.some(item => item.id === isolatedWorkspace.id), false);
   } catch (error) {
     throw new Error(error.message + "\nSupervisor: " + logs.join("").slice(-2200), { cause: error });
   } finally {

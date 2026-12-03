@@ -16,7 +16,7 @@ const runtimeCatalog = {
   node: {
     expectedRuntime: "node",
     facts: [
-      ["Port", "3000"],
+      ["Port", "3400"],
       ["Storage", "SQLite metadata"],
       ["Files", "data/files"],
       ["Workers", "Local document worker"],

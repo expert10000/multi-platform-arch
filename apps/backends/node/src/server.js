@@ -1432,7 +1432,7 @@ function sendError(response, error) {
 }
 
 function requestBaseUrl(request) {
-  const host = request.headers.host || "localhost:3000";
+  const host = request.headers.host || "localhost:3400";
   return `http://${host}`;
 }
 

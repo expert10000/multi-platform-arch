@@ -10,24 +10,24 @@ shared platform.
 
 Four runtime implementations satisfy its contract:
 
-| Runtime | DocumentService | Repository port | Storage in A | Storage in B |
+| Runtime | DocumentService | Repository port | Default storage | Optional isolated storage |
 |---|---|---|---|---|
-| Node.js | Reuses JavaScript platform source | JS repository contracts | Dedicated SQLite | Shared SQLite |
-| Spring Boot | Java implementation | PlatformRepository | In-memory | Shared SQLite |
+| Node.js | Reuses JavaScript platform source | JS repository contracts | Shared SQLite | Dedicated SQLite |
+| Spring Boot | Java implementation | PlatformRepository | Shared SQLite | In-memory |
 | ASP.NET Core | C# implementation | IPlatformRepository | In-memory | Shared SQLite |
 | Python | Python implementation | PlatformRepository protocol | In-memory | Shared SQLite |
 
-The **normally deployed system chooses one backend** with one consistent
-dataset, connecting Central Admin and other UI hosts to it. This is runtime
-substitutability. There is no need to run or install all four implementations
+The **default local system uses one `data/platform.sqlite` file**. A normal
+user may run only the Node backend and UI hosts; additional language-local
+backends are optional and, when launched with the same shared path, can see
+the same committed metadata. There is no requirement to install four runtimes
 for everyday document work.
 
-The **interoperability experiment** deliberately launches all four runtimes
-against one same-machine SQLite database to prove that a document written by
-Node is readable and modifiable through the other implementations. It is an
-experiment, **not** the recommended production topology. Shared SQLite gives
-shared metadata state but does not yield shared source code, shared file
-bytes, multi-machine database access, or a distributed job-claim protocol.
+The **four-runtime interoperability experiment** now exercises the default
+local storage topology. SQLite's shared file gives read-after-commit visibility
+across the same machine; it is not a distributed database, replication service,
+or a recommended multi-host production topology. It does not share executable
+source, uploaded file bytes, or worker claims. UI clients refresh periodically.
 
 ### What would a single physical application service mean?
 
@@ -41,7 +41,7 @@ comparison.
 
 Therefore, keep the genuine language-local services in Paper 5 and use
 precise wording: **one logical platform, four compatible implementations,
-one backend in normal operation; four in the explicit interoperability lab**.
+one shared metadata store by default, optional additional backend runtimes**.
 
 ## Central Admin lifecycle controls
 
@@ -52,7 +52,7 @@ refresh health. Stop actions apply to a process **launched and tracked by
 this Central Admin**, not unrelated externally launched processes. A stop
 request does not by itself prove the port is closed.
 
-Mode changes in the first-run wizard refuse to proceed while any of these
+Mode changes in the advanced Shared Data Configuration panel refuse to proceed while any of these
 backends is still listening. That protects users from accidentally running
 independent and shared storage concurrently.
 

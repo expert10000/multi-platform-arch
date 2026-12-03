@@ -76,9 +76,9 @@ npm test
 npm start
 ```
 
-The backend listens on `http://localhost:3000` by default.
-Open `http://localhost:3000` for the central admin console.
-Open `http://localhost:3000/web/` for the separate web host.
+The backend listens on `http://localhost:3400` by default.
+Open `http://localhost:3400` for the central admin console.
+Open `http://localhost:3400/web/` for the separate web host.
 Data is stored locally in `data/platform.sqlite`.
 Uploaded files are stored locally under `data/files/`.
 
@@ -134,7 +134,7 @@ npm install
 npm run start:backend:node
 ```
 
-Then open `http://localhost:3000/` and use the Central Admin **Local Setup** tab.
+Then open `http://localhost:3400/` and use the Central Admin **Local Setup** tab.
 From there, install or repair Python, .NET SDK, Electron dependencies,
 Spring Java/Maven tooling, and MAUI as needed.
 
@@ -166,9 +166,9 @@ npm install
 npm run start:admin
 ```
 
-Open `http://127.0.0.1:3000/` and choose **Local Setup**.
+Open `http://127.0.0.1:3400/` and choose **Local Setup**.
 The wizard checks/installs Python, .NET SDK, Java/Maven (each with
-confirmation), chooses Independent or Shared SQLite storage, launches all
+confirmation), uses Shared SQLite by default (isolated storage is optional), launches all
 three alternative backends from the interface, and verifies their health.
 Changing storage mode restarts the managed Node backend after confirmation
 and requires the other runtimes to be stopped first.
@@ -181,8 +181,8 @@ No separate PostgreSQL, Docker or SQLite installer is needed.
 The Shared Platform is one **logical** document-management architecture:
 OpenAPI + domain/service/repository responsibilities. Node directly reuses
 the shared JavaScript module; the three alternative runtimes have independent
-language-local implementations. Mode B adds a shared local SQLite *data store*,
-not a shared in-process business service.
+language-local implementations. The default local setup uses one shared SQLite
+*data store*, not a shared in-process business service.
 
 Central Admin → **Local Setup** now includes backend lifecycle controls.
 Spring Boot, ASP.NET Core and Python can be launched, stopped individually,
@@ -192,10 +192,19 @@ termination. [Updated architecture diagram](apps/hosts/admin/public/diagrams/sha
 
 ## Two storage modes — no PostgreSQL required
 
-**Independent (default):** Node uses its own SQLite database; Spring, ASP.NET
-Core and Python use independent in-memory stores. **Shared (opt-in):** all four
-document services use one local SQLite file through their own repository
-adapters. No separate database server is installed.
+**Shared data (default):** Node, Spring Boot, ASP.NET Core and Python use
+the same local `data/platform.sqlite` database through their own repository
+adapters. Committed document changes are visible to other backends on their
+next read. Electron, web and MAUI clients poll for updates while active.
+**Isolated data (advanced testing):** Node uses a private
+`data/isolated-node.sqlite`; the other backends use independent in-memory
+stores. No cross-backend replication occurs in that mode.
+No separate database server or Docker installation is required.
+
+Existing explicit mode selections in `data/runtime/admin-storage.json` remain
+in force. The former default shared file `data/shared-platform.sqlite` is not
+silently migrated: set `DZONE_SHARED_SQLITE_PATH` to it if you need that data.
+Stop every backend before changing SQLite database paths.
 
 Try both modes with `npm run demo:storage` (Node + Python), or the full
 four-runtime cross-language experiment with `npm run demo:storage:all` after
@@ -205,6 +214,20 @@ all four backends to have been started with the same SQLite path.
 
 See [two storage modes and Windows setup](docs/dual-storage-mode-experiments.md)
 and [storage topology Figure 5](docs/figures/storage-modes.svg).
+
+## Document Flow demo modes and run history
+
+Central Admin → **Document Flow** now offers three optional data behaviors:
+
+- **Reuse existing document** (default): resets and updates the same tagged document; three runs leave one document.
+- **Create new document each run**: creates a new fixture with its own document ID and preserves earlier runs.
+- **Temporary experiment**: creates a fixture, verifies it through a second API client, then deletes that fixture and verifies its absence. An interrupted manual sequence may require cleanup.
+
+Full walkthrough runs are recorded in **Run History** with timestamp, selected mode,
+backend, document ID, outcome, cleanup status, and duration. The most recent
+20 records are stored in the browser's localStorage, not in the shared SQLite
+database. Clearing history never deletes documents. A successful API readback
+is not a native Electron or MAUI UI test.
 
 ## Backends
 
@@ -236,11 +259,10 @@ npm run start:backend:aspnet
 
 The ASP.NET Core backend listens on `http://localhost:3300` by default.
 
-All backends expose the same OpenAPI route surface. The Python backend keeps
-metadata in memory and stores uploaded bytes under `data/python-files/`. The
-Spring Boot backend keeps metadata in memory, stores uploaded bytes under
-`data/spring-files/`, serves the same admin and web hosts, and implements the
-same desktop host control endpoints. Backends allow cross-origin requests so
+All backends expose the same OpenAPI route surface and use one local SQLite
+metadata database by default. In isolated testing, the Python and Spring Boot
+backends use their independent in-memory stores. Uploaded file bytes remain
+in backend-specific file directories, not the shared metadata database. Backends allow cross-origin requests so
 hosts can be served separately and point their API client at any compatible
 backend URL.
 
@@ -253,12 +275,11 @@ tooling are preferred. Desktop hosts should not be hardwired to one backend:
 keep `DZONE_BACKEND_URL` as the switch so a desktop can use Node locally or
 Spring Boot when connected to a shared service.
 
-For cross-host document updates, point Electron and MAUI at the same backend
-URL. Electron can edit document metadata; MAUI refreshes its document list
-while open. The backends currently have separate data stores, so choosing
-different backend URLs does not synchronize their documents. Node persists
-locally in SQLite; Spring Boot and ASP.NET Core currently keep metadata in
-memory.
+For cross-host document updates, Electron and MAUI may connect to the same
+backend or to different local backends using the shared SQLite file. Electron
+can edit metadata; MAUI refreshes its document list periodically while open.
+Cross-backend consistency means shared committed database state, **not**
+replication between independent databases or real-time push notifications.
 
 The Central Admin **Document Flow** tab runs a sample create, update, stored
 resource check, and second-client read against the backend serving the dashboard.
@@ -272,8 +293,9 @@ sample document.
 ![Central Admin document flow walkthrough](docs/images/document-flow-walkthrough.png)
 
 The diagram below shows the intended Electron-to-MAUI flow through the shared
-contract. Today, both hosts must point at the **same backend URL** to see the
-same document; the different backend implementations do not share a database.
+contract. With the default shared-data configuration, different backend URLs can read
+and update the same document metadata when all processes use the same local
+SQLite file. The illustrated walkthrough still uses the dashboard backend.
 
 ![Cross-host document synchronization diagram](docs/images/cross-host-document-synchronization.png)
 
@@ -293,7 +315,7 @@ npm install
 npm start
 ```
 
-By default the Electron host talks to `http://localhost:3000`. Set
+By default the Electron host talks to `http://localhost:3400`. Set
 `DZONE_BACKEND_URL` to point it at another compatible backend.
 
 The optional .NET MAUI host is not required for a default clone. Install it only
@@ -322,14 +344,14 @@ npm run start:host:maui
 Example:
 
 ```bash
-curl http://localhost:3000/health
-curl http://localhost:3000/workspaces
+curl http://localhost:3400/health
+curl http://localhost:3400/workspaces
 ```
 
 To use a different database file:
 
 ```bash
-DZONE_DATABASE_PATH=/path/to/platform.sqlite npm start
+DZONE_SHARED_SQLITE_PATH=/path/to/platform.sqlite npm start
 ```
 
 ## Architecture
@@ -350,4 +372,4 @@ Application Services
 Repository Abstractions + Worker Protocols
 ```
 
-The current backend uses in-memory repositories so the system is easy to run and test. A SQLite, PostgreSQL, SQL Server, FastAPI, ASP.NET Core, Spring Boot, or Go implementation can be added by implementing the same repository and service contracts.
+The default local implementation persists document metadata in shared SQLite. In-memory repositories remain available for isolated tests. Other database technologies require explicit repository adapters and contract tests.

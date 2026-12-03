@@ -101,6 +101,7 @@ async function startAspNetCoreBackend(port, fileRoot) {
       cwd: new URL("..", import.meta.url),
       env: {
         ...process.env,
+        DZONE_STORAGE_MODE: "independent",
         DZONE_FILE_STORAGE_PATH: fileRoot
       },
       stdio: ["ignore", "pipe", "pipe"]

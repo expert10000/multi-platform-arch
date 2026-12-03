@@ -135,7 +135,7 @@ test("browser experiment targets are pinned to four explicit loopback APIs", asy
   assert.deepEqual(EXPERIMENT_BACKENDS.map((backend) => backend.key),
     ["node", "spring", "aspnet", "python"]);
   for (const backend of EXPERIMENT_BACKENDS) {
-    assert.match(backend.baseUrl, /^http:\/\/127\.0\.0\.1:3(?:000|100|200|300)$/);
+    assert.match(backend.baseUrl, /^http:\/\/127\.0\.0\.1:3(?:400|100|200|300)$/);
   }
   await assert.rejects(
     runBackendExperiment("https://untrusted.example", () => { throw new Error("should not be called"); }),

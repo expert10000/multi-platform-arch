@@ -15,12 +15,12 @@ npm install
 npm run start:backend:node
 ```
 
-Visit `http://127.0.0.1:3000/` and open **Experiment Lab**. For comparisons
+Visit `http://127.0.0.1:3400/` and open **Experiment Lab**. For comparisons
 start any additional backend in separate terminals:
 
 | Backend | Command | Health |
 |---|---|---|
-| Node.js | `npm run start:backend:node` | `http://127.0.0.1:3000/health` |
+| Node.js | `npm run start:backend:node` | `http://127.0.0.1:3400/health` |
 | Spring Boot | `npm run start:backend:spring` | `http://127.0.0.1:3200/health` |
 | ASP.NET Core | `npm run start:backend:aspnet` | `http://127.0.0.1:3300/health` |
 | Python | `npm run start:backend:python` | `http://127.0.0.1:3100/health` |
@@ -80,7 +80,7 @@ job completion is not required for a PASS.
 
 ## Safety
 
-- Backend URLs are a fixed allowlist of `127.0.0.1:3000/3100/3200/3300`.
+- Backend URLs are a fixed allowlist of `127.0.0.1:3400/3100/3200/3300`.
   There is no user-controlled remote URL or arbitrary command input.
 - Running the experiment requires an explicit confirmation.
 - Each backend's document API supports local testing. Do not use the Lab with

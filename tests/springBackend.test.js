@@ -81,6 +81,7 @@ async function startSpringBackend(port, fileRoot) {
       env: {
         ...process.env,
         SERVER_PORT: String(port),
+        DZONE_STORAGE_MODE: "independent",
         DZONE_FILE_STORAGE_PATH: fileRoot
       },
       stdio: ["ignore", "pipe", "pipe"]

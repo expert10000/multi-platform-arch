@@ -36,7 +36,7 @@ export const SETUP_TOOLS = Object.freeze([
 ]);
 
 export const RUNTIME_CHOICES = Object.freeze([
-  { key: "node", name: "Node backend", runtime: "node", port: 3000 },
+  { key: "node", name: "Node backend", runtime: "node", port: 3400 },
   { key: "python", name: "Python", runtime: "python", port: 3100,
     launch: "launchPythonBackend", close: "closePythonBackend", prerequisite: "python" },
   { key: "spring", name: "Spring Boot", runtime: "spring-boot", port: 3200,
@@ -50,7 +50,7 @@ export const RUNTIME_CHOICES = Object.freeze([
 const PHASES = [
   ["1", "Start", "Confirm the local Node runtime"],
   ["2", "Tools", "Check or install optional prerequisites"],
-  ["3", "Storage", "Choose independent or shared SQLite mode"],
+  ["3", "Data", "Confirm the shared document database"],
   ["4", "Launch", "Start the backend processes from Central Admin"],
   ["5", "Verify", "Check health and inspect the Document Flow"]
 ];
@@ -179,31 +179,6 @@ export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} 
     }
   }
 
-  async function configureStorage(mode) {
-    if (busy || !localNode() || !["independent", "shared"].includes(mode)) return;
-    if (storage?.mode === mode) return;
-    if (!window.confirm(
-      "Switch the local Central Admin database to " + mode + "?\n\n" +
-      "Existing documents stay in the previous database. Stop all three " +
-      "other backends first. Central Admin will restart; this can briefly " +
-      "disconnect the browser."
-    )) return;
-    busy = true;
-    update();
-    try {
-      const result = await api.configureStorageMode({ mode });
-      lastAction = result.restarting
-        ? "Central Admin is restarting in " + mode + " mode. Click Check again once it is online."
-        : "Storage selection unchanged.";
-      storage = { ...storage, restarting: !!result.restarting };
-    } catch (error) {
-      update({ error: error.message || "Storage mode change failed." });
-    } finally {
-      busy = false;
-      render();
-    }
-  }
-
   async function stop(runtime) {
     if (busy || !runtime.close || !localNode()) return;
     if (!window.confirm("Stop the " + runtime.name + " process started by this Central Admin?")) return;
@@ -287,7 +262,7 @@ export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} 
     target.append(code);
     const row = nodeElement("div", "wizard-result");
     row.append(nodeElement("strong", "", "Local Node service"), statusBadge(localNode() ? "ready" : "missing"));
-    row.append(nodeElement("span", "", localNode() ? "Node API is responding." : "Open this wizard from the Node Central Admin on 127.0.0.1:3000."));
+    row.append(nodeElement("span", "", localNode() ? "Node API is responding." : "Open this wizard from the Node Central Admin on 127.0.0.1:3400."));
     target.append(row);
     target.append(actionButton("Check again", () => refresh(), { secondary: true, disabled: busy }));
   }
@@ -323,31 +298,26 @@ export function createSetupWizard({ root, api, createApi, onOpenFlow = () => {} 
 
   function renderStorage(target) {
     target.append(nodeElement("p", "",
-      "Both storage modes use built-in SQLite. No database server is installed. " +
-      "Mode A keeps each backend's data separate; Mode B lets all four use one local SQLite file."));
-    const mode = storage?.mode || "unknown";
-    const row = nodeElement("div", "wizard-result");
-    row.append(nodeElement("strong", "", "Central Admin storage: " + mode),
-      statusBadge(storage?.restarting ? "installing" : storage?.managed ? "ready" : "unknown"));
-    target.append(row);
+      "Shared data is the standard setup: Node, Spring Boot, ASP.NET Core and Python can all use one local SQLite database. No separate database installation is required."));
+    const mode = storage?.mode ?? "unknown";
+    const status = nodeElement("div", "wizard-result");
+    status.append(
+      nodeElement("strong", "",
+        mode === "shared" ? "Shared database active" :
+        mode === "independent" ? "Isolated test data active" : "Database status not checked"),
+      statusBadge(storage?.restarting ? "installing" : mode === "shared" ? "ready" : "unknown")
+    );
+    target.append(status);
     if (storage?.databasePath) {
       target.append(nodeElement("code", "wizard-command-inline", storage.databasePath));
     }
     target.append(nodeElement("p", "wizard-note",
-      storage?.managed
-        ? "Choose a mode below. Changes are saved and Central Admin restarts. Stop other backends first."
-        : "For UI mode switching, launch Central Admin with: npm run start:admin"));
-    for (const [choice, label] of [
-      ["independent", "Use Mode A — Independent storage"],
-      ["shared", "Use Mode B — Shared SQLite"]
-    ]) {
-      const action = actionButton(label, () => configureStorage(choice), {
-        disabled: busy || !localNode() || !storage?.managed || storage?.restarting || choice === mode,
-        secondary: choice !== mode
-      });
-      target.append(action);
-    }
-    target.append(actionButton("Check active storage mode", () => refresh(), {
+      mode === "independent"
+        ? "Isolated databases do not synchronize. Use the Shared Data Configuration panel below to enable shared storage."
+        : "Each backend reads and writes this same local database when launched with the shared configuration. Client views refresh periodically."));
+    target.append(nodeElement("p", "wizard-note",
+      "Advanced storage switching is available once below the wizard. Stop other backends before switching; existing records are not automatically migrated."));
+    target.append(actionButton("Check database status", () => refresh(), {
       secondary: true, disabled: busy
     }));
   }
