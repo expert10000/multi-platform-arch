@@ -22,6 +22,7 @@ test("Python backend passes the actual runtime experiment over HTTP", { skip: !p
     "apps/backends/python/app.py", "--port", "0", "--file-root", fileRoot
   ], {
     cwd: new URL("..", import.meta.url),
+    env: { ...process.env, DZONE_STORAGE_MODE: "independent" },
     stdio: ["ignore", "pipe", "pipe"]
   });
   let stderr = "";
