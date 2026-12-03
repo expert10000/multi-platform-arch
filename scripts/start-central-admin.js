@@ -10,7 +10,7 @@ const root = resolve(import.meta.dirname, "..");
 // Optional local environment overrides support isolated automated smoke tests.
 // The browser runtime API never accepts arbitrary file paths.
 const configPath = process.env.DZONE_ADMIN_CONFIG_PATH || join(root, "data", "runtime", "admin-storage.json");
-const sharedPath = process.env.DZONE_SHARED_SQLITE_PATH || join(root, "data", "shared-platform.sqlite");
+const sharedPath = process.env.DZONE_SHARED_SQLITE_PATH || join(root, "data", "platform.sqlite");
 const restartCode = 76;
 let child = null;
 let stopping = false;
@@ -18,9 +18,9 @@ let stopping = false;
 async function configuredMode() {
   try {
     const data = JSON.parse(await readFile(configPath, "utf8"));
-    return data.mode === "shared" ? "shared" : "independent";
+    return data.mode === "independent" ? "independent" : "shared";
   } catch {
-    return "independent";
+    return process.env.DZONE_STORAGE_MODE === "independent" ? "independent" : "shared";
   }
 }
 
