@@ -137,6 +137,7 @@ const elements = {
   viewFlowWorkspace: document.querySelector("#viewFlowWorkspace"),
   centralTabs: document.querySelector("#centralTabs"),
   centralViews: document.querySelectorAll("[data-central-view]"),
+  sharedDataStatus: document.querySelector("#sharedDataStatus"),
   toast: document.querySelector("#toast")
 };
 
@@ -272,6 +273,7 @@ window.setInterval(() => {
       await loadLocalSetupStatus();
     }
     await loadRuntimeHealth();
+    await loadSharedDataStatus();
     if (state.activeCentralSection === "setup") {
       await setupWizard.refresh();
       await localStorageModeControl.refresh();
@@ -286,6 +288,7 @@ window.setInterval(() => {
 
 async function initialize() {
   await loadHealth();
+  await loadSharedDataStatus();
   await loadRuntimeHealth();
   await loadMauiSetupStatus();
   await loadSpringSetupStatus();
@@ -296,6 +299,18 @@ async function initialize() {
   await loadWorkspaces();
   setDocumentFormEnabled(false);
   render();
+}
+
+async function loadSharedDataStatus() {
+  try {
+    const data = await platformApi.getStorageMode();
+    elements.sharedDataStatus.textContent = data.mode === "shared"
+      ? "Shared database active" : "Isolated test data";
+    elements.sharedDataStatus.title = data.databasePath ?? "";
+  } catch {
+    elements.sharedDataStatus.textContent = "Database status unknown";
+    elements.sharedDataStatus.removeAttribute("title");
+  }
 }
 
 async function loadHealth() {
@@ -989,7 +1004,7 @@ function implementationSections(metrics) {
       {
         name: "Python Backend",
         status: pythonBackendStatus(),
-        summary: "Interchangeable backend implementation using its own DocumentService and repository port. Supports independent memory or optional shared SQLite.",
+        summary: "Interchangeable backend implementation using its own DocumentService and repository port. Uses shared local SQLite by default; isolated memory is available for testing.",
         href: "/python-admin/",
         command: "launchPythonBackend",
         stopCommand: "closePythonBackend",
