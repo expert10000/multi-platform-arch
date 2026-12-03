@@ -28,7 +28,7 @@ public class SqlitePlatformRepository implements PlatformRepository {
   private static final TypeReference<List<String>> STRING_LIST = new TypeReference<>() {};
   private final Path path;
 
-  public SqlitePlatformRepository(@Value("${DZONE_SHARED_SQLITE_PATH:data/shared-platform.sqlite}") String name) {
+  public SqlitePlatformRepository(@Value("${DZONE_SHARED_SQLITE_PATH:data/platform.sqlite}") String name) {
     try {
       path = Path.of(name).toAbsolutePath().normalize();
       Files.createDirectories(path.getParent());
