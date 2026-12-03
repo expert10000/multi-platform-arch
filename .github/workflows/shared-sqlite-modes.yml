@@ -6,6 +6,7 @@ on:
       - "apps/backends/**"
       - "packages/platform/**"
       - "tests/sharedSqliteModes.test.js"
+      - "tests/sharedByDefault.test.js"
       - "tests/backendLaunch.test.js"
       - "tests/helpers/backendLaunch.js"
       - "tests/sharedSqliteExperiment.test.js"
@@ -33,6 +34,8 @@ jobs:
           node --check apps/hosts/admin/public/runtimeExperimentLab.js
           node --check apps/hosts/admin/public/sharedSqliteExperiment.js
           node --test tests/sharedSqliteExperiment.test.js tests/runtimeExperiment.test.js
+      - name: Default shared database — independent Node and Python processes
+        run: node --test tests/sharedByDefault.test.js
       - name: Node and Python, both independent and shared modes
         run: npm run demo:storage
 
@@ -74,6 +77,8 @@ jobs:
           python-version: "3.12"
       - name: Validate Windows process launch plans
         run: node --test tests/backendLaunch.test.js
+      - name: Default shared database across Windows Node and Python
+        run: node --test tests/sharedByDefault.test.js
       - name: Run both storage modes using real Windows Node and Python
         run: npm run demo:storage
 
