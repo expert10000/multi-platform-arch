@@ -28,7 +28,7 @@ if (storageMode != "independent" && storageMode != "shared")
 if (storageMode == "shared")
 {
     var sharedPath = Environment.GetEnvironmentVariable("DZONE_SHARED_SQLITE_PATH")
-        ?? Path.Combine(Directory.GetCurrentDirectory(), "data", "platform.sqlite");
+        ?? Path.Combine(FindRepoRoot(), "data", "platform.sqlite");
     builder.Services.AddSingleton<IPlatformRepository>(_ => new SqlitePlatformRepository(sharedPath));
     // No competing workers until atomic claims are implemented.
 }
