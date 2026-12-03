@@ -734,6 +734,7 @@ function renderFlowHistory() {
   elements.flowRunHistoryRows.replaceChildren(...demo.history.map(entry => {
     const row = document.createElement("tr");
     const fields = [
+      entry.runId.slice(0, 8),
       new Date(entry.timestamp).toLocaleString(),
       FLOW_MODES.find(item => item.value === entry.mode)?.title ?? entry.mode,
       entry.backend,
@@ -745,11 +746,11 @@ function renderFlowHistory() {
     for (const [index, value] of fields.entries()) {
       const cell = document.createElement("td");
       cell.textContent = String(value);
-      if (index === 3) {
+      if (index === 0 || index === 4) {
         cell.className = "flow-history-id";
-        cell.title = String(value);
+        cell.title = index === 0 ? entry.runId : String(value);
       }
-      if (index === 4) cell.className = entry.outcome === "passed" ? "flow-history-pass" : "flow-history-fail";
+      if (index === 5) cell.className = entry.outcome === "passed" ? "flow-history-pass" : "flow-history-fail";
       row.append(cell);
     }
     row.title = entry.error ?? "Run ID: " + entry.runId;
