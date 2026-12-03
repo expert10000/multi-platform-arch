@@ -28,9 +28,10 @@ public class SqlitePlatformRepository implements PlatformRepository {
   private static final TypeReference<List<String>> STRING_LIST = new TypeReference<>() {};
   private final Path path;
 
-  public SqlitePlatformRepository(@Value("${DZONE_SHARED_SQLITE_PATH:data/platform.sqlite}") String name) {
+  public SqlitePlatformRepository(@Value("${DZONE_SHARED_SQLITE_PATH:}") String configuredName) {
     try {
-      path = Path.of(name).toAbsolutePath().normalize();
+      path = (configuredName.isBlank() ? findRepositoryRoot().resolve("data/platform.sqlite")
+          : Path.of(configuredName)).toAbsolutePath().normalize();
       Files.createDirectories(path.getParent());
       for (String ddl : List.of(
         "CREATE TABLE IF NOT EXISTS workspaces(id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT, created_at TEXT NOT NULL)",
@@ -46,6 +47,18 @@ public class SqlitePlatformRepository implements PlatformRepository {
     } catch (Exception error) {
       throw new IllegalStateException("Cannot initialize local shared SQLite storage", error);
     }
+  }
+
+  private static Path findRepositoryRoot() {
+    Path candidate = Path.of("").toAbsolutePath().normalize();
+    while (candidate != null) {
+      if (Files.isRegularFile(candidate.resolve("contracts/openapi.yaml"))
+          && Files.isRegularFile(candidate.resolve("apps/backends/spring/pom.xml"))) {
+        return candidate;
+      }
+      candidate = candidate.getParent();
+    }
+    throw new IllegalStateException("Cannot locate Shared Platform checkout; set DZONE_SHARED_SQLITE_PATH explicitly");
   }
 
   private Connection connect() throws SQLException {
