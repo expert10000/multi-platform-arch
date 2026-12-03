@@ -114,3 +114,72 @@ test("admin UI mounts setup wizard and keeps installation API calls in the share
   assert.equal(admin.includes("fetch("), false);
   assert.match(client, /x-dzone-admin-token/);
 });
+
+test("launch screen distinguishes installed tools from observed HTTP health", async () => {
+  const priorDocument = globalThis.document;
+  const priorWindow = globalThis.window;
+  const priorNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  let consent = false;
+  let launchCount = 0;
+  let pythonState = "stopped";
+  try {
+    globalThis.document = { createElement: name => new FakeElement(name) };
+    globalThis.window = { confirm: () => consent };
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true, value: { platform: "Win32" }
+    });
+    const root = new FakeElement("section");
+    const api = {
+      getHealth: async () => ({ ok: true, runtime: "node" }),
+      getStorageMode: async () => ({ mode: "shared", managed: true }),
+      getPythonToolingStatus: async () => ({ python: "installed" }),
+      getDotnetToolingStatus: async () => ({ dotnet: "installed" }),
+      getSpringSetupStatus: async () => ({ java: "installed", maven: "installed" }),
+      getElectronDependenciesStatus: async () => ({ electronDependencies: "missing" }),
+      getMauiSetupStatus: async () => ({ status: "idle" }),
+      getManagedBackendStatus: async () => ({ backends: [
+        { key: "python", state: pythonState, managed: pythonState === "running", canStop: pythonState === "running" },
+        { key: "spring", state: "stopped", managed: false, canStop: false },
+        { key: "aspnet", state: "stopped", managed: false, canStop: false }
+      ] }),
+      launchPythonBackend: async () => {
+        launchCount++;
+        pythonState = "running";
+        return { status: "starting" };
+      }
+    };
+    const wizard = createSetupWizard({ root, api, createApi: () => api });
+    await wizard.refresh();
+    const launchStep = root.find(item => item.tagName === "button" && item.textContent === "4. Launch");
+    assert.ok(launchStep);
+    launchStep.click();
+    assert.ok(root.find(item => item.textContent === "STOPPED"),
+      "Ready prerequisites do not imply the backend is already running");
+    assert.ok(root.find(item => item.textContent === "Requires Electron dependencies — check/install in step 2."),
+      "Missing native dependencies are explained directly on the Launch screen");
+    const launchButton = root.find(item => item.tagName === "button" && item.textContent === "Launch");
+    assert.ok(launchButton && !launchButton.disabled);
+    await launchButton.click();
+    assert.equal(launchCount, 0, "Launch requires explicit consent");
+    consent = true;
+    await launchButton.click();
+    assert.equal(launchCount, 1);
+    assert.ok(root.find(item => item.textContent === "RUNNING"),
+      "The wizard reflects verified backend health");
+    assert.ok(root.find(item => item.textContent.includes("health verified")),
+      "Success message is based on live health, not the spawn response");
+  } finally {
+    globalThis.document = priorDocument;
+    globalThis.window = priorWindow;
+    if (priorNavigator) Object.defineProperty(globalThis, "navigator", priorNavigator);
+    else delete globalThis.navigator;
+  }
+});
+
+test("Document Flow radio styles override global full-width text inputs", async () => {
+  const css = await readFile(new URL("../apps/hosts/admin/public/styles.css", import.meta.url), "utf8");
+  assert.match(css, /\.flow-mode-option input\[type="radio"\]\s*\{/);
+  assert.match(css, /width:\s*18px/);
+  assert.match(css, /min-height:\s*18px/);
+  assert.match(css, /\.flow-mode-option\s*\{[^}]*text-transform:\s*none/s);
+});
