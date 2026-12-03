@@ -8,14 +8,14 @@
  */
 export const STORAGE_CHOICES = Object.freeze([
   {
-    mode: "independent",
-    label: "Mode A — Independent",
-    detail: "Node has its own SQLite database; other backends have independent stores."
+    mode: "shared",
+    label: "Shared data · Recommended",
+    detail: "All active local backends use one SQLite database. Document changes become visible to other clients on their next refresh."
   },
   {
-    mode: "shared",
-    label: "Mode B — Shared SQLite",
-    detail: "All four backends use one local SQLite file after they are launched."
+    mode: "independent",
+    label: "Isolated databases · Testing only",
+    detail: "Optional contract-testing mode. Each backend uses private storage; cross-backend data is not synchronized."
   }
 ]);
 
@@ -48,16 +48,16 @@ export function createLocalStorageModeControl({
     const heading = el("div");
     heading.append(
       el("p", "eyebrow", "Database configuration"),
-      el("h4", "", "SQLite Storage Mode")
+      el("h4", "", "Shared Data Configuration")
     );
     const modeLabel = busy
       ? "RESTARTING"
-      : info?.mode === "shared" ? "SHARED ACTIVE"
-        : info?.mode === "independent" ? "INDEPENDENT ACTIVE" : "NOT CHECKED";
+      : info?.mode === "shared" ? "SHARED DATA ACTIVE"
+        : info?.mode === "independent" ? "ISOLATED TESTING" : "NOT CHECKED";
     header.append(heading, el("span", "setup-storage-status", modeLabel));
     card.append(header);
     card.append(el("p", "setup-storage-intro",
-      "Choose one storage topology for the document application. Both use embedded SQLite; no database server installation is needed."));
+      "Shared SQLite is the normal document store. All local backend implementations can access the same committed data; isolated stores are an advanced test option."));
 
     const choices = el("div", "setup-storage-choices");
     for (const choice of STORAGE_CHOICES) {
@@ -71,7 +71,14 @@ export function createLocalStorageModeControl({
         el("span", "", choice.detail)
       );
       button.addEventListener("click", () => selectMode(choice.mode));
-      choices.append(button);
+      if (choice.mode === "independent") {
+        const advanced = el("details", "setup-storage-advanced");
+        advanced.open = info?.mode === "independent";
+        advanced.append(el("summary", "", "Advanced: isolated backend testing"), button);
+        choices.append(advanced);
+      } else {
+        choices.append(button);
+      }
     }
     card.append(choices);
 
@@ -95,7 +102,7 @@ export function createLocalStorageModeControl({
       ? "Unable to read the current database mode; verify Central Admin is running."
       : !info.managed
         ? "Mode switching is disabled in this session. Start Central Admin using npm run start:admin."
-        : "Switching modes requires stopping Spring, ASP.NET Core and Python first. Central Admin restarts; existing documents are not migrated.";
+        : "Changing storage requires stopping the other backends first. Central Admin restarts; existing data is not copied between database files.";
     card.append(el("p", "setup-storage-note", note));
     if (feedback) card.append(el("p", "setup-storage-feedback", feedback));
     if (errorMessage) {
