@@ -98,6 +98,7 @@ const elements = {
   workspaceList: document.querySelector("#workspaceList"),
   activeWorkspaceLabel: document.querySelector("#activeWorkspaceLabel"),
   activeWorkspaceName: document.querySelector("#activeWorkspaceName"),
+  workspaceHelper: document.querySelector("#workspaceHelper"),
   documentCount: document.querySelector("#documentCount"),
   jobCount: document.querySelector("#jobCount"),
   documentForm: document.querySelector("#documentForm"),
@@ -471,6 +472,11 @@ function render() {
   elements.jobCount.textContent = String(state.jobs.length);
   elements.activeWorkspaceLabel.textContent = activeWorkspace ? "Active workspace" : "No workspace selected";
   elements.activeWorkspaceName.textContent = activeWorkspace?.name ?? "Documents";
+  elements.workspaceHelper.textContent = !activeWorkspace
+    ? "Select a workspace to view its documents and jobs."
+    : activeWorkspace.name === "Cross-Host Demo"
+      ? "Document Flow creates and updates demonstration documents in this workspace."
+      : "Showing this workspace only. Document Flow uses the separate Cross-Host Demo workspace.";
   setDocumentFormEnabled(Boolean(activeWorkspace));
 
   renderWorkspaces();

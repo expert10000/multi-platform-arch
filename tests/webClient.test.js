@@ -217,3 +217,19 @@ test("electron host exposes desktop workspace document and job surfaces", async 
   assert.match(preloadSource, /contextBridge/);
   assert.match(preloadSource, /openBrowser/);
 });
+
+test("Central Admin visual polish keeps workspace context and compact document actions", async () => {
+  const [html, app, css] = await Promise.all([
+    readFile(new URL("../apps/hosts/admin/public/index.html", import.meta.url), "utf8"),
+    readFile(new URL("../apps/hosts/admin/public/app.js", import.meta.url), "utf8"),
+    readFile(new URL("../apps/hosts/admin/public/styles.css", import.meta.url), "utf8")
+  ]);
+  assert.match(html, /id="workspaceHelper"/);
+  assert.match(app, /elements\.workspaceHelper\.textContent/);
+  assert.match(app, /Cross-Host Demo/);
+  assert.match(css, /\.central-tabs\s*\{[^}]*display:\s*flex/s);
+  assert.match(css, /\.document-form \.primary\.wide\s*\{[^}]*justify-self:\s*end/s);
+  assert.match(css, /\.flow-history-table\s*\{[^}]*border-radius/s);
+  assert.match(css, /prefers-reduced-motion/);
+  assert.match(css, /\.flow-mode-option input\[type="radio"\]/);
+});
