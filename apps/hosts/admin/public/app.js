@@ -168,22 +168,64 @@ const setupWizard = createSetupWizard({
   root: document.querySelector("#setupWizard"),
   api: platformApi,
   createApi: createPlatformApi,
-  onOpenInstallers: () => localSetupNavigation.show("installers"),
+  onOpenInstallers: () => {
+    closeArchitectureSetup();
+    state.activeCentralSection = "setup";
+    renderCentralView();
+    localSetupNavigation.show("installers");
+  },
   onOpenFlow: () => {
+    closeArchitectureSetup();
     state.activeCentralSection = "flow";
     renderCentralView();
   },
   onRunBackendDemo: (key, host) => {
+    closeArchitectureSetup();
     state.activeCentralSection = "experiment";
     renderCentralView();
     runtimeExperimentLab.runBackend(key, { host });
   },
   onCompareBackends: () => {
+    closeArchitectureSetup();
     state.activeCentralSection = "experiment";
     renderCentralView();
     runtimeExperimentLab.runShared();
   }
 });
+
+// Reuse the one live setup wizard inside the dialog: no second installer
+// controller, no duplicate state, and no navigation away from the diagram.
+const architectureSetupDialog = document.querySelector("#architectureSetupDialog");
+const architectureSetupMount = document.querySelector("#architectureSetupMount");
+const architectureSetupContent = document.querySelector("#setupWizard");
+const architectureSetupHome = architectureSetupContent.parentNode;
+const architectureSetupNextSibling = architectureSetupContent.nextSibling;
+
+function restoreArchitectureSetup() {
+  if (architectureSetupContent.parentNode !== architectureSetupHome) {
+    architectureSetupHome.insertBefore(architectureSetupContent, architectureSetupNextSibling);
+  }
+  if (typeof sharedPlatformExplorer !== "undefined") {
+    sharedPlatformExplorer.setRoute(setupWizard.selection());
+  }
+}
+
+function closeArchitectureSetup() {
+  if (architectureSetupDialog.open) architectureSetupDialog.close();
+  restoreArchitectureSetup();
+}
+
+function openArchitectureSetup({ host, backend }) {
+  setupWizard.selectTarget({ host, backend });
+  if (!architectureSetupDialog.open) {
+    architectureSetupMount.append(architectureSetupContent);
+    architectureSetupDialog.showModal();
+  }
+  runAction(() => setupWizard.refresh());
+}
+
+architectureSetupDialog.addEventListener("close", restoreArchitectureSetup);
+document.querySelector("#closeArchitectureSetup").addEventListener("click", closeArchitectureSetup);
 
 const localStorageModeControl = createLocalStorageModeControl({
   root: elements.localStorageModeControl,
@@ -205,11 +247,7 @@ const sharedPlatformExplorer = createSharedPlatformExplorer({
   root: document.querySelector("#sharedPlatformExplorer"),
   createApi: createPlatformApi,
   onSelectRuntime: ({ host, backend }) => {
-    setupWizard.selectTarget({ host, backend });
-    state.activeCentralSection = "setup";
-    localSetupNavigation.show("runtimes");
-    renderCentralView();
-    runAction(() => setupWizard.refresh());
+    openArchitectureSetup({ host, backend });
   },
   onOpenSetup: () => {
     state.activeCentralSection = "setup";
@@ -331,7 +369,7 @@ window.setInterval(() => {
     }
     await loadRuntimeHealth();
     await loadSharedDataStatus();
-    if (state.activeCentralSection === "setup") {
+    if (state.activeCentralSection === "setup" || architectureSetupDialog.open) {
       await setupWizard.refresh();
       await localStorageModeControl.refresh();
       await backendLifecycleControl.refresh();
