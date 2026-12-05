@@ -37,13 +37,14 @@ test("Python stop action uses the existing secured local backend endpoint", asyn
   assert.match(client, /closePythonBackend\(\)/);
 });
 
-test("architecture figure describes one logical platform and two storage modes accurately", async () => {
+test("architecture figure describes the shared-SQLite-first logical platform", async () => {
   const [figure, model] = await Promise.all([
     source("apps/hosts/admin/public/diagrams/shared-platform-overview.svg"),
     source("apps/hosts/admin/public/sharedPlatformModel.js")
   ]);
   assert.match(figure, /One logical Shared Platform/);
-  assert.match(figure, /Mode B · Shared SQLite persistence/);
+  assert.match(figure, /Shared SQLite metadata · Default local configuration/);
+  assert.doesNotMatch(figure, /Mode A ·|Mode B ·/);
   assert.match(model, /One logical Shared Platform/);
   assert.match(model, /one same-machine database file/);
   assert.match(model, /not business-service source or file bytes/);
