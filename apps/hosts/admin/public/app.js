@@ -172,6 +172,16 @@ const setupWizard = createSetupWizard({
   onOpenFlow: () => {
     state.activeCentralSection = "flow";
     renderCentralView();
+  },
+  onRunBackendDemo: (key, host) => {
+    state.activeCentralSection = "experiment";
+    renderCentralView();
+    runtimeExperimentLab.runBackend(key, { host });
+  },
+  onCompareBackends: () => {
+    state.activeCentralSection = "experiment";
+    renderCentralView();
+    runtimeExperimentLab.runShared();
   }
 });
 
@@ -194,6 +204,13 @@ const runtimeExperimentLab = createRuntimeExperimentLab({
 const sharedPlatformExplorer = createSharedPlatformExplorer({
   root: document.querySelector("#sharedPlatformExplorer"),
   createApi: createPlatformApi,
+  onSelectRuntime: ({ host, backend }) => {
+    setupWizard.selectTarget({ host, backend });
+    state.activeCentralSection = "setup";
+    localSetupNavigation.show("runtimes");
+    renderCentralView();
+    runAction(() => setupWizard.refresh());
+  },
   onOpenSetup: () => {
     state.activeCentralSection = "setup";
     renderCentralView();

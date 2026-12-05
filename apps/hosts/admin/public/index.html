@@ -20,12 +20,12 @@
 
     <main class="central-shell">
       <nav class="central-tabs" id="centralTabs" role="tablist" aria-label="Central admin sections">
-        <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="runtime">Architecture Details</button>
-        <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="platform">Shared Platform</button>
         <button class="central-tab active" type="button" role="tab" aria-selected="true" data-central-section="setup">Overview &amp; Setup</button>
-        <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="workspaces">Workspace Data</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="flow">Document Demo</button>
+        <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="workspaces">Workspace Data</button>
+        <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="platform">Architecture Explorer</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="experiment">Experiment Lab</button>
+        <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="runtime">Architecture Details</button>
       </nav>
 
       <section class="central-view" data-central-view="platform" role="tabpanel" hidden>
@@ -66,14 +66,14 @@
           <button type="button" class="local-setup-tab active" role="tab"
             id="localSetupRuntimesTab" data-local-setup-tab="runtimes"
             aria-controls="localSetupRuntimesPane" aria-selected="true">
-            <strong>Runtimes &amp; verification</strong>
-            <small>Launch and inspect backend health</small>
+            <strong>Choose &amp; launch backend</strong>
+            <small>Install, run and open Document Demo</small>
           </button>
           <button type="button" class="local-setup-tab" role="tab"
             id="localSetupInstallersTab" data-local-setup-tab="installers"
             aria-controls="localSetupInstallersPane" aria-selected="false">
-            <strong>Installers &amp; storage</strong>
-            <small>Prerequisites and database configuration</small>
+            <strong>Advanced tools</strong>
+            <small>Extra installers and storage diagnostics</small>
           </button>
         </nav>
 
@@ -97,8 +97,12 @@
                 <h3>Local Tooling Installers</h3>
               </div>
             </div>
-            <div class="local-storage-mode" id="localStorageModeControl"
-              aria-label="SQLite storage selection" aria-live="polite"></div>
+            <details class="local-setup-advanced">
+              <summary>Storage diagnostics and testing configuration</summary>
+              <p>Shared SQLite is the standard configuration. Changing to isolated storage is only for contract tests.</p>
+              <div class="local-storage-mode" id="localStorageModeControl"
+                aria-label="SQLite storage selection" aria-live="polite"></div>
+            </details>
             <div class="implementation-grid setup-grid" id="localSetupDetail"
               role="group" aria-label="Local tooling" aria-live="polite"></div>
           </section>
