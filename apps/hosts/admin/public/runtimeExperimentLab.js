@@ -41,7 +41,8 @@ export function createRuntimeExperimentLab({
   let progress = [];
   let errorMessage = "";
   let runStartedAt = null;
-  let storageMode = "independent";
+  let storageMode = "shared";
+  let singleBackendMode = false;
   let sharedEvidence = null;
 
   async function checkHealth() {
@@ -69,6 +70,8 @@ export function createRuntimeExperimentLab({
 
   async function runShared() {
     if (running) return;
+    singleBackendMode = false;
+    storageMode = "shared";
     if (!confirm(
       "Run a cross-runtime shared SQLite scenario?\\n\\n" +
       "All four local backends must be running with DZONE_STORAGE_MODE=shared " +
@@ -104,8 +107,46 @@ export function createRuntimeExperimentLab({
     }
   }
 
+  async function runBackend(key) {
+    if (running) return;
+    const backend = EXPERIMENT_BACKENDS.find((item) => item.key === key);
+    if (!backend) throw new Error("Unknown backend: " + key);
+    if (!confirm("Run the document demo on " + backend.name + "?\\n\\n" +
+      "The backend must already be running. A test workspace and temporary document " +
+      "will be used; document cleanup is attempted, and job history may remain.")) return;
+    running = true;
+    singleBackendMode = true;
+    storageMode = "independent";
+    results.clear();
+    sharedEvidence = null;
+    progress = [];
+    runStartedAt = new Date().toISOString();
+    activeBackend = key;
+    errorMessage = "";
+    render();
+    try {
+      const evidence = await runBackendExperiment(key, createApi, {
+        onStep: (step) => {
+          progress.push(backend.name + ": " + step.outcome.toUpperCase() +
+            " — " + step.label + " (" + step.durationMs + " ms)");
+          render();
+        }
+      });
+      results.set(key, evidence);
+      if (evidence.outcome !== "passed") errorMessage =
+        backend.name + " demo did not pass; review the trace and cleanup result.";
+    } catch (error) {
+      errorMessage = backend.name + " demo failed: " + String(error?.message ?? error);
+    } finally {
+      running = false;
+      activeBackend = null;
+      render();
+    }
+  }
+
   async function runSelected() {
     if (storageMode === "shared") return runShared();
+    singleBackendMode = false;
     if (running || selected.size === 0) return;
     const targets = EXPERIMENT_BACKENDS.filter((backend) => selected.has(backend.key));
     const confirmed = confirm(
@@ -160,7 +201,7 @@ export function createRuntimeExperimentLab({
   }
 
   async function copyEvidence() {
-    if (storageMode === "shared") {
+    if (storageMode === "shared" && !singleBackendMode) {
       if (!sharedEvidence) return;
       try {
         await clipboard(JSON.stringify(sharedEvidence, null, 2));
@@ -193,12 +234,13 @@ export function createRuntimeExperimentLab({
   function renderMode(target) {
     const row = element("div", "experiment-storage-modes");
     for (const [key, label] of [
-      ["independent", "Mode A — Independent storage"],
-      ["shared", "Mode B — Shared SQLite"]
+      ["shared", "Shared SQLite · Cross-backend demo"],
+      ["independent", "Single-backend contract checks · Advanced"]
     ]) {
       const choice = button(label, () => {
         if (running) return;
         storageMode = key;
+        singleBackendMode = false;
         progress = [];
         errorMessage = "";
         render();
@@ -210,7 +252,7 @@ export function createRuntimeExperimentLab({
   }
 
   function renderSelection(target) {
-    if (storageMode === "shared") {
+    if (storageMode === "shared" && !singleBackendMode) {
       target.append(element("h4", "", "One document across four backends"));
       target.append(element("p", "experiment-small",
         "Node creates → Spring updates → ASP.NET reads → Python queues a job → Node verifies. " +
@@ -259,7 +301,7 @@ export function createRuntimeExperimentLab({
   }
 
   function renderResults(target) {
-    if (storageMode === "shared") {
+    if (storageMode === "shared" && !singleBackendMode) {
       const head = element("div", "experiment-section-title");
       head.append(element("h4", "", "Cross-runtime shared database evidence"));
       if (sharedEvidence) head.append(button("Copy evidence JSON", copyEvidence, running, true));
@@ -379,8 +421,8 @@ export function createRuntimeExperimentLab({
     root.append(head);
     root.append(element("p", "experiment-intro",
       storageMode === "independent"
-        ? "Mode A: run the same contract workflow independently on each backend. State is not shared."
-        : "Mode B: one local SQLite file; verify a document written by Node is read and updated by the other runtimes. Shared job workers remain paused."
+        ? "Run a document contract check on a chosen backend. The test does not claim independent storage or cross-backend visibility."
+        : "One local SQLite file: verify a document written by Node is read and updated by other runtimes. Shared job workers remain paused."
     ));
     const modePicker = element("section", "experiment-section"); renderMode(modePicker); root.append(modePicker);
     const selection = element("section", "experiment-section"); renderSelection(selection); root.append(selection);
@@ -400,9 +442,11 @@ export function createRuntimeExperimentLab({
     runSelected,
     getResults: () => Array.from(results.values()),
     getSharedEvidence: () => sharedEvidence,
+    runBackend,
+    runShared,
     setStorageMode: (next) => {
       if (next !== "shared" && next !== "independent") throw new Error("Unsupported mode");
-      if (!running) { storageMode = next; render(); }
+      if (!running) { storageMode = next; singleBackendMode = false; render(); }
     },
     select: (keys) => {
       selected.clear();
