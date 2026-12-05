@@ -182,3 +182,30 @@ test("Central Admin integrates the explorer and keeps existing wizard and experi
   assert.match(app, /createRuntimeExperimentLab/);
   assert.match(stylesheet, /platform-explorer-trace/);
 });
+
+test("clicking diagram rectangle selects a runtime and requests guided setup only", () => {
+  const prior = globalThis.document;
+  try {
+    globalThis.document = { createElement: (tag) => new FakeElement(tag) };
+    const root = new FakeElement("section");
+    const selections = [];
+    let apiClients = 0;
+    const explorer = createSharedPlatformExplorer({
+      root,
+      createApi: () => { apiClients++; throw new Error("No API call on selection"); },
+      onSelectRuntime: (route) => selections.push(route),
+      copy: async () => {}
+    });
+    const spring = root.find(node => node.tagName === "button" &&
+      node.textContent === "Select Spring Boot backend");
+    assert.ok(spring, "Spring rectangle has a keyboard-operable button");
+    spring.listeners.click();
+    assert.deepEqual(selections, [{ host: "web", backend: "spring" }]);
+    const maui = root.find(node => node.tagName === "button" &&
+      node.textContent === "Select MAUI native host");
+    assert.ok(maui);
+    maui.listeners.click();
+    assert.deepEqual(selections[1], { host: "maui", backend: "spring" });
+    assert.equal(apiClients, 0, "selection must never run installers or API mutations");
+  } finally { globalThis.document = prior; }
+});
