@@ -118,6 +118,7 @@ export function createSetupWizard({
   root, api, createApi, onOpenFlow = () => {}, onOpenInstallers = () => {}
 }) {
   if (!root) throw new Error("First-run wizard root element is missing.");
+  let selectedBackend = "node";
   let phase = 0;
   let busy = false;
   let nodeHealth = null;
@@ -455,16 +456,83 @@ export function createSetupWizard({
     target.append(actionButton("Go to Document Flow", onOpenFlow, { secondary: true }));
   }
 
+  function renderQuickStart() {
+    const section = nodeElement("section", "wizard-panel");
+    section.append(nodeElement("h3", "", "Choose a backend"));
+    section.append(nodeElement("p", "wizard-note",
+      "One place to check prerequisites, install with approval, launch, and verify. Node.js runs Central Admin; optional backends serve the same document contract."));
+    const selection = nodeElement("label", "wizard-meta", "Backend");
+    const picker = nodeElement("select", "wizard-backend-select");
+    picker.setAttribute("aria-label", "Choose document backend");
+    for (const runtime of RUNTIME_CHOICES.filter(item => item.runtime)) {
+      const option = nodeElement("option", "", runtime.name);
+      option.value = runtime.key;
+      option.selected = selectedBackend === runtime.key;
+      picker.append(option);
+    }
+    picker.disabled = busy;
+    picker.addEventListener("change", () => { selectedBackend = picker.value; render(); });
+    selection.append(picker);
+    section.append(selection);
+    const runtime = RUNTIME_CHOICES.find(item => item.key === selectedBackend);
+    const observed = backendStates.get(runtime.key);
+    const running = runtime.key === "node" ? localNode() : observed?.state === "running";
+    const ready = runtimeReadiness(runtime, statuses);
+    const status = !backendStatusChecked && runtime.key !== "node" ? "Not checked"
+      : running ? "RUNNING — health observed" : observed?.state === "starting" ? "STARTING — health pending"
+      : observed?.state === "stopped" ? "STOPPED" : ready ? "Available to launch" : "Missing prerequisites";
+    const result = nodeElement("div", "wizard-result");
+    result.append(nodeElement("strong", "", status), nodeElement("span", "wizard-meta",
+      "Port " + runtime.port + " · Shared SQLite is the standard local data mode"));
+    section.append(result);
+    const actions = nodeElement("div", "wizard-footer");
+    if (runtime.prerequisite) {
+      const tool = SETUP_TOOLS.find(item => item.key === runtime.prerequisite);
+      const toolStatus = evaluateTool(tool, statuses[tool.key]);
+      if (toolStatus !== "ready" && toolStatus !== "completed") {
+        actions.append(actionButton("Install " + tool.name, () => install(tool), {
+          disabled: busy || !safeToInstall() || toolStatus === "installing"
+        }));
+        section.append(nodeElement("p", "wizard-note",
+          "Installation requires explicit confirmation. Automated installers are Windows-only."));
+      }
+    }
+    if (runtime.launch) {
+      actions.append(actionButton("Launch " + runtime.name, () => launch(runtime), {
+        disabled: busy || !localNode() || !ready || storage?.restarting ||
+          running || observed?.state === "starting"
+      }));
+      if (observed?.canStop) actions.append(actionButton("Stop", () => stop(runtime), {
+        secondary: true, disabled: busy
+      }));
+    }
+    actions.append(actionButton("Refresh status", () => refresh(), {
+      secondary: true, disabled: busy
+    }));
+    actions.append(actionButton("Document Demo", onOpenFlow, {
+      secondary: true, disabled: busy || !localNode()
+    }));
+    section.append(actions);
+    if (storage?.mode === "independent") section.append(nodeElement("p", "wizard-error",
+      "Isolated data mode is active: cross-backend document reads will not share metadata."));
+    if (lastError) section.append(nodeElement("p", "wizard-error", lastError));
+    root.append(section);
+  }
+
   function render() {
     root.replaceChildren();
+    renderQuickStart();
     const header = nodeElement("div", "wizard-heading");
     const copy = nodeElement("div");
     copy.append(nodeElement("p", "eyebrow", "Local installation · Guided walkthrough"));
     copy.append(nodeElement("h3", "", "First-Run Setup Wizard"));
     copy.append(nodeElement("p", "wizard-note", "Runs from the local Node Admin only. It never silently installs or changes software."));
     header.append(copy, statusBadge(localNode() ? "ready" : "unknown"));
+    // The full five-stage walkthrough remains available for diagnostics.
     root.append(header);
 
+    const advanced = nodeElement("details", "wizard-advanced");
+    advanced.append(nodeElement("summary", "", "Full setup walkthrough (advanced)"));
     const nav = nodeElement("nav", "wizard-steps");
     nav.setAttribute("aria-label", "Setup stages");
     for (const [index, label, description] of PHASES) {
@@ -474,7 +542,7 @@ export function createSetupWizard({
       b.title = description;
       nav.append(b);
     }
-    root.append(nav);
+    advanced.append(nav);
 
     const panel = nodeElement("div", "wizard-panel");
     panel.append(nodeElement("h4", "", PHASES[phase][2]));
@@ -489,7 +557,8 @@ export function createSetupWizard({
     footer.append(nodeElement("span", "wizard-meta", `Step ${phase + 1} of ${PHASES.length}`));
     footer.append(actionButton("Next", () => { phase++; render(); }, { disabled: phase === PHASES.length - 1 }));
     panel.append(footer);
-    root.append(panel);
+    advanced.append(panel);
+    root.append(advanced);
   }
 
   render();
