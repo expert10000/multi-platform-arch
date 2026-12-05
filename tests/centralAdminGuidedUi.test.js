@@ -65,9 +65,26 @@ test("architecture diagram selections route to the guided wizard, not directly t
   assert.match(explorer, /platform-diagram-hotspot/);
   assert.match(explorer, /onSelectRuntime\(\{ host: selectedHost, backend: selectedBackend \}\)/);
   assert.match(script, /setupWizard\.selectTarget\(\{ host, backend \}\)/);
+  assert.match(script, /openArchitectureSetup\(\{ host, backend \}\)/);
   assert.match(wizard, /selectTarget: \(\{ host, backend \} = \{\}\) =>/);
   assert.match(wizard, /detailsForTool\(tool, result\)/);
   assert.match(wizard, /result\.lastOutput/);
   assert.match(wizard, /Run the allowlisted local installation/);
   assert.doesNotMatch(explorer, /setupPythonTooling|setupSpringBackend|setupMauiHost|setupDotnetTooling/);
+});
+
+test("diagram selection opens a modal without switching Central Admin tabs", async () => {
+  const script = await readFile(new URL("app.js", base), "utf8");
+  const html = await readFile(new URL("index.html", base), "utf8");
+  const css = await readFile(new URL("styles.css", base), "utf8");
+  assert.match(html, /<dialog class="architecture-setup-dialog" id="architectureSetupDialog"/);
+  assert.match(html, /id="architectureSetupMount"/);
+  assert.match(script, /architectureSetupMount\.append\(architectureSetupContent\)/);
+  assert.match(script, /architectureSetupDialog\.showModal\(\)/);
+  assert.match(script, /architectureSetupHome\.insertBefore\(architectureSetupContent, architectureSetupNextSibling\)/);
+  assert.match(script, /architectureSetupDialog\.addEventListener\("close", restoreArchitectureSetup\)/);
+  assert.match(css, /\.architecture-setup-dialog::backdrop/);
+  const clickHandler = script.match(/onSelectRuntime: \(\{ host, backend \}\) => \{([^}]+)\}/);
+  assert.ok(clickHandler, "diagram has a route selection handler");
+  assert.doesNotMatch(clickHandler[1], /activeCentralSection|renderCentralView/);
 });

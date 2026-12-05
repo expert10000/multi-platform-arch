@@ -117,16 +117,16 @@ export function createSharedPlatformExplorer({
     const figure = el("figure", "platform-explorer-figure");
     const image = el("img", "platform-explorer-diagram");
     image.src = "/admin/diagrams/shared-platform-overview.svg";
-    image.alt = "Central Admin controls setup; Web, Electron and MAUI are separate selectable hosts. All use the OpenAPI contract to reach one of four backend implementations and shared SQLite metadata.";
+    image.alt = "Web, Electron and MAUI are three selectable application hosts; a separate shared client contract represents API calls and DTOs. The OpenAPI specification connects hosts to four backend implementations and shared SQLite metadata.";
     image.loading = "lazy";
     const stage = el("div", "platform-diagram-interactive");
     stage.append(image);
     // Hit areas match the fixed 1440 × 1060 SVG viewBox; keep the SVG downloadable
     // and use real HTML buttons for accessible, keyboard-operable selection.
     const hotspots = [
-      { kind: "host", key: "web", label: "Select Web host", x: 388, y: 185, w: 295, h: 73 },
-      { kind: "host", key: "electron", label: "Select Electron host", x: 706, y: 185, w: 295, h: 73 },
-      { kind: "host", key: "maui", label: "Select MAUI native host", x: 1024, y: 185, w: 346, h: 73 },
+      { kind: "host", key: "web", label: "Select Web host", x: 70, y: 185, w: 295, h: 73 },
+      { kind: "host", key: "electron", label: "Select Electron host", x: 388, y: 185, w: 295, h: 73 },
+      { kind: "host", key: "maui", label: "Select MAUI native host", x: 706, y: 185, w: 295, h: 73 },
       { kind: "backend", key: "node", label: "Select Node.js backend", x: 88, y: 527, w: 293, h: 221 },
       { kind: "backend", key: "spring", label: "Select Spring Boot backend", x: 411, y: 527, w: 293, h: 221 },
       { kind: "backend", key: "aspnet", label: "Select ASP.NET Core backend", x: 735, y: 527, w: 293, h: 221 },

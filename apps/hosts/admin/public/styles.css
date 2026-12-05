@@ -2316,3 +2316,50 @@ body { line-height: 1.45; }
 @media(prefers-reduced-motion:reduce) { .platform-route-arrow { animation:none; } .platform-diagram-hotspot { transition:none; } }
 .guided-install-log { margin:12px 0; padding:12px; border:1px solid #b9c9d8; border-radius:9px; }
 .guided-install-log pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:220px; overflow:auto; }
+
+/* Diagram selections open the existing wizard over the diagram, without scroll jumps. */
+.architecture-setup-dialog {
+  box-sizing: border-box;
+  width: min(1120px, calc(100vw - 32px));
+  max-width: 1120px;
+  max-height: min(90vh, 960px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 0;
+  color: var(--ink);
+  background: #fff;
+  box-shadow: 0 24px 80px rgba(17, 40, 58, .25);
+  overflow: auto;
+}
+.architecture-setup-dialog::backdrop { background: rgba(15, 35, 50, .58); }
+.architecture-setup-header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 24px;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+.architecture-setup-header h2 { margin: 4px 0 6px; font-size: 22px; }
+.architecture-setup-header p:last-child { margin: 0; color: var(--muted); font-size: 13px; }
+.architecture-setup-body { padding: 20px; }
+.architecture-setup-body > .wizard-shell { box-shadow: none; border: 0; padding: 0; }
+.architecture-setup-dialog .guided-selectors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media(max-width: 680px) {
+  .architecture-setup-header { padding: 16px; }
+  .architecture-setup-body { padding: 12px; }
+  .architecture-setup-dialog .guided-selectors { grid-template-columns: 1fr; }
+}
+
+/* Prevent the old wizard's justify-items:start from making each setup card a different width. */
+.guided-journey { justify-items: stretch; min-width: 0; }
+.guided-journey > .guided-check,
+.guided-journey > .wizard-result,
+.guided-journey > .guided-install-log { box-sizing: border-box; width: 100%; min-width: 0; }
+.guided-journey .wizard-footer { justify-content: flex-start; flex-wrap: wrap; }
+.guided-journey .wizard-footer > button { flex: 0 1 auto; }
+.architecture-setup-dialog .wizard-advanced { margin-top: 6px; }
