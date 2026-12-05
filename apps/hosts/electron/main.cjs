@@ -52,7 +52,13 @@ ipcMain.handle("open-platform-browser", async (_event, payload) => {
 if (!hasSingleInstanceLock) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
+  app.on("second-instance", (_event, _argv, _cwd, additionalData) => {
+    // Single-instance focus alone would preserve the previously selected backend.
+    // A follow-up launch can update the existing renderer explicitly.
+    const nextBackend = additionalData?.backendUrl;
+    if (typeof nextBackend === "string" && /^http:\/\/127\.0\.0\.1:3(?:400|100|200|300)$/.test(nextBackend)) {
+      mainWindow?.webContents.send("selected-backend-changed", nextBackend);
+    }
     if (!mainWindow) {
       createWindow();
       return;
