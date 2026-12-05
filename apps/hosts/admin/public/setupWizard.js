@@ -464,7 +464,7 @@ export function createSetupWizard({
     section.append(nodeElement("p", "eyebrow", "One application · your choice of host and backend"));
     section.append(nodeElement("h3", "", "Set up and run the document demo"));
     section.append(nodeElement("p", "wizard-note",
-      "Choose where the application opens and which service processes requests. Missing prerequisites are handled here; no installation starts without permission."));
+      "Choose where the application opens and which service processes requests. Installation requires explicit confirmation; missing prerequisites are handled here."));
 
     function select(labelText, value, options, onChange) {
       const field = nodeElement("label", "guided-field");
