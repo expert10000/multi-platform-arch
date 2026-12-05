@@ -26,21 +26,25 @@
 <rect class="paper" x="30" y="24" width="1380" height="1008" rx="22"/>
 <text class="eye" x="70" y="75">FIGURE 1 · IMPLEMENTATION VS. LOGICAL PLATFORM</text>
 <text class="title" x="70" y="116">One logical Shared Platform, four backend runtimes</text>
-<text class="sub" x="70" y="146">Shared architecture and HTTP contract do not mean four runtimes load the same business library.</text>
-<rect class="host" x="70" y="185" width="386" height="73" rx="13"/>
-<rect class="host" x="527" y="185" width="386" height="73" rx="13"/>
-<rect class="host" x="984" y="185" width="386" height="73" rx="13"/>
-<text class="head" x="263" y="214" text-anchor="middle">Central Admin + Web</text>
-<text class="small" x="263" y="239" text-anchor="middle">Browser · Electron</text>
-<text class="head" x="720" y="214" text-anchor="middle">Native clients</text>
-<text class="small" x="720" y="239" text-anchor="middle">.NET Desktop · optional MAUI</text>
-<text class="head" x="1177" y="214" text-anchor="middle">Shared client contract</text>
-<text class="small" x="1177" y="239" text-anchor="middle">apiClient.js · DTO shape</text>
-<path d="M263 258V281H720M720 258V281M1177 258V281H720" stroke="#72899c" stroke-width="2.1" fill="none"/>
+<text class="sub" x="70" y="146">Hosts use the same contract; each backend implements its own service boundary.</text>
+<!-- Central Admin is a launcher/control plane, not an interchangeable app host. -->
+<rect class="host" x="70" y="185" width="295" height="73" rx="13"/>
+<rect class="host" x="388" y="185" width="295" height="73" rx="13"/>
+<rect class="host" x="706" y="185" width="295" height="73" rx="13"/>
+<rect class="host" x="1024" y="185" width="346" height="73" rx="13"/>
+<text class="head" x="217" y="214" text-anchor="middle">Central Admin</text>
+<text class="small" x="217" y="239" text-anchor="middle">Setup · launch · verify</text>
+<text class="head" x="535" y="214" text-anchor="middle">Web Host</text>
+<text class="small" x="535" y="239" text-anchor="middle">Browser application</text>
+<text class="head" x="853" y="214" text-anchor="middle">Electron Host</text>
+<text class="small" x="853" y="239" text-anchor="middle">Desktop application</text>
+<text class="head" x="1197" y="214" text-anchor="middle">.NET MAUI Host</text>
+<text class="small" x="1197" y="239" text-anchor="middle">Optional native client</text>
+<path d="M217 258V281H720M535 258V281M853 258V281M1197 258V281H720" stroke="#72899c" stroke-width="2.1" fill="none"/>
 <path class="line" d="M720 281V305"/>
 <rect class="contract" x="184" y="306" width="1072" height="75" rx="15"/>
 <text class="head" x="720" y="334" text-anchor="middle">ONE EXTERNAL CONTRACT · OpenAPI 3.1</text>
-<text class="small" x="720" y="359" text-anchor="middle">contracts/openapi.yaml · workspace / document / job operations · versioned behavior</text>
+<text class="small" x="720" y="359" text-anchor="middle">contracts/openapi.yaml · shared client DTOs · workspace / document / job operations</text>
 <path class="line" d="M720 381V415"/>
 <rect class="platform" x="60" y="417" width="1320" height="399" rx="20"/>
 <text class="eye" x="90" y="451">SHARED PLATFORM · LOGICAL BOUNDARY</text>
