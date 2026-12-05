@@ -133,9 +133,9 @@ export function createPlatformApi({ baseUrl = "" } = {}) {
       return request(baseUrl, `/jobs/${encodeId(id)}`);
     },
 
-    launchElectronHost() {
+    launchElectronHost(backend) {
       return request(baseUrl, "/runtime/hosts/electron/open", {
-        method: "POST"
+        method: "POST", ...(backend === undefined ? {} : { body: { backend } })
       });
     },
 
@@ -157,9 +157,9 @@ export function createPlatformApi({ baseUrl = "" } = {}) {
       });
     },
 
-    launchMauiHost() {
+    launchMauiHost(backend) {
       return request(baseUrl, "/runtime/hosts/maui/open", {
-        method: "POST"
+        method: "POST", ...(backend === undefined ? {} : { body: { backend } })
       });
     },
 
