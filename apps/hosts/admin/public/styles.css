@@ -2354,3 +2354,12 @@ body { line-height: 1.45; }
   .architecture-setup-body { padding: 12px; }
   .architecture-setup-dialog .guided-selectors { grid-template-columns: 1fr; }
 }
+
+/* Prevent the old wizard's justify-items:start from making each setup card a different width. */
+.guided-journey { justify-items: stretch; min-width: 0; }
+.guided-journey > .guided-check,
+.guided-journey > .wizard-result,
+.guided-journey > .guided-install-log { box-sizing: border-box; width: 100%; min-width: 0; }
+.guided-journey .wizard-footer { justify-content: flex-start; flex-wrap: wrap; }
+.guided-journey .wizard-footer > button { flex: 0 1 auto; }
+.architecture-setup-dialog .wizard-advanced { margin-top: 6px; }
