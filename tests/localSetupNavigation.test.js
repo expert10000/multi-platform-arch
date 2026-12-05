@@ -83,7 +83,8 @@ test("Local Setup keeps wizard and advanced runtime controls separate from insta
   assert.match(html, /Advanced backend lifecycle controls/);
   assert.match(css, /\.local-setup-pane\[hidden\]\s*\{\s*display:\s*none\s*!important/);
   assert.match(app, /createLocalSetupNavigation/);
-  assert.match(app, /onOpenInstallers:.*localSetupNavigation\.show\("installers"\)/);
+  assert.match(app, /onOpenInstallers:[\s\S]*?localSetupNavigation\.show\("installers"\)/);
+  assert.match(app, /closeArchitectureSetup\(\)/);
   assert.match(wizard, /View all installers/);
   assert.match(wizard, /Open storage configuration/);
 });
