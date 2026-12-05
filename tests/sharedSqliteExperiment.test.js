@@ -77,14 +77,15 @@ test("sharing is genuinely checked: separate stores fail and cleanup is attempte
   assert.ok(evidence.steps.some(step => step.label === "Delete temporary document"));
 });
 
-test("Experiment Lab exposes both storage modes without installing tools", async () => {
+test("Experiment Lab defaults to shared SQLite and keeps contract checks advanced", async () => {
   const [ui, html, css] = await Promise.all([
     readFile(new URL("../apps/hosts/admin/public/runtimeExperimentLab.js", import.meta.url), "utf8"),
     readFile(new URL("../apps/hosts/admin/public/index.html", import.meta.url), "utf8"),
     readFile(new URL("../apps/hosts/admin/public/styles.css", import.meta.url), "utf8")
   ]);
-  assert.match(ui, /Mode A — Independent storage/);
-  assert.match(ui, /Mode B — Shared SQLite/);
+  assert.match(ui, /Shared SQLite · Cross-backend demo/);
+  assert.match(ui, /Single-backend contract checks · Advanced/);
+  assert.doesNotMatch(ui, /Mode A —|Mode B —/);
   assert.match(ui, /runSharedSqliteScenario/);
   assert.match(ui, /confirm\(/);
   assert.equal(ui.includes("fetch("), false);
