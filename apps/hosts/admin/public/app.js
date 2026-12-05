@@ -204,6 +204,13 @@ const runtimeExperimentLab = createRuntimeExperimentLab({
 const sharedPlatformExplorer = createSharedPlatformExplorer({
   root: document.querySelector("#sharedPlatformExplorer"),
   createApi: createPlatformApi,
+  onSelectRuntime: ({ host, backend }) => {
+    setupWizard.selectTarget({ host, backend });
+    state.activeCentralSection = "setup";
+    localSetupNavigation.show("runtimes");
+    renderCentralView();
+    runAction(() => setupWizard.refresh());
+  },
   onOpenSetup: () => {
     state.activeCentralSection = "setup";
     renderCentralView();
