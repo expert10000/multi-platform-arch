@@ -28,13 +28,13 @@ test("backend quick start retains explicit limitations and separate host control
   assert.match(wizard, /Document backend/);
   assert.match(wizard, /Prepare application host/);
   assert.match(wizard, /Installation requires explicit confirmation/);
-  assert.match(wizard, /onRunBackendDemo\(runtime.key\)/);
+  assert.match(wizard, /onRunBackendDemo\(backend.key, selectedHost\)/);
   assert.match(wizard, /onCompareBackends/);
-  assert.match(wizard, /Run Demo · /);
+  assert.match(wizard, /"Run Demo"/);
   assert.match(wizard, /Open Web Host/);
   assert.match(wizard, /Install " \+ tool.name/);
   assert.match(wizard, /Complete the setup steps above/);
-  assert.match(wizard, /Launch " \+ host.name/);
+  assert.match(wizard, /"Launch " \+ host.name/);
   assert.match(wizard, /advancedOpen/);
 });
 
@@ -43,7 +43,7 @@ test("selected backend demo runs the real contract experiment and shared compari
   const lab = await readFile(new URL("runtimeExperimentLab.js", base), "utf8");
   assert.match(script, /runtimeExperimentLab\.runBackend\(key, \{ host \}\)/);
   assert.match(script, /runtimeExperimentLab\.runShared\(\)/);
-  assert.match(lab, /async function runBackend\(key\)/);
+  assert.match(lab, /async function runBackend\(key, \{ host = "web" \} = \{\}\)/);
   assert.match(lab, /runBackendExperiment\(key, createApi/);
   assert.match(lab, /async function runShared\(\)/);
   assert.match(lab, /storageMode = "shared"/);
