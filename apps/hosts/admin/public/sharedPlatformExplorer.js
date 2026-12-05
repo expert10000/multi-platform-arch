@@ -143,10 +143,12 @@ export function createSharedPlatformExplorer({
       control.className = "platform-diagram-hotspot" + (active ? " selected" : "");
       control.setAttribute("aria-pressed", String(active));
       control.setAttribute("title", item.label + " and open its setup");
-      control.style.left = (item.x / 1440 * 100) + "%";
-      control.style.top = (item.y / 1060 * 100) + "%";
-      control.style.width = (item.w / 1440 * 100) + "%";
-      control.style.height = (item.h / 1060 * 100) + "%";
+      control.setAttribute("style", [
+        "left:" + (item.x / 1440 * 100) + "%",
+        "top:" + (item.y / 1060 * 100) + "%",
+        "width:" + (item.w / 1440 * 100) + "%",
+        "height:" + (item.h / 1060 * 100) + "%"
+      ].join(";"));
       stage.append(control);
     }
     figure.append(stage);
