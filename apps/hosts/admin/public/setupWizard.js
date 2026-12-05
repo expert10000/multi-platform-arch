@@ -250,7 +250,7 @@ export function createSetupWizard({
     lastError = "";
     update();
     try {
-      const result = await api[runtime.launch]();
+      const result = await api[runtime.launch](runtime.runtime ? undefined : selectedBackend);
       verification = null;
       if (runtime.runtime && runtime.key !== "node") {
         lastAction = `${runtime.name}: ${result.status || "requested"}; checking :${runtime.port}/health…`;
@@ -523,7 +523,7 @@ export function createSetupWizard({
     if (!host) {
       hostCard.append(nodeElement("p", "wizard-meta", "Web browser · no optional installer required"));
       const link = nodeElement("a", "wizard-button secondary", "Open Web Host");
-      link.href = "/web/";
+      link.href = "/web/?backend=" + encodeURIComponent(selectedBackend);
       hostCard.append(link);
     } else {
       const tool = SETUP_TOOLS.find(item => item.key === host.prerequisite);
@@ -549,7 +549,7 @@ export function createSetupWizard({
         }));
       }
       hostCard.append(nodeElement("p", "wizard-note",
-        "Desktop launch is requested locally; a visible native window must be checked separately. The document demo validates HTTP behavior."));
+        "Desktop launch passes the selected backend URL. Confirm the native window reports that runtime; automated demo evidence remains HTTP-only."));
     }
     section.append(hostCard);
 
