@@ -44,6 +44,11 @@ const elements = {
 };
 
 elements.backendUrlInput.value = backendUrl;
+window.dzoneDesktop?.onBackendChanged?.((nextUrl) => {
+  // Origin is selected by the local Central Admin allowlist, not arbitrary IPC input.
+  if (!/^http:\/\/127\.0\.0\.1:3(?:400|100|200|300)$/.test(nextUrl)) return;
+  runAction(() => connectBackend(new Map([["backendUrl", nextUrl]])));
+});
 
 elements.backendForm.addEventListener("submit", async (event) => {
   event.preventDefault();
