@@ -151,7 +151,7 @@ export function createRuntimeExperimentLab({
     const targets = EXPERIMENT_BACKENDS.filter((backend) => selected.has(backend.key));
     const confirmed = confirm(
       `Run a document contract experiment against ${targets.map((item) => item.name).join(", ")}?\n\n` +
-      "Each backend uses its own data store. A reusable experiment workspace and a temporary " +
+      "The selected backends use their currently configured data stores. A reusable experiment workspace and a temporary " +
       "document may be created. The document will be deleted if possible, but the workspace " +
       "and job history can remain. No installer or runtime launch is triggered."
     );
@@ -218,7 +218,9 @@ export function createRuntimeExperimentLab({
       generatedAt: new Date().toISOString(),
       startedAt: runStartedAt,
       interpretation: "Contract behavior and request latency, not a normalized performance benchmark.",
-      backendIsolation: "Each runtime has a separate store; no cross-backend state migration was tested.",
+      backendIsolation: singleBackendMode
+        ? "Single selected backend, with its currently configured storage; no cross-backend visibility is claimed."
+        : "Independent contract checks; cross-backend state migration was not tested.",
       experiments: EXPERIMENT_BACKENDS.filter((backend) => results.has(backend.key))
         .map((backend) => results.get(backend.key))
     };
@@ -295,7 +297,7 @@ export function createRuntimeExperimentLab({
     const actions = element("div", "experiment-actions");
     actions.append(
       button(running ? "Running…" : "Run selected document workflow", runSelected, running || !selected.size),
-      element("span", "experiment-small", "Explicit confirmation required; runs sequentially; data changes are local to each backend")
+      element("span", "experiment-small", "Explicit confirmation required; runs sequentially on each backend API")
     );
     target.append(actions);
   }
@@ -424,7 +426,11 @@ export function createRuntimeExperimentLab({
         ? "Run a document contract check on a chosen backend. The test does not claim independent storage or cross-backend visibility."
         : "One local SQLite file: verify a document written by Node is read and updated by other runtimes. Shared job workers remain paused."
     ));
-    const modePicker = element("section", "experiment-section"); renderMode(modePicker); root.append(modePicker);
+    const advancedModes = element("details", "experiment-evidence");
+    advancedModes.append(element("summary", "", "Advanced: choose experiment type"));
+    const modePicker = element("section", "experiment-section"); renderMode(modePicker);
+    advancedModes.append(modePicker);
+    root.append(advancedModes);
     const selection = element("section", "experiment-section"); renderSelection(selection); root.append(selection);
     const output = element("section", "experiment-section"); renderResults(output); root.append(output);
     renderProgress(root);
