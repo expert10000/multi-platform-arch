@@ -172,6 +172,16 @@ const setupWizard = createSetupWizard({
   onOpenFlow: () => {
     state.activeCentralSection = "flow";
     renderCentralView();
+  },
+  onRunBackendDemo: (key) => {
+    state.activeCentralSection = "experiment";
+    renderCentralView();
+    runtimeExperimentLab.runBackend(key);
+  },
+  onCompareBackends: () => {
+    state.activeCentralSection = "experiment";
+    renderCentralView();
+    runtimeExperimentLab.runShared();
   }
 });
 
