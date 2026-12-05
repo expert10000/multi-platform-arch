@@ -4,7 +4,7 @@ const path = require("node:path");
 const configuredBackendUrl = process.env.DZONE_BACKEND_URL;
 const backendUrl = configuredBackendUrl || "http://localhost:3400";
 const browserPaths = new Set(["/admin/", "/web/"]);
-const hasSingleInstanceLock = app.requestSingleInstanceLock();
+const hasSingleInstanceLock = app.requestSingleInstanceLock({ backendUrl });
 let mainWindow = null;
 
 function browserUrl(baseUrl, routePath) {
@@ -52,7 +52,13 @@ ipcMain.handle("open-platform-browser", async (_event, payload) => {
 if (!hasSingleInstanceLock) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
+  app.on("second-instance", (_event, _argv, _cwd, additionalData) => {
+    // Single-instance focus alone would preserve the previously selected backend.
+    // A follow-up launch can update the existing renderer explicitly.
+    const nextBackend = additionalData?.backendUrl;
+    if (typeof nextBackend === "string" && /^http:\/\/127\.0\.0\.1:3(?:400|100|200|300)$/.test(nextBackend)) {
+      mainWindow?.webContents.send("selected-backend-changed", nextBackend);
+    }
     if (!mainWindow) {
       createWindow();
       return;

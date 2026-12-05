@@ -177,7 +177,7 @@ export function createServer(
       }
 
       if (method === "POST" && path === "/runtime/hosts/electron/open") {
-        return sendJson(response, 202, await electronHostController.launchElectronHost({ backendUrl: requestBaseUrl(request) }));
+        return sendJson(response, 202, await electronHostController.launchElectronHost({ backendUrl: selectedDocumentBackendUrl(await readJson(request), requestBaseUrl(request)) }));
       }
 
       if (method === "POST" && path === "/runtime/hosts/electron/close") {
@@ -296,7 +296,7 @@ export function createServer(
       }
 
       if (method === "POST" && path === "/runtime/hosts/maui/open") {
-        return sendJson(response, 202, await mauiHostController.launchMauiHost({ backendUrl: requestBaseUrl(request) }));
+        return sendJson(response, 202, await mauiHostController.launchMauiHost({ backendUrl: selectedDocumentBackendUrl(await readJson(request), requestBaseUrl(request)) }));
       }
 
       if (method === "POST" && path === "/runtime/hosts/maui/close") {
@@ -1429,6 +1429,22 @@ function sendError(response, error) {
       : 500;
   const message = statusCode === 500 ? "Internal server error." : error.message;
   sendJson(response, statusCode, { error: message });
+}
+
+const DOCUMENT_BACKEND_URLS = Object.freeze({
+  node: "http://127.0.0.1:3400",
+  spring: "http://127.0.0.1:3200",
+  aspnet: "http://127.0.0.1:3300",
+  python: "http://127.0.0.1:3100"
+});
+
+function selectedDocumentBackendUrl(input, defaultUrl) {
+  if (!input || input.backend === undefined) return defaultUrl;
+  if (typeof input.backend !== "string" ||
+      !Object.prototype.hasOwnProperty.call(DOCUMENT_BACKEND_URLS, input.backend)) {
+    throw new ValidationError("Select a supported local document backend.");
+  }
+  return DOCUMENT_BACKEND_URLS[input.backend];
 }
 
 function requestBaseUrl(request) {

@@ -146,7 +146,7 @@ test("SVG introduction is served as a scalable image through the real Node backe
   assert.match(diagram, /One logical Shared Platform/);
   assert.match(diagram, /Direct JavaScript source reuse/);
   assert.match(diagram, /Independent Java service/);
-  assert.match(diagram, /Mode B · Shared SQLite persistence/);
+  assert.match(diagram, /Shared SQLite metadata · Default local configuration/);
   assert.match(diagram, /does not imply a single shared process|not a single running service|not a single shared business process|not automatically one running platform/i);
   assert.doesNotMatch(diagram, /<script\b|foreignObject|onload=/i);
 
@@ -194,6 +194,7 @@ test("clicking diagram rectangle selects a runtime and requests guided setup onl
       root,
       createApi: () => { apiClients++; throw new Error("No API call on selection"); },
       onSelectRuntime: (route) => selections.push(route),
+      locationInfo: () => ({ protocol: "http:", hostname: "localhost", port: "3400" }),
       copy: async () => {}
     });
     const spring = root.find(node => node.tagName === "button" &&

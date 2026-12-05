@@ -40,7 +40,7 @@ test("central admin exposes hosts backends and workers panels", async () => {
   assert.match(html, /data-central-section="workspaces"/);
   assert.match(html, /Local Setup/);
   assert.match(html, /localSetupDetail/);
-  assert.match(appSource, /activeCentralSection: "runtime"/);
+  assert.match(appSource, /activeCentralSection: "setup"/);
   assert.match(appSource, /renderCentralView/);
   assert.match(appSource, /renderLocalSetup/);
   assert.match(html, /Fresh Clone Setup/);

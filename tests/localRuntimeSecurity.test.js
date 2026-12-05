@@ -159,3 +159,42 @@ function postWithHost(address, host, token) {
     request.end();
   });
 }
+
+test("selected desktop backend is allowlisted and passed unchanged to host launcher", async () => {
+  const calls = [];
+  const { server, baseUrl } = await startLocalServer({
+    launchElectronHost: async ({ backendUrl }) => {
+      calls.push({ host: "electron", backendUrl });
+      return { host: "electron", status: "starting", backendUrl };
+    },
+    launchMauiHost: async ({ backendUrl }) => {
+      calls.push({ host: "maui", backendUrl });
+      return { host: "maui", status: "starting", backendUrl };
+    }
+  });
+  try {
+    const { token } = await (await fetch(baseUrl + "/runtime/admin-session")).json();
+    const headers = { "x-dzone-admin-token": token, "content-type": "application/json" };
+    for (const [host, key, expected] of [
+      ["electron", "spring", "http://127.0.0.1:3200"],
+      ["maui", "python", "http://127.0.0.1:3100"]
+    ]) {
+      const result = await fetch(baseUrl + "/runtime/hosts/" + host + "/open", {
+        method: "POST", headers, body: JSON.stringify({ backend: key })
+      });
+      assert.equal(result.status, 202);
+      assert.equal((await result.json()).backendUrl, expected);
+    }
+    assert.deepEqual(calls, [
+      { host: "electron", backendUrl: "http://127.0.0.1:3200" },
+      { host: "maui", backendUrl: "http://127.0.0.1:3100" }
+    ]);
+    const rejected = await fetch(baseUrl + "/runtime/hosts/electron/open", {
+      method: "POST", headers, body: JSON.stringify({ backend: "http://evil.example/" })
+    });
+    assert.equal(rejected.status, 400);
+    assert.equal(calls.length, 2, "invalid target must never trigger host launch");
+  } finally {
+    await closeServer(server);
+  }
+});
