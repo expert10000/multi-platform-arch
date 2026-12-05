@@ -124,9 +124,9 @@ export function createSharedPlatformExplorer({
     // Hit areas match the fixed 1440 × 1060 SVG viewBox; keep the SVG downloadable
     // and use real HTML buttons for accessible, keyboard-operable selection.
     const hotspots = [
-      { kind: "host", key: "web", label: "Select Web host", x: 70, y: 185, w: 386, h: 73 },
-      { kind: "host", key: "electron", label: "Select Electron host", x: 527, y: 185, w: 190, h: 73 },
-      { kind: "host", key: "maui", label: "Select MAUI host", x: 720, y: 185, w: 193, h: 73 },
+      { kind: "host", key: "web", label: "Select Web host", x: 70, y: 185, w: 192, h: 73 },
+      { kind: "host", key: "electron", label: "Select Electron host", x: 264, y: 185, w: 192, h: 73 },
+      { kind: "host", key: "maui", label: "Select MAUI native host", x: 527, y: 185, w: 386, h: 73 },
       { kind: "backend", key: "node", label: "Select Node.js backend", x: 88, y: 527, w: 293, h: 221 },
       { kind: "backend", key: "spring", label: "Select Spring Boot backend", x: 411, y: 527, w: 293, h: 221 },
       { kind: "backend", key: "aspnet", label: "Select ASP.NET Core backend", x: 735, y: 527, w: 293, h: 221 },
