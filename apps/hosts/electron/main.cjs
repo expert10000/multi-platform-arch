@@ -4,7 +4,7 @@ const path = require("node:path");
 const configuredBackendUrl = process.env.DZONE_BACKEND_URL;
 const backendUrl = configuredBackendUrl || "http://localhost:3400";
 const browserPaths = new Set(["/admin/", "/web/"]);
-const hasSingleInstanceLock = app.requestSingleInstanceLock();
+const hasSingleInstanceLock = app.requestSingleInstanceLock({ backendUrl });
 let mainWindow = null;
 
 function browserUrl(baseUrl, routePath) {
