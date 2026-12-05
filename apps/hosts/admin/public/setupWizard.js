@@ -119,6 +119,7 @@ export function createSetupWizard({
 }) {
   if (!root) throw new Error("First-run wizard root element is missing.");
   let selectedBackend = "node";
+  let advancedOpen = false;
   let phase = 0;
   let busy = false;
   let nodeHealth = null;
@@ -512,7 +513,25 @@ export function createSetupWizard({
     actions.append(actionButton("Document Demo", onOpenFlow, {
       secondary: true, disabled: busy || !localNode()
     }));
+    if (runtime.key !== "node") section.append(nodeElement("p", "wizard-note",
+      "Document Demo currently uses the Central Admin Node API. Use Experiment Lab for verified cross-backend reads; selecting a backend here does not redirect that demo."));
     section.append(actions);
+    const hosts = nodeElement("div", "wizard-result");
+    hosts.append(nodeElement("strong", "", "Open application host"));
+    hosts.append(nodeElement("p", "wizard-note",
+      "Web runs in your browser. Desktop hosts launch locally and require separate visual verification. Host launch does not automatically change their configured backend."));
+    const hostActions = nodeElement("div", "wizard-footer");
+    const web = nodeElement("a", "wizard-button secondary", "Open Web Host");
+    web.href = "/web/";
+    hostActions.append(web);
+    for (const hostKey of ["electron", "maui"]) {
+      const host = RUNTIME_CHOICES.find(item => item.key === hostKey);
+      hostActions.append(actionButton("Launch " + host.name, () => launch(host), {
+        secondary: true, disabled: busy || !localNode() || !runtimeReadiness(host, statuses)
+      }));
+    }
+    hosts.append(hostActions);
+    section.append(hosts);
     if (storage?.mode === "independent") section.append(nodeElement("p", "wizard-error",
       "Isolated data mode is active: cross-backend document reads will not share metadata."));
     if (lastError) section.append(nodeElement("p", "wizard-error", lastError));
@@ -532,6 +551,8 @@ export function createSetupWizard({
     root.append(header);
 
     const advanced = nodeElement("details", "wizard-advanced");
+    advanced.open = advancedOpen;
+    advanced.addEventListener("toggle", () => { advancedOpen = advanced.open; });
     advanced.append(nodeElement("summary", "", "Full setup walkthrough (advanced)"));
     const nav = nodeElement("nav", "wizard-steps");
     nav.setAttribute("aria-label", "Setup stages");
