@@ -173,10 +173,10 @@ const setupWizard = createSetupWizard({
     state.activeCentralSection = "flow";
     renderCentralView();
   },
-  onRunBackendDemo: (key) => {
+  onRunBackendDemo: (key, host) => {
     state.activeCentralSection = "experiment";
     renderCentralView();
-    runtimeExperimentLab.runBackend(key);
+    runtimeExperimentLab.runBackend(key, { host });
   },
   onCompareBackends: () => {
     state.activeCentralSection = "experiment";
