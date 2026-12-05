@@ -120,6 +120,7 @@ export function createSetupWizard({
 }) {
   if (!root) throw new Error("First-run wizard root element is missing.");
   let selectedBackend = "node";
+  let selectedHost = "web";
   let advancedOpen = false;
   let phase = 0;
   let busy = false;
@@ -459,88 +460,139 @@ export function createSetupWizard({
   }
 
   function renderQuickStart() {
-    const section = nodeElement("section", "wizard-panel");
-    section.append(nodeElement("h3", "", "Choose a backend"));
+    const section = nodeElement("section", "wizard-panel guided-journey");
+    section.append(nodeElement("p", "eyebrow", "One application · your choice of host and backend"));
+    section.append(nodeElement("h3", "", "Set up and run the document demo"));
     section.append(nodeElement("p", "wizard-note",
-      "One place to check prerequisites, install with approval, launch, and verify. Node.js runs Central Admin; optional backends serve the same document contract."));
-    const selection = nodeElement("label", "wizard-meta", "Backend");
-    const picker = nodeElement("select", "wizard-backend-select");
-    picker.setAttribute("aria-label", "Choose document backend");
-    for (const runtime of RUNTIME_CHOICES.filter(item => item.runtime)) {
-      const option = nodeElement("option", "", runtime.name);
-      option.value = runtime.key;
-      option.selected = selectedBackend === runtime.key;
-      picker.append(option);
-    }
-    picker.disabled = busy;
-    picker.addEventListener("change", () => { selectedBackend = picker.value; render(); });
-    selection.append(picker);
-    section.append(selection);
-    const runtime = RUNTIME_CHOICES.find(item => item.key === selectedBackend);
-    const observed = backendStates.get(runtime.key);
-    const running = runtime.key === "node" ? localNode() : observed?.state === "running";
-    const ready = runtimeReadiness(runtime, statuses);
-    const status = !backendStatusChecked && runtime.key !== "node" ? "Not checked"
-      : running ? "RUNNING — health observed" : observed?.state === "starting" ? "STARTING — health pending"
-      : observed?.state === "stopped" ? "STOPPED" : ready ? "Available to launch" : "Missing prerequisites";
-    const result = nodeElement("div", "wizard-result");
-    result.append(nodeElement("strong", "", status), nodeElement("span", "wizard-meta",
-      "Port " + runtime.port + " · Shared SQLite is the standard local data mode"));
-    section.append(result);
-    const actions = nodeElement("div", "wizard-footer");
-    if (runtime.prerequisite) {
-      const tool = SETUP_TOOLS.find(item => item.key === runtime.prerequisite);
-      const toolStatus = evaluateTool(tool, statuses[tool.key]);
-      if (toolStatus !== "ready" && toolStatus !== "completed") {
-        actions.append(actionButton("Install " + tool.name, () => install(tool), {
-          disabled: busy || !safeToInstall() || toolStatus === "installing"
-        }));
-        section.append(nodeElement("p", "wizard-note",
-          "Installation requires explicit confirmation. Automated installers are Windows-only."));
+      "Choose where the application opens and which service processes requests. Missing prerequisites are handled here; no installation starts without permission."));
+
+    function select(labelText, value, options, onChange) {
+      const field = nodeElement("label", "guided-field");
+      field.append(nodeElement("strong", "", labelText));
+      const picker = nodeElement("select", "wizard-backend-select");
+      picker.setAttribute("aria-label", labelText);
+      for (const option of options) {
+        const node = nodeElement("option", "", option.name);
+        node.value = option.key;
+        node.selected = option.key === value;
+        picker.append(node);
       }
+      picker.disabled = busy;
+      picker.addEventListener("change", () => { onChange(picker.value); render(); });
+      field.append(picker);
+      return field;
     }
-    if (runtime.launch) {
-      actions.append(actionButton("Launch " + runtime.name, () => launch(runtime), {
-        disabled: busy || !localNode() || !ready || storage?.restarting ||
-          running || observed?.state === "starting"
-      }));
-      if (observed?.canStop) actions.append(actionButton("Stop", () => stop(runtime), {
-        secondary: true, disabled: busy
-      }));
+
+    const hosts = [
+      { key: "web", name: "Web browser" },
+      { key: "electron", name: "Electron desktop" },
+      { key: "maui", name: ".NET MAUI desktop" }
+    ];
+    const selectors = nodeElement("div", "guided-selectors");
+    selectors.append(
+      select("1. Application host", selectedHost, hosts, value => { selectedHost = value; }),
+      select("2. Document backend", selectedBackend,
+        RUNTIME_CHOICES.filter(item => item.runtime),
+        value => { selectedBackend = value; })
+    );
+    section.append(selectors);
+
+    const backend = RUNTIME_CHOICES.find(item => item.key === selectedBackend);
+    const host = selectedHost === "web" ? null :
+      RUNTIME_CHOICES.find(item => item.key === selectedHost);
+    const observed = backendStates.get(backend.key);
+    const backendRunning = backend.key === "node" ? localNode() :
+      backendStatusChecked && observed?.state === "running";
+    const backendReady = runtimeReadiness(backend, statuses);
+    const hostReady = !host || runtimeReadiness(host, statuses);
+    const backendStatus = backendRunning ? "RUNNING · verified" :
+      observed?.state === "starting" ? "STARTING · checking health" :
+      backendReady ? "STOPPED · ready to launch" : "Missing prerequisites";
+
+    const stateCard = nodeElement("div", "wizard-result");
+    stateCard.append(nodeElement("strong", "", backend.name + " — " + backendStatus),
+      nodeElement("span", "wizard-meta", "HTTP : " + backend.port +
+      " · Shared SQLite is the standard local metadata store"));
+    section.append(stateCard);
+
+    // Check the selected host first, then the backend. Installation remains opt-in.
+    const hostCard = nodeElement("div", "guided-check");
+    hostCard.append(nodeElement("strong", "", "3. Prepare application host"));
+    if (!host) {
+      hostCard.append(nodeElement("p", "wizard-meta", "Web browser · no optional installer required"));
+      const link = nodeElement("a", "wizard-button secondary", "Open Web Host");
+      link.href = "/web/";
+      hostCard.append(link);
+    } else {
+      const tool = SETUP_TOOLS.find(item => item.key === host.prerequisite);
+      const condition = evaluateTool(tool, statuses[tool.key]);
+      hostCard.append(nodeElement("p", "wizard-meta", tool.name + ": " + condition));
+      if (!hostReady) {
+        if (tool.prerequisite) {
+          const parent = SETUP_TOOLS.find(item => item.key === tool.prerequisite);
+          if (!runtimeReadiness({ launch: tool.install, prerequisite: tool.prerequisite }, statuses)) {
+            hostCard.append(nodeElement("p", "wizard-note", "First install " + parent.name + "."));
+            hostCard.append(actionButton("Install " + parent.name, () => install(parent), {
+              disabled: busy || !safeToInstall()
+            }));
+          }
+        }
+        hostCard.append(actionButton("Install " + tool.name, () => install(tool), {
+          disabled: busy || !safeToInstall() ||
+            (tool.prerequisite && !runtimeReadiness({ launch: tool.install, prerequisite: tool.prerequisite }, statuses))
+        }));
+      } else {
+        hostCard.append(actionButton("Launch " + host.name, () => launch(host), {
+          disabled: busy || !localNode(), secondary: true
+        }));
+      }
+      hostCard.append(nodeElement("p", "wizard-note",
+        "Desktop launch is requested locally; a visible native window must be checked separately. The document demo validates HTTP behavior."));
     }
-    actions.append(actionButton("Refresh status", () => refresh(), {
-      secondary: true, disabled: busy
-    }));
-    actions.append(actionButton("Run Demo · " + runtime.name, () => onRunBackendDemo(runtime.key), {
-      disabled: busy || !localNode() || !running || storage?.restarting
+    section.append(hostCard);
+
+    const backendCard = nodeElement("div", "guided-check");
+    backendCard.append(nodeElement("strong", "", "4. Prepare document backend"));
+    if (!backendReady && backend.prerequisite) {
+      const tool = SETUP_TOOLS.find(item => item.key === backend.prerequisite);
+      backendCard.append(nodeElement("p", "wizard-note", "Required: " + tool.name));
+      backendCard.append(actionButton("Install " + tool.name, () => install(tool), {
+        disabled: busy || !safeToInstall()
+      }));
+    } else if (backendRunning) {
+      backendCard.append(nodeElement("p", "wizard-meta", "Backend health verified. Ready to run."));
+      if (observed?.canStop) backendCard.append(actionButton("Stop backend", () => stop(backend), {
+        disabled: busy, secondary: true
+      }));
+    } else if (backend.launch) {
+      backendCard.append(actionButton("Launch " + backend.name, () => launch(backend), {
+        disabled: busy || !localNode() || storage?.restarting ||
+          observed?.state === "starting"
+      }));
+    } else {
+      backendCard.append(nodeElement("p", "wizard-meta", "Node Central Admin must be running."));
+    }
+    section.append(backendCard);
+
+    const demoCard = nodeElement("div", "guided-check");
+    demoCard.append(nodeElement("strong", "", "5. Run automatic document demo"));
+    demoCard.append(nodeElement("p", "wizard-note",
+      "The steps run automatically: health → create → update → readback → queue job → verify → cleanup. Results and timings appear as the API calls complete."));
+    const actions = nodeElement("div", "wizard-footer");
+    actions.append(actionButton("Run Demo", () =>
+      onRunBackendDemo(backend.key, selectedHost), {
+      disabled: busy || !localNode() || !backendRunning || !hostReady || storage?.restarting
     }));
     actions.append(actionButton("Compare All Backends", onCompareBackends, {
       secondary: true, disabled: busy || !localNode() || storage?.mode !== "shared"
     }));
-    section.append(nodeElement("p", "wizard-note",
-      "Run Demo verifies the selected backend through real HTTP operations; Compare All Backends checks one document across four running services. Both request confirmation before changing demo data."));
-    if (runtime.key === "node") actions.append(actionButton("Visual walkthrough", onOpenFlow, {
-      secondary: true, disabled: busy || !localNode()
-    }));
-    section.append(actions);
-    const hosts = nodeElement("div", "wizard-result");
-    hosts.append(nodeElement("strong", "", "Open application host"));
-    hosts.append(nodeElement("p", "wizard-note",
-      "Web runs in your browser. Desktop hosts launch locally and require separate visual verification. Host launch does not automatically change their configured backend."));
-    const hostActions = nodeElement("div", "wizard-footer");
-    const web = nodeElement("a", "wizard-button secondary", "Open Web Host");
-    web.href = "/web/";
-    hostActions.append(web);
-    for (const hostKey of ["electron", "maui"]) {
-      const host = RUNTIME_CHOICES.find(item => item.key === hostKey);
-      hostActions.append(actionButton("Launch " + host.name, () => launch(host), {
-        secondary: true, disabled: busy || !localNode() || !runtimeReadiness(host, statuses)
-      }));
-    }
-    hosts.append(hostActions);
-    section.append(hosts);
+    actions.append(actionButton("Refresh checks", refresh, { secondary: true, disabled: busy }));
+    demoCard.append(actions);
+    if (!backendRunning || !hostReady) demoCard.append(nodeElement("p", "wizard-note",
+      "Complete the setup steps above to enable Run Demo."));
+    section.append(demoCard);
     if (storage?.mode === "independent") section.append(nodeElement("p", "wizard-error",
-      "Isolated data mode is active: cross-backend document reads will not share metadata."));
+      "Isolated test storage is active. The cross-backend comparison requires shared SQLite."));
     if (lastError) section.append(nodeElement("p", "wizard-error", lastError));
     root.append(section);
   }
