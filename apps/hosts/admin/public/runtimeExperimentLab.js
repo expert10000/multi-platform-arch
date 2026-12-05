@@ -44,6 +44,9 @@ export function createRuntimeExperimentLab({
   let storageMode = "shared";
   let singleBackendMode = false;
   let sharedEvidence = null;
+  let selectedHost = "web";
+  let visualStep = 0;
+  const JOURNEY_STAGES = ["Health", "Create", "Update", "Read", "Queue job", "Verify", "Cleanup"];
 
   async function checkHealth() {
     if (running) return;
@@ -70,6 +73,8 @@ export function createRuntimeExperimentLab({
 
   async function runShared() {
     if (running) return;
+    visualStep = 0;
+    selectedHost = "web";
     singleBackendMode = false;
     storageMode = "shared";
     if (!confirm(
@@ -92,6 +97,7 @@ export function createRuntimeExperimentLab({
         onStep: (step) => {
           progress.push(step.backend + ": " + step.outcome.toUpperCase() +
             " — " + step.label + " (" + step.durationMs + " ms)");
+          visualStep = stageForLabel(step.label);
           render();
         }
       });
@@ -107,7 +113,7 @@ export function createRuntimeExperimentLab({
     }
   }
 
-  async function runBackend(key) {
+  async function runBackend(key, { host = "web" } = {}) {
     if (running) return;
     const backend = EXPERIMENT_BACKENDS.find((item) => item.key === key);
     if (!backend) throw new Error("Unknown backend: " + key);
@@ -115,6 +121,8 @@ export function createRuntimeExperimentLab({
       "The backend must already be running. A test workspace and temporary document " +
       "will be used; document cleanup is attempted, and job history may remain.")) return;
     running = true;
+    selectedHost = host;
+    visualStep = 0;
     singleBackendMode = true;
     storageMode = "independent";
     results.clear();
@@ -129,6 +137,7 @@ export function createRuntimeExperimentLab({
         onStep: (step) => {
           progress.push(backend.name + ": " + step.outcome.toUpperCase() +
             " — " + step.label + " (" + step.durationMs + " ms)");
+          visualStep = stageForLabel(step.label);
           render();
         }
       });
@@ -400,6 +409,37 @@ export function createRuntimeExperimentLab({
     }
   }
 
+  function stageForLabel(label) {
+    if (/health|identity/i.test(label)) return 1;
+    if (/workspace|create/i.test(label)) return 2;
+    if (/update/i.test(label)) return 3;
+    if (/read|persisted/i.test(label) && !/job|delet/i.test(label)) return 4;
+    if (/queue|processing job/i.test(label)) return 5;
+    if (/job|second|verify/i.test(label) && !/delet/i.test(label)) return 6;
+    if (/delete|cleanup/i.test(label)) return 7;
+    return visualStep;
+  }
+
+  function renderJourney(target) {
+    if (!running && !results.size && !sharedEvidence && !progress.length) return;
+    const container = element("section", "guided-journey-progress");
+    container.append(element("h4", "", running ? "Document journey · running" : "Document journey · results"));
+    container.append(element("p", "experiment-small",
+      "Host: " + selectedHost + " · API evidence only; native host interactions are not automated."));
+    const track = element("ol", "guided-journey-track");
+    JOURNEY_STAGES.forEach((stage, index) => {
+      const row = element("li", "guided-journey-stage");
+      const completed = visualStep > index + 1 || (!running && visualStep >= index + 1);
+      const current = running && visualStep === index + 1;
+      row.classList.add(completed ? "complete" : current ? "current" : "pending");
+      row.append(element("span", "guided-stage-number", completed ? "✓" : String(index + 1)));
+      row.append(element("strong", "", stage));
+      track.append(row);
+    });
+    container.append(track);
+    target.append(container);
+  }
+
   function renderProgress(target) {
     const details = element("details", "experiment-progress");
     if (running) details.open = true;
@@ -431,6 +471,7 @@ export function createRuntimeExperimentLab({
     const modePicker = element("section", "experiment-section"); renderMode(modePicker);
     advancedModes.append(modePicker);
     root.append(advancedModes);
+    renderJourney(root);
     const selection = element("section", "experiment-section"); renderSelection(selection); root.append(selection);
     const output = element("section", "experiment-section"); renderResults(output); root.append(output);
     renderProgress(root);
