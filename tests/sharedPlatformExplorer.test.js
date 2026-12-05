@@ -145,6 +145,8 @@ test("SVG introduction is served as a scalable image through the real Node backe
   assert.match(diagram, /<title id="diagram-title">/);
   assert.match(diagram, /One logical Shared Platform/);
   assert.match(diagram, /Direct JavaScript source reuse/);
+  for (const host of ["Central Admin", "Web Host", "Electron Host", ".NET MAUI Host"]) assert.ok(diagram.includes(host));
+  assert.doesNotMatch(diagram, /Central Admin \+ Web|Browser · Electron/);
   assert.match(diagram, /Independent Java service/);
   assert.match(diagram, /Shared SQLite metadata · Default local configuration/);
   assert.match(diagram, /does not imply a single shared process|not a single running service|not a single shared business process|not automatically one running platform/i);
@@ -209,4 +211,16 @@ test("clicking diagram rectangle selects a runtime and requests guided setup onl
     assert.deepEqual(selections[1], { host: "maui", backend: "spring" });
     assert.equal(apiClients, 0, "selection must never run installers or API mutations");
   } finally { globalThis.document = prior; }
+});
+
+test("diagram separates the admin control plane from the three selectable hosts", async () => {
+  const svg = await readFile(new URL("../apps/hosts/admin/public/diagrams/shared-platform-overview.svg", import.meta.url), "utf8");
+  const explorer = await readFile(new URL("../apps/hosts/admin/public/sharedPlatformExplorer.js", import.meta.url), "utf8");
+  assert.match(svg, /Central Admin<\/text>/);
+  assert.match(svg, /Web Host<\/text>/);
+  assert.match(svg, /Electron Host<\/text>/);
+  assert.match(svg, /\.NET MAUI Host<\/text>/);
+  assert.match(explorer, /key: "web"[^\n]*x: 388/);
+  assert.match(explorer, /key: "electron"[^\n]*x: 706/);
+  assert.match(explorer, /key: "maui"[^\n]*x: 1024/);
 });
