@@ -29,6 +29,7 @@ function sourceLink(path) {
 
 export function createSharedPlatformExplorer({
   root, createApi, onOpenSetup = () => {}, onOpenExperiments = () => {},
+  onSelectRuntime = () => {},
   confirm = (question) => window.confirm(question),
   copy = (value) => navigator.clipboard.writeText(value),
   locationInfo = () => window.location
@@ -38,6 +39,8 @@ export function createSharedPlatformExplorer({
   }
 
   let selected = "overview";
+  let selectedHost = "web";
+  let selectedBackend = "node";
   let running = false;
   let evidence = null;
   let trace = [];
@@ -116,7 +119,49 @@ export function createSharedPlatformExplorer({
     image.src = "/admin/diagrams/shared-platform-overview.svg";
     image.alt = "Architecture diagram: application hosts use OpenAPI; Node composes the shared JavaScript platform; Java, C# and Python backends implement the same HTTP contract separately.";
     image.loading = "lazy";
-    figure.append(image);
+    const stage = el("div", "platform-diagram-interactive");
+    stage.append(image);
+    // Hit areas match the fixed 1440 × 1060 SVG viewBox; keep the SVG downloadable
+    // and use real HTML buttons for accessible, keyboard-operable selection.
+    const hotspots = [
+      { kind: "host", key: "web", label: "Select Web host", x: 70, y: 185, w: 386, h: 73 },
+      { kind: "host", key: "electron", label: "Select Electron host", x: 527, y: 185, w: 190, h: 73 },
+      { kind: "host", key: "maui", label: "Select MAUI host", x: 720, y: 185, w: 193, h: 73 },
+      { kind: "backend", key: "node", label: "Select Node.js backend", x: 88, y: 527, w: 293, h: 221 },
+      { kind: "backend", key: "spring", label: "Select Spring Boot backend", x: 411, y: 527, w: 293, h: 221 },
+      { kind: "backend", key: "aspnet", label: "Select ASP.NET Core backend", x: 735, y: 527, w: 293, h: 221 },
+      { kind: "backend", key: "python", label: "Select Python backend", x: 1059, y: 527, w: 293, h: 221 }
+    ];
+    for (const item of hotspots) {
+      const active = item.kind === "host" ? selectedHost === item.key : selectedBackend === item.key;
+      const control = clickButton(item.label, () => {
+        if (item.kind === "host") selectedHost = item.key;
+        else selectedBackend = item.key;
+        onSelectRuntime({ host: selectedHost, backend: selectedBackend });
+        render();
+      });
+      control.className = "platform-diagram-hotspot" + (active ? " selected" : "");
+      control.setAttribute("aria-pressed", String(active));
+      control.setAttribute("title", item.label + " and open its setup");
+      control.style.left = (item.x / 1440 * 100) + "%";
+      control.style.top = (item.y / 1060 * 100) + "%";
+      control.style.width = (item.w / 1440 * 100) + "%";
+      control.style.height = (item.h / 1060 * 100) + "%";
+      stage.append(control);
+    }
+    figure.append(stage);
+    const route = el("div", "platform-selected-route");
+    route.append(el("strong", "", "Selected demo route"),
+      el("span", "", selectedHost === "web" ? "Web" : selectedHost === "electron" ? "Electron" : "MAUI"),
+      el("span", "platform-route-arrow", "→"),
+      el("span", "", "OpenAPI"),
+      el("span", "platform-route-arrow", "→"),
+      el("span", "", ({node:"Node.js",spring:"Spring Boot",aspnet:"ASP.NET Core",python:"Python"})[selectedBackend]),
+      el("span", "platform-route-arrow", "→"),
+      el("span", "", "Shared SQLite"));
+    route.append(clickButton("Configure / install selected", () =>
+      onSelectRuntime({ host: selectedHost, backend: selectedBackend }), { secondary: true }));
+    figure.append(route);
     const caption = el("figcaption", "platform-explorer-caption");
     caption.append(el("span", "", "Figure 1. Runtime-independent architecture and implementation boundaries."));
     const link = el("a", "platform-explorer-link", "Open scalable SVG for the paper");
@@ -402,6 +447,11 @@ export function createSharedPlatformExplorer({
     },
     selectedLayer: () => selected,
     getEvidence: () => evidence,
-    runExample
+    runExample,
+    setRoute: ({ host, backend }) => {
+      if (host) selectedHost = host;
+      if (backend) selectedBackend = backend;
+      render();
+    }
   };
 }
