@@ -115,7 +115,8 @@ function isWindowsClient() {
 }
 
 export function createSetupWizard({
-  root, api, createApi, onOpenFlow = () => {}, onOpenInstallers = () => {}
+  root, api, createApi, onOpenFlow = () => {}, onOpenInstallers = () => {},
+  onRunBackendDemo = () => {}, onCompareBackends = () => {}
 }) {
   if (!root) throw new Error("First-run wizard root element is missing.");
   let selectedBackend = "node";
@@ -510,11 +511,17 @@ export function createSetupWizard({
     actions.append(actionButton("Refresh status", () => refresh(), {
       secondary: true, disabled: busy
     }));
-    actions.append(actionButton("Document Demo", onOpenFlow, {
+    actions.append(actionButton("Run Demo · " + runtime.name, () => onRunBackendDemo(runtime.key), {
+      disabled: busy || !localNode() || !running || storage?.restarting
+    }));
+    actions.append(actionButton("Compare All Backends", onCompareBackends, {
+      secondary: true, disabled: busy || !localNode() || storage?.mode !== "shared"
+    }));
+    section.append(nodeElement("p", "wizard-note",
+      "Run Demo verifies the selected backend through real HTTP operations; Compare All Backends checks one document across four running services. Both request confirmation before changing demo data."));
+    if (runtime.key === "node") actions.append(actionButton("Visual walkthrough", onOpenFlow, {
       secondary: true, disabled: busy || !localNode()
     }));
-    if (runtime.key !== "node") section.append(nodeElement("p", "wizard-note",
-      "Document Demo currently uses the Central Admin Node API. Use Experiment Lab for verified cross-backend reads; selecting a backend here does not redirect that demo."));
     section.append(actions);
     const hosts = nodeElement("div", "wizard-result");
     hosts.append(nodeElement("strong", "", "Open application host"));
