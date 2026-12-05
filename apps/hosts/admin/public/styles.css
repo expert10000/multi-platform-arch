@@ -2286,3 +2286,18 @@ body { line-height: 1.45; }
   .local-setup-tabs { grid-template-columns: 1fr; max-width: 100%; }
   .local-setup-tab { min-height: 55px; }
 }
+
+/* Guided host/backend journey: keep the common path readable on desktop and mobile. */
+.guided-selectors { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.guided-field { display:flex; flex-direction:column; gap:9px; }
+.guided-field select { width:100%; padding:11px; border:1px solid #b9c9d8; border-radius:9px; background:var(--surface,#fff); color:inherit; }
+.guided-check { padding:16px; border:1px solid #cbd5df; border-radius:12px; margin-top:14px; }
+.guided-check > strong { display:block; margin-bottom:8px; }
+.guided-journey-progress { padding:18px; border:1px solid #91b9b0; background:#f4faf9; border-radius:14px; }
+.guided-journey-track { list-style:none; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:8px; margin:15px 0 0; padding:0; }
+.guided-journey-stage { display:flex; flex-direction:column; align-items:center; gap:8px; font-size:12px; text-align:center; color:#5f7284; }
+.guided-stage-number { display:grid; place-items:center; width:34px; height:34px; border:2px solid #cbd5df; border-radius:50%; font-weight:700; background:#fff; }
+.guided-journey-stage.current .guided-stage-number { border-color:#256c8b; background:#dceffc; color:#174f74; }
+.guided-journey-stage.complete .guided-stage-number { border-color:#20806c; background:#20806c; color:#fff; }
+@media(max-width:850px) { .guided-journey-track { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media(max-width:560px) { .guided-selectors { grid-template-columns:1fr; } .guided-journey-track { grid-template-columns:repeat(3,minmax(0,1fr)); } }
