@@ -121,6 +121,7 @@ export function createSetupWizard({
   if (!root) throw new Error("First-run wizard root element is missing.");
   let selectedBackend = "node";
   let selectedHost = "web";
+  let focusedTool = null;
   let advancedOpen = false;
   let phase = 0;
   let busy = false;
@@ -186,6 +187,7 @@ export function createSetupWizard({
     busy = true;
     update();
     try {
+      focusedTool = tool.key;
       const result = await api[tool.install]();
       statuses[tool.key] = result;
       lastAction = `${tool.name}: ${result.status || "request submitted"}. Review the installer log below.`;
@@ -574,6 +576,23 @@ export function createSetupWizard({
     }
     section.append(backendCard);
 
+    // Keep the relevant installer status and log close to the user's selection.
+    const relevantKeys = new Set([focusedTool, backend.prerequisite, host?.prerequisite].filter(Boolean));
+    if (host?.prerequisite === "maui") relevantKeys.add("dotnet");
+    for (const key of relevantKeys) {
+      const tool = SETUP_TOOLS.find(item => item.key === key);
+      const result = statuses[key];
+      if (!tool || !result) continue;
+      const log = nodeElement("details", "wizard-log guided-install-log");
+      log.open = result.status === "starting" || result.status === "running" || result.status === "failed";
+      log.append(nodeElement("summary", "", tool.name + " · " + evaluateTool(tool, result) + " · installer output"));
+      log.append(nodeElement("p", "wizard-meta", detailsForTool(tool, result)));
+      if (result.logPath) log.append(nodeElement("p", "wizard-meta", "Log file: " + result.logPath));
+      if (result.lastOutput) log.append(nodeElement("pre", "", result.lastOutput));
+      else log.append(nodeElement("p", "wizard-note", "No installer output has been reported yet. Refresh checks to obtain the latest status."));
+      section.append(log);
+    }
+
     const demoCard = nodeElement("div", "guided-check");
     demoCard.append(nodeElement("strong", "", "5. Run automatic document demo"));
     demoCard.append(nodeElement("p", "wizard-note",
@@ -642,5 +661,20 @@ export function createSetupWizard({
   }
 
   render();
-  return { refresh, render, currentStep: () => phase };
+  return {
+    refresh, render, currentStep: () => phase,
+    selection: () => ({ host: selectedHost, backend: selectedBackend }),
+    selectTarget: ({ host, backend } = {}) => {
+      if (host !== undefined) {
+        if (!["web", "electron", "maui"].includes(host)) throw new Error("Unsupported host");
+        selectedHost = host;
+      }
+      if (backend !== undefined) {
+        if (!RUNTIME_CHOICES.some(item => item.key === backend && item.runtime)) throw new Error("Unsupported backend");
+        selectedBackend = backend;
+      }
+      focusedTool = null;
+      render();
+    }
+  };
 }
