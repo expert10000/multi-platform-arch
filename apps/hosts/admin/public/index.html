@@ -364,6 +364,18 @@
       </div>
     </dialog>
 
+    <dialog class="architecture-setup-dialog" id="architectureSetupDialog" aria-labelledby="architectureSetupTitle">
+      <header class="architecture-setup-header">
+        <div>
+          <p class="eyebrow">Selected route · Guided setup</p>
+          <h2 id="architectureSetupTitle">Configure host and backend</h2>
+          <p>Inspect prerequisites, approve optional installation, launch your runtime and run the document demo.</p>
+        </div>
+        <button class="ghost" id="closeArchitectureSetup" type="button" aria-label="Close setup and return to diagram">Close</button>
+      </header>
+      <div id="architectureSetupMount" class="architecture-setup-body"></div>
+    </dialog>
+
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script type="module" src="/admin/app.js"></script>
   </body>
