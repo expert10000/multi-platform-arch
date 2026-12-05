@@ -24,12 +24,16 @@ test("storage configuration is advanced while shared mode is the default visible
 
 test("backend quick start retains explicit limitations and separate host controls", async () => {
   const wizard = await readFile(new URL("setupWizard.js", base), "utf8");
-  assert.match(wizard, /Choose a backend/);
+  assert.match(wizard, /Application host/);
+  assert.match(wizard, /Document backend/);
+  assert.match(wizard, /Prepare application host/);
   assert.match(wizard, /Installation requires explicit confirmation/);
   assert.match(wizard, /onRunBackendDemo\(runtime.key\)/);
   assert.match(wizard, /onCompareBackends/);
   assert.match(wizard, /Run Demo · /);
   assert.match(wizard, /Open Web Host/);
+  assert.match(wizard, /Install " \+ tool.name/);
+  assert.match(wizard, /Complete the setup steps above/);
   assert.match(wizard, /Launch " \+ host.name/);
   assert.match(wizard, /advancedOpen/);
 });
@@ -37,11 +41,19 @@ test("backend quick start retains explicit limitations and separate host control
 test("selected backend demo runs the real contract experiment and shared comparison remains separate", async () => {
   const script = await readFile(new URL("app.js", base), "utf8");
   const lab = await readFile(new URL("runtimeExperimentLab.js", base), "utf8");
-  assert.match(script, /runtimeExperimentLab\.runBackend\(key\)/);
+  assert.match(script, /runtimeExperimentLab\.runBackend\(key, \{ host \}\)/);
   assert.match(script, /runtimeExperimentLab\.runShared\(\)/);
   assert.match(lab, /async function runBackend\(key\)/);
   assert.match(lab, /runBackendExperiment\(key, createApi/);
   assert.match(lab, /async function runShared\(\)/);
   assert.match(lab, /storageMode = "shared"/);
   assert.doesNotMatch(lab, /Mode A —|Mode B —/);
+});
+
+test("guided flow renders automatic stage progression as HTTP steps finish", async () => {
+  const lab = await readFile(new URL("runtimeExperimentLab.js", base), "utf8");
+  assert.match(lab, /JOURNEY_STAGES/);
+  assert.match(lab, /function renderJourney/);
+  assert.match(lab, /visualStep = stageForLabel\(step.label\)/);
+  assert.match(lab, /native host interactions are not automated/);
 });
