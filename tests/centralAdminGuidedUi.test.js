@@ -57,3 +57,17 @@ test("guided flow renders automatic stage progression as HTTP steps finish", asy
   assert.match(lab, /visualStep = stageForLabel\(step.label\)/);
   assert.match(lab, /native host interactions are not automated/);
 });
+
+test("architecture diagram selections route to the guided wizard, not directly to installers", async () => {
+  const explorer = await readFile(new URL("sharedPlatformExplorer.js", base), "utf8");
+  const script = await readFile(new URL("app.js", base), "utf8");
+  const wizard = await readFile(new URL("setupWizard.js", base), "utf8");
+  assert.match(explorer, /platform-diagram-hotspot/);
+  assert.match(explorer, /onSelectRuntime\(\{ host: selectedHost, backend: selectedBackend \}\)/);
+  assert.match(script, /setupWizard\.selectTarget\(\{ host, backend \}\)/);
+  assert.match(wizard, /selectTarget: \(\{ host, backend \} = \{\}\) =>/);
+  assert.match(wizard, /detailsForTool\(tool, result\)/);
+  assert.match(wizard, /result\.lastOutput/);
+  assert.match(wizard, /Run the allowlisted local installation/);
+  assert.doesNotMatch(explorer, /setupPythonTooling|setupSpringBackend|setupMauiHost|setupDotnetTooling/);
+});
