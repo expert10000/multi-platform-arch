@@ -1,4 +1,13 @@
-import { platformApi } from "/shared/apiClient.js";
+import { createPlatformApi } from "/shared/apiClient.js";
+const backendUrls = Object.freeze({
+  node: "", spring: "http://127.0.0.1:3200",
+  aspnet: "http://127.0.0.1:3300", python: "http://127.0.0.1:3100"
+});
+const selectedBackend = new URLSearchParams(window.location.search).get("backend") || "node";
+const backendKey = Object.prototype.hasOwnProperty.call(backendUrls, selectedBackend)
+  ? selectedBackend : "node";
+const platformApi = createPlatformApi({ baseUrl: backendUrls[backendKey] });
+
 
 const state = {
   workspaces: [],
