@@ -728,6 +728,9 @@ export function createSetupWizard({
     // Keep the relevant installer status and log close to the user's selection.
     const relevantKeys = new Set([focusedTool, backend.prerequisite, host?.prerequisite].filter(Boolean));
     if (host?.prerequisite === "maui") relevantKeys.add("dotnet");
+    const logGroup = nodeElement("details", "guided-log-group");
+    logGroup.append(nodeElement("summary", "", "Installer logs and diagnostics"));
+    let logCount = 0;
     for (const key of relevantKeys) {
       const tool = SETUP_TOOLS.find(item => item.key === key);
       const result = statuses[key];
@@ -739,8 +742,10 @@ export function createSetupWizard({
       if (result.logPath) log.append(nodeElement("p", "wizard-meta", "Log file: " + result.logPath));
       if (result.lastOutput) log.append(nodeElement("pre", "", result.lastOutput));
       else log.append(nodeElement("p", "wizard-note", "No installer output has been reported yet. Refresh checks to obtain the latest status."));
-      section.append(log);
+      logGroup.append(log);
+      logCount++;
     }
+    if (logCount) section.append(logGroup);
 
     const demoCard = nodeElement("div", "guided-check");
     demoCard.append(nodeElement("strong", "", "5. Run automatic document demo"));
