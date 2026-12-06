@@ -158,7 +158,7 @@ export function createGuidedDocumentDemo({
     const title = el("div");
     title.append(el("p", "eyebrow", "Selected document workflow"),
       el("h3", "", "Automatic Document Demo"),
-      el("p", "guided-demo-subtitle", "One host, one backend, real API evidence"));
+      el("p", "guided-demo-subtitle", "Selected host: " + hostName + " · Backend: " + backend.name + " (" + backend.baseUrl + ")"));
     heading.append(title, el("span", "guided-demo-runtime-status",
       running ? "RUNNING" : evidence ? evidence.outcome.toUpperCase() : "READY"));
     root.append(heading);
@@ -180,6 +180,9 @@ export function createGuidedDocumentDemo({
       route.append(card);
     }
     root.append(route);
+    root.append(el("p", "guided-demo-route-note",
+      "Host selection identifies the application to inspect. Automated document operations run from Central Admin against " +
+      backend.name + " at " + backend.baseUrl + "; native host clicks are not simulated."));
 
     const options = el("fieldset", "guided-demo-modes");
     options.append(el("legend", "", "Document behavior"));
@@ -257,8 +260,9 @@ export function createGuidedDocumentDemo({
       resultCopy.append(
         el("strong", "", evidence.outcome === "passed" ? "Document workflow verified" : "Document workflow needs attention"),
         el("p", "", evidence.outcome === "passed"
-          ? "The selected backend accepted and returned the expected document data."
-          : "At least one API operation failed; inspect the evidence below.")
+          ? evidence.backendName + " returned the expected document data through " + evidence.backendUrl + "."
+          : "At least one request or cleanup check failed on " + evidence.backendName +
+            " (" + evidence.backendUrl + "); inspect the evidence below.")
       );
       summaryHead.append(resultIcon, resultCopy);
       summary.append(summaryHead);
@@ -282,6 +286,36 @@ export function createGuidedDocumentDemo({
         facts.append(card);
       }
       summary.append(facts);
+      const explanation = el("div", "guided-demo-result-explanation");
+      explanation.append(el("h4", "", "What this run demonstrated"));
+      const detailsList = el("ul", "guided-demo-verification-list");
+      for (const statement of [
+        evidence.documentAction
+          ? evidence.documentAction + " (document " + evidence.documentId + ") in workspace " + evidence.workspaceId + "."
+          : "No document preparation was confirmed.",
+        evidence.documentStatus
+          ? "The selected backend returned the document titled “" + evidence.documentTitle +
+            "” with stored status “" + evidence.documentStatus + "”."
+          : "No updated document state was confirmed.",
+        evidence.readbackVerified
+          ? "A second independent HTTP client read the updated document from the same backend and confirmed its title and status."
+          : "Independent HTTP readback was not verified.",
+        evidence.processingAccepted
+          ? "The backend accepted processing job " + evidence.jobId +
+            " (observed status: " + (evidence.jobStatus || "not confirmed") +
+            "). This does not prove that extraction completed."
+          : "No processing-job acceptance was verified.",
+        evidence.cleanup === "passed"
+          ? "The temporary document was deleted and its absence was confirmed by a subsequent API read."
+          : evidence.cleanup === "retained"
+            ? "The demo document was retained by design (" +
+              (evidence.mode === "reuse" ? "the same fixture can be reused" : "a separate document is kept") + ")."
+            : "No successful cleanup was confirmed (status: " + evidence.cleanup + ")."
+      ]) {
+        detailsList.append(el("li", "", statement));
+      }
+      explanation.append(detailsList);
+      summary.append(explanation);
       root.append(summary);
     }
 
@@ -305,8 +339,8 @@ export function createGuidedDocumentDemo({
       root.append(details);
     }
     root.append(el("p", "guided-demo-boundary",
-      "The host is the selected application context. Automated evidence comes from " +
-      backend.name + " HTTP endpoints, not from native Electron/MAUI UI automation."));
+      "Selected host: " + hostName + ". Automated API caller: Central Admin. Verified backend endpoint: " +
+      backend.baseUrl + ". A successful HTTP demo is not evidence that the Web, Electron or MAUI UI performed these actions."));
   }
 
   async function run() {
