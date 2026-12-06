@@ -1,7 +1,7 @@
 import {
   FLOW_MODES, prepareDemoDocument, updateDemoDocument, cleanupTemporaryDocument
-} from "/admin/flowDemoModes.js";
-import { EXPERIMENT_BACKENDS } from "/admin/runtimeExperimentCore.js";
+} from "./flowDemoModes.js";
+import { EXPERIMENT_BACKENDS } from "./runtimeExperimentCore.js";
 
 export const GUIDED_DEMO_STEPS = Object.freeze([
   "OK", "Prepare", "Update", "Read", "Queue job", "Verify", "Cleanup"
