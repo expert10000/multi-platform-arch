@@ -120,7 +120,7 @@ test("guided continue executes only the next confirmed installation or launch st
   assert.match(wizard, /await launch\(backend\);/);
   assert.match(wizard, /await launch\(host\);/);
   assert.match(wizard, /onRunBackendDemo\(selectedBackend, selectedHost\)/);
-  assert.match(wizard, /"Continue setup \/ run"/);
+  assert.match(wizard, /actionButton\(next\.action, \(\) => continueSelectedRoute\(\)/);
   assert.match(wizard, /installation is still running/);
   assert.match(wizard, /Run the allowlisted local installation/);
 });
@@ -178,4 +178,18 @@ test("Architecture Explorer is leftmost and links to all main application workfl
   }
   assert.match(explorer, /renderQuickAccess\(\)/);
   assert.match(app, /openArchitectureSetup\(\{ host, backend \}\)/);
+});
+
+test("setup overlay prominently explains next step and last action without navigating away", async () => {
+  const wizard = await readFile(new URL("setupWizard.js", base), "utf8");
+  const css = await readFile(new URL("styles.css", base), "utf8");
+  assert.match(wizard, /guided-next-panel/);
+  assert.match(wizard, /NEXT ACTION/);
+  assert.match(wizard, /guided-route-checklist/);
+  assert.match(wizard, /guided-last-action/);
+  assert.match(wizard, /wizard-last-action", lastAction/);
+  assert.match(wizard, /installation was not approved/);
+  assert.match(wizard, /launch was cancelled/);
+  assert.match(css, /\.guided-next-panel/);
+  assert.match(css, /\.guided-last-action/);
 });
