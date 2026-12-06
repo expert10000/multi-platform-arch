@@ -158,3 +158,20 @@ test("UI emphasizes actual document evidence and resets prior stage status on mo
   assert.match(css, /\.guided-demo-mode \{ padding:9px 12px;/);
   assert.match(css, /\.guided-demo-result-grid \{/);
 });
+
+test("guided demo controls remain compact and do not inherit generic full-width inputs", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../apps/hosts/admin/public/styles.css", import.meta.url), "utf8");
+  const ui = await readFile(new URL("../apps/hosts/admin/public/guidedDocumentDemo.js", import.meta.url), "utf8");
+  assert.match(source, /\.guided-demo-mount \.guided-demo-mode input\[type="radio"\]/);
+  assert.match(source, /width:18px !important/);
+  assert.match(source, /min-height:18px !important/);
+  assert.match(source, /\.guided-demo-mount \.guided-demo-mode > span/);
+  assert.match(source, /\.architecture-setup-dialog, \.flow-walkthrough/);
+  assert.match(source, /overflow-x:hidden/);
+  assert.match(source, /\.guided-demo-mount \.guided-demo-journey/);
+  assert.match(ui, /guided-demo-result-explanation/);
+  assert.match(ui, /Selected host: /);
+  assert.match(ui, /Automated API caller: Central Admin/);
+  assert.match(ui, /This does not prove that extraction completed/);
+});
