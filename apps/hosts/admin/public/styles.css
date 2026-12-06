@@ -2446,3 +2446,37 @@ body { line-height: 1.45; }
 .guided-journey-stage.failed .guided-stage-number { background:#fff0ee; color:#b42318; border-color:#b42318; }
 @media(max-width:740px) { .guided-demo-modes { grid-template-columns:1fr; }
   .guided-demo-mount { padding:14px; } }
+
+/* Explorer as the primary navigation hub. */
+.central-tabs .central-tab[data-central-section="platform"] {
+  font-weight: 850;
+  color: #0c6b5b;
+}
+.platform-explorer-header { align-items:center; gap:20px; }
+.platform-explorer-header h2 { font-size:clamp(23px,2.1vw,30px); letter-spacing:-.03em; }
+.platform-hub-panel { display:grid; gap:16px; padding:22px;
+  margin:12px 0 20px; background:linear-gradient(125deg,#eef8f5,#f8fbfc);
+  border:1px solid #c5dcd5; border-radius:16px; }
+.platform-hub-heading { display:flex; align-items:end; justify-content:space-between; gap:14px; }
+.platform-hub-heading h3 { margin:5px 0 0; font-size:21px; letter-spacing:-.025em; color:#19394a; }
+.platform-hub-hint { font-size:12px; color:#516a72; }
+.platform-hub-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.platform-hub-card { display:flex; gap:13px; align-items:center; min-height:92px;
+  border:1px solid #d5e2e4; border-radius:12px; padding:15px; background:#fff;
+  text-align:left; color:#234355; cursor:pointer; transition:transform .15s,box-shadow .15s,border-color .15s; }
+.platform-hub-card:hover { border-color:#4b9e8a; transform:translateY(-2px); box-shadow:0 6px 16px rgba(32,85,76,.09); }
+.platform-hub-card:focus-visible { outline:3px solid #2b79bc; outline-offset:2px; }
+.platform-hub-icon { display:grid; place-items:center; width:41px; height:41px; flex:none;
+  font-size:22px; background:#e9f4f1; color:#176c5e; border-radius:11px; }
+.platform-hub-copy { display:grid; flex:1; gap:6px; min-width:0; }
+.platform-hub-copy strong { font-size:14px; line-height:1.25; color:#18394c; }
+.platform-hub-copy small { font-size:12px; line-height:1.45; color:#647782; }
+.platform-hub-arrow { flex:none; font-size:23px; color:#258d79; }
+@media(max-width:1050px) { .platform-hub-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:650px) {
+  .platform-hub-panel { padding:14px; }
+  .platform-hub-heading { display:block; }
+  .platform-hub-hint { display:block; margin-top:6px; }
+  .platform-hub-grid { grid-template-columns:1fr; }
+  .platform-hub-card { min-height:77px; }
+}
