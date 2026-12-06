@@ -47,7 +47,7 @@ const state = {
     message: "Ready to prepare a document."
   },
   activeWorkspaceId: null,
-  activeCentralSection: "setup",
+  activeCentralSection: "platform",
   activeArchitectureSection: "models",
   activeImplementationSection: "hosts"
 };
