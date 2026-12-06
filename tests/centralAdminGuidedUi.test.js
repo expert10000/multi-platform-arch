@@ -193,3 +193,13 @@ test("setup overlay prominently explains next step and last action without navig
   assert.match(css, /\.guided-next-panel/);
   assert.match(css, /\.guided-last-action/);
 });
+
+test("installer diagnostics are grouped below the focused next step", async () => {
+  const wizard = await readFile(new URL("setupWizard.js", base), "utf8");
+  const css = await readFile(new URL("styles.css", base), "utf8");
+  assert.match(wizard, /guided-log-group/);
+  assert.match(wizard, /Installer logs and diagnostics/);
+  assert.match(wizard, /if \(logCount\) section\.append\(logGroup\)/);
+  assert.match(css, /\.architecture-setup-body \.wizard-heading/);
+  assert.match(css, /\.guided-log-group/);
+});
