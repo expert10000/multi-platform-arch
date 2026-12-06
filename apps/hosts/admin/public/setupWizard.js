@@ -158,7 +158,22 @@ export function createSetupWizard({
     storage = api.getStorageMode
       ? await api.getStorageMode().catch(() => null)
       : null;
+    const previousStatuses = statuses;
     statuses = Object.fromEntries(SETUP_TOOLS.map((tool, i) => [tool.key, values[i]]));
+    for (const tool of SETUP_TOOLS) {
+      const current = statuses[tool.key];
+      const previous = previousStatuses[tool.key];
+      if (!current) continue;
+      // Record real installer transitions; never claim completion from a launch request.
+      if (previous && current.status !== previous.status &&
+          ["starting", "running", "completed", "failed"].includes(current.status)) {
+        logAction(current.status === "failed" ? "error" :
+          current.status === "completed" ? "success" : "running",
+          tool.name + ": " + current.status,
+          "Exit: " + (current.exitCode ?? "pending") +
+            (current.logPath ? " · " + current.logPath : ""));
+      }
+    }
     if (typeof api.getManagedBackendStatus === "function") {
       try {
         const response = await api.getManagedBackendStatus();
