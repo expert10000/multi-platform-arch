@@ -25,11 +25,11 @@ export function demoDocumentTitle(mode, runId, updated = false) {
   return updated ? base + " - Updated" : base;
 }
 
-export function demoDocumentTags(mode, updated = false) {
+export function demoDocumentTags(mode, updated = false, host = "electron") {
   const tags = [DEMO_TAG];
   if (mode === "new") tags.push(NEW_TAG);
   if (mode === "temporary") tags.push(TEMP_TAG);
-  if (updated) tags.push("electron");
+  if (updated) tags.push(["web", "electron", "maui"].includes(host) ? host : "electron");
   return tags;
 }
 
@@ -39,7 +39,7 @@ export function reusableDemoDocument(documents) {
     !item.tags.includes(NEW_TAG) && !item.tags.includes(TEMP_TAG)) ?? null;
 }
 
-export async function prepareDemoDocument({ api, mode = "reuse", runId }) {
+export async function prepareDemoDocument({ api, mode = "reuse", runId, host = "electron" }) {
   // Validate mode before accessing or modifying a user's test database.
   demoDocumentTitle(mode, runId);
   const workspaces = await api.listWorkspaces();
@@ -50,7 +50,7 @@ export async function prepareDemoDocument({ api, mode = "reuse", runId }) {
   const input = {
     title: demoDocumentTitle(mode, runId),
     status: "draft",
-    tags: demoDocumentTags(mode)
+    tags: demoDocumentTags(mode, false, host)
   };
   const document = existing
     ? await api.updateDocument(existing.id, input)
@@ -58,12 +58,12 @@ export async function prepareDemoDocument({ api, mode = "reuse", runId }) {
   return { workspace, document, reused: Boolean(existing) };
 }
 
-export async function updateDemoDocument({ api, mode, runId, document }) {
+export async function updateDemoDocument({ api, mode, runId, document, host = "electron" }) {
   if (!document?.id) throw new Error("Prepare a document first.");
   return api.updateDocument(document.id, {
     title: demoDocumentTitle(mode, runId, true),
     status: "review",
-    tags: demoDocumentTags(mode, true)
+    tags: demoDocumentTags(mode, true, host)
   });
 }
 
