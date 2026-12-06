@@ -121,6 +121,7 @@ export function createSetupWizard({
   if (!root) throw new Error("First-run wizard root element is missing.");
   let selectedBackend = "node";
   let selectedHost = "web";
+  let launchedHostRoute = null;
   let focusedTool = null;
   let advancedOpen = false;
   let phase = 0;
@@ -251,6 +252,9 @@ export function createSetupWizard({
     update();
     try {
       const result = await api[runtime.launch](runtime.runtime ? undefined : selectedBackend);
+      if (!runtime.runtime && ["starting", "running"].includes(result?.status)) {
+        launchedHostRoute = { host: runtime.key, backend: selectedBackend };
+      }
       verification = null;
       if (runtime.runtime && runtime.key !== "node") {
         lastAction = `${runtime.name}: ${result.status || "requested"}; checking :${runtime.port}/health…`;
@@ -492,10 +496,10 @@ export function createSetupWizard({
     ];
     const selectors = nodeElement("div", "guided-selectors");
     selectors.append(
-      select("1. Application host", selectedHost, hosts, value => { selectedHost = value; }),
+      select("1. Application host", selectedHost, hosts, value => { selectedHost = value; launchedHostRoute = null; }),
       select("2. Document backend", selectedBackend,
         RUNTIME_CHOICES.filter(item => item.runtime),
-        value => { selectedBackend = value; })
+        value => { selectedBackend = value; launchedHostRoute = null; })
     );
     section.append(selectors);
 
@@ -507,6 +511,8 @@ export function createSetupWizard({
       backendStatusChecked && observed?.state === "running";
     const backendReady = runtimeReadiness(backend, statuses);
     const hostReady = !host || runtimeReadiness(host, statuses);
+    const hostLaunchRequested = !host || (launchedHostRoute?.host === selectedHost &&
+      launchedHostRoute?.backend === selectedBackend);
     const backendStatus = backendRunning ? "RUNNING · verified" :
       observed?.state === "starting" ? "STARTING · checking health" :
       backendReady ? "STOPPED · ready to launch" : "Missing prerequisites";
@@ -549,7 +555,8 @@ export function createSetupWizard({
         }));
       }
       hostCard.append(nodeElement("p", "wizard-note",
-        "Desktop launch passes the selected backend URL. Confirm the native window reports that runtime; automated demo evidence remains HTTP-only."));
+        (hostLaunchRequested ? "Launch requested for " + backend.name + ". " : "") +
+        "Confirm the native window reports the selected backend; the document demo validates HTTP operations."));
     }
     section.append(hostCard);
 
@@ -600,15 +607,17 @@ export function createSetupWizard({
     const actions = nodeElement("div", "wizard-footer");
     actions.append(actionButton("Run Demo", () =>
       onRunBackendDemo(backend.key, selectedHost), {
-      disabled: busy || !localNode() || !backendRunning || !hostReady || storage?.restarting
+      disabled: busy || !localNode() || !backendRunning || !hostReady ||
+        !hostLaunchRequested || storage?.restarting
     }));
     actions.append(actionButton("Compare All Backends", onCompareBackends, {
       secondary: true, disabled: busy || !localNode() || storage?.mode !== "shared"
     }));
     actions.append(actionButton("Refresh checks", refresh, { secondary: true, disabled: busy }));
     demoCard.append(actions);
-    if (!backendRunning || !hostReady) demoCard.append(nodeElement("p", "wizard-note",
-      "Complete the setup steps above to enable Run Demo."));
+    if (!backendRunning || !hostReady || !hostLaunchRequested)
+      demoCard.append(nodeElement("p", "wizard-note",
+        "Install missing prerequisites, launch the selected backend and open the chosen host to enable Run Demo."));
     section.append(demoCard);
     if (storage?.mode === "independent") section.append(nodeElement("p", "wizard-error",
       "Isolated test storage is active. The cross-backend comparison requires shared SQLite."));
@@ -674,6 +683,7 @@ export function createSetupWizard({
         selectedBackend = backend;
       }
       focusedTool = null;
+      launchedHostRoute = null;
       render();
     }
   };
