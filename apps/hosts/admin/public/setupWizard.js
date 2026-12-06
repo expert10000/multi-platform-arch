@@ -735,6 +735,7 @@ export function createSetupWizard({
   return {
     refresh, render, currentStep: () => phase,
     selection: () => ({ host: selectedHost, backend: selectedBackend }),
+    storageMode: () => storage?.mode ?? "unknown",
     selectTarget: ({ host, backend } = {}) => {
       if (host !== undefined) {
         if (!["web", "electron", "maui"].includes(host)) throw new Error("Unsupported host");

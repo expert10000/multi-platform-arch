@@ -56,6 +56,18 @@ test("guided demo retains and reuses the same dedicated document", async () => {
   });
   assert.equal(first.outcome, "passed");
   assert.equal(second.outcome, "passed");
+  assert.equal(first.backendName, "Node.js");
+  assert.equal(first.backendUrl, "http://127.0.0.1:3400");
+  assert.equal(first.documentAction, "Created new demo document");
+  assert.equal(second.documentAction, "Reused existing demo document");
+  assert.match(second.documentTitle, /Updated$/);
+  assert.equal(second.documentStatus, "review");
+  assert.equal(second.readbackVerified, true);
+  assert.equal(second.processingAccepted, true);
+  assert.equal(second.verified, true);
+  assert.equal(second.jobStatus, "queued");
+  assert.ok(second.totalMs >= 0);
+  assert.ok(second.startedAt && second.finishedAt);
   assert.equal(first.documentId, second.documentId);
   assert.equal(f.state.documents.length, 1);
   assert.equal(second.cleanup, "retained");
@@ -82,6 +94,9 @@ test("new mode keeps a separate document, temporary mode deletes its fixture", a
   assert.notEqual(first.documentId, second.documentId);
   assert.equal(temp.outcome, "passed");
   assert.equal(temp.cleanup, "passed");
+  assert.equal(temp.host, "maui");
+  assert.match(temp.documentTitle, /Updated$/);
+  assert.equal(temp.readbackVerified, true);
   assert.equal(f.state.documents.length, 2);
   assert.ok(!f.state.documents.some(d => d.id === temp.documentId));
   assert.ok(activity.some(s => s.index === 6 && s.state === "passed"));
@@ -109,4 +124,37 @@ test("backend health failure is recorded and no document is created", async () =
   assert.equal(report.steps[0].outcome, "fail");
   assert.equal(report.documentId, null);
   assert.equal(f.state.documents.length, 0);
+});
+
+test("guided demo pins HTTP clients to fixed local backend and rejects unsupported host", async () => {
+  const f = fixture();
+  const urls = [];
+  const createApi = ({ baseUrl }) => { urls.push(baseUrl); return f.createApi(); };
+  const report = await executeGuidedDocumentDemo({
+    backend: { ...backend, baseUrl: "https://untrusted.example" },
+    mode: "temporary", host: "web", createApi, runId: "allowlist"
+  });
+  assert.equal(report.outcome, "passed");
+  assert.deepEqual(urls, ["http://127.0.0.1:3400", "http://127.0.0.1:3400"]);
+  await assert.rejects(executeGuidedDocumentDemo({
+    backend, mode: "reuse", host: "remote", createApi
+  }), /Unsupported host selection/);
+});
+
+test("UI emphasizes actual document evidence and resets prior stage status on mode change", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../apps/hosts/admin/public/guidedDocumentDemo.js", import.meta.url), "utf8");
+  const css = await readFile(new URL("../apps/hosts/admin/public/styles.css", import.meta.url), "utf8");
+  for (const token of ["documentTitle", "documentStatus", "documentAction",
+    "documentId", "workspaceId", "jobId", "jobStatus", "readbackVerified", "cleanup"]) {
+    assert.ok(source.includes("evidence." + token), token + " must be present in observed results");
+  }
+  assert.match(source, /activity = Array\(GUIDED_DEMO_STEPS\.length\)\.fill\("pending"\)/);
+  assert.match(source, /guided-demo-result-grid/);
+  assert.match(source, /guided-demo-route-card/);
+  assert.match(source, /storageMode === "shared"/);
+  assert.match(source, /storageMode === "independent"/);
+  assert.match(source, /"Not checked"/);
+  assert.match(css, /\.guided-demo-mode \{ padding:9px 12px;/);
+  assert.match(css, /\.guided-demo-result-grid \{/);
 });

@@ -182,7 +182,7 @@ const setupWizard = createSetupWizard({
   },
   onRunBackendDemo: (key, host) => {
     closeArchitectureSetup();
-    guidedDocumentDemo.open({ backend: key, host });
+    guidedDocumentDemo.open({ backend: key, host, storageMode: setupWizard.storageMode() });
     guidedDocumentDemoDialog.showModal();
   },
   onCompareBackends: () => {
