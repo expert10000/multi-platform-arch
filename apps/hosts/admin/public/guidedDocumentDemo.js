@@ -13,17 +13,19 @@ export async function executeGuidedDocumentDemo({
   backend, mode, host = "web", createApi, runId = crypto.randomUUID(),
   clock = () => performance.now(), onStep = () => {}
 }) {
-  if (!EXPERIMENT_BACKENDS.some(item => item.key === backend?.key)) {
-    throw new Error("Unsupported backend selection.");
-  }
+  const selectedBackend = EXPERIMENT_BACKENDS.find(item => item.key === backend?.key);
+  if (!selectedBackend) throw new Error("Unsupported backend selection.");
+  if (!["web", "electron", "maui"].includes(host)) throw new Error("Unsupported host selection.");
   if (!FLOW_MODES.some(item => item.value === mode)) {
     throw new Error("Unsupported demo document mode.");
   }
-  const api = createApi({ baseUrl: backend.baseUrl });
-  const reader = createApi({ baseUrl: backend.baseUrl });
+  if (typeof createApi !== "function") throw new Error("API client factory is required.");
+  // Never trust a caller-provided base URL: resolve to a fixed local backend.
+  const api = createApi({ baseUrl: selectedBackend.baseUrl });
+  const reader = createApi({ baseUrl: selectedBackend.baseUrl });
   const evidence = {
-    schema: "dzone-guided-document-demo/v1", backend: backend.key,
-    backendName: backend.name, backendUrl: backend.baseUrl, host, mode,
+    schema: "dzone-guided-document-demo/v1", backend: selectedBackend.key,
+    backendName: selectedBackend.name, backendUrl: selectedBackend.baseUrl, host, mode,
     startedAt: new Date().toISOString(), finishedAt: null, totalMs: 0,
     documentId: null, workspaceId: null, jobId: null, jobStatus: null,
     documentAction: null, documentTitle: null, documentStatus: null,
@@ -59,7 +61,7 @@ export async function executeGuidedDocumentDemo({
   try {
     await step(0, "GET /health", async () => {
       const health = await api.getHealth();
-      if (health?.ok !== true || health.runtime !== backend.runtime) {
+      if (health?.ok !== true || health.runtime !== selectedBackend.runtime) {
         throw new Error("Selected backend connection or runtime identity mismatch.");
       }
     });
@@ -209,8 +211,8 @@ export function createGuidedDocumentDemo({
     const journey = el("section", "guided-journey-progress guided-demo-journey");
     const progressTitle = el("div", "guided-demo-progress-heading");
     progressTitle.append(el("h4", "", running ? "Document journey · running" : "Document journey"),
-      el("span", "", activity.filter(state => state === "passed").length +
-        " / 7 steps confirmed"));
+      el("span", "", activity.filter(state => state === "passed" || state === "retained").length +
+        " / 7 stages resolved"));
     journey.append(progressTitle);
     const track = el("ol", "guided-journey-track");
     GUIDED_DEMO_STEPS.forEach((stage, index) => {
