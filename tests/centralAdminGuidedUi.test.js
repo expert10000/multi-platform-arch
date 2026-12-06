@@ -111,3 +111,15 @@ test("guided demo requires the selected desktop host to be launched for the curr
   assert.match(css, /clip-path:polygon/);
   assert.match(css, /width:52px/);
 });
+
+test("guided continue executes only the next confirmed installation or launch step", async () => {
+  const wizard = await readFile(new URL("setupWizard.js", base), "utf8");
+  assert.match(wizard, /async function continueSelectedRoute\(\)/);
+  assert.match(wizard, /await install\(tool\);/);
+  assert.match(wizard, /await launch\(backend\);/);
+  assert.match(wizard, /await launch\(host\);/);
+  assert.match(wizard, /onRunBackendDemo\(selectedBackend, selectedHost\)/);
+  assert.match(wizard, /"Continue setup \/ run"/);
+  assert.match(wizard, /installation is still running/);
+  assert.match(wizard, /Run the allowlisted local installation/);
+});
