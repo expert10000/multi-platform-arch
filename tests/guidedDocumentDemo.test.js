@@ -152,6 +152,9 @@ test("UI emphasizes actual document evidence and resets prior stage status on mo
   assert.match(source, /activity = Array\(GUIDED_DEMO_STEPS\.length\)\.fill\("pending"\)/);
   assert.match(source, /guided-demo-result-grid/);
   assert.match(source, /guided-demo-route-card/);
+  assert.match(source, /storageMode === "shared"/);
+  assert.match(source, /storageMode === "independent"/);
+  assert.match(source, /"Not checked"/);
   assert.match(css, /\.guided-demo-mode \{ padding:9px 12px;/);
   assert.match(css, /\.guided-demo-result-grid \{/);
 });
