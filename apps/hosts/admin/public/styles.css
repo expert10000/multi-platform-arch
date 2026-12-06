@@ -2779,3 +2779,22 @@ body { line-height: 1.45; }
  .guided-next-panel { padding:12px; }
  .guided-route-checklist { gap:5px; }
 }
+
+/* One optional diagnostic drawer instead of a tall list of installer disclosures. */
+.guided-log-group {
+  width:100%; min-width:0;
+  border:1px solid #d1dedf; border-radius:10px;
+  background:#fff; padding:11px 14px;
+}
+.guided-log-group > summary {
+  cursor:pointer; font-size:12px; font-weight:750; color:#3e6370;
+}
+.guided-log-group .guided-install-log {
+  margin:10px 0 0; padding:10px;
+  border-color:#e2eaeb; background:#fafcfc;
+}
+.guided-log-group .guided-install-log pre { max-height:180px; }
+.architecture-setup-body .wizard-heading {
+  display:none; /* Header is already supplied by the setup modal. */
+}
+.architecture-setup-body .wizard-advanced { margin-top:0; }
