@@ -46,7 +46,7 @@ export function createRuntimeExperimentLab({
   let sharedEvidence = null;
   let selectedHost = "web";
   let visualStep = 0;
-  const JOURNEY_STAGES = ["Health", "Create", "Update", "Read", "Queue job", "Verify", "Cleanup"];
+  const JOURNEY_STAGES = ["OK", "Create", "Update", "Read", "Queue job", "Verify", "Cleanup"];
 
   async function checkHealth() {
     if (running) return;

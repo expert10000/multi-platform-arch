@@ -2363,3 +2363,23 @@ body { line-height: 1.45; }
 .guided-journey .wizard-footer { justify-content: flex-start; flex-wrap: wrap; }
 .guided-journey .wizard-footer > button { flex: 0 1 auto; }
 .architecture-setup-dialog .wizard-advanced { margin-top: 6px; }
+
+/* Document journey: lightweight left-to-right connectors; no JS animation required. */
+.guided-journey-stage { position: relative; }
+.guided-journey-stage:not(:last-child)::after {
+  content: "→";
+  position: absolute;
+  top: 8px;
+  right: -14px;
+  font-size: 19px;
+  line-height: 1;
+  font-weight: 700;
+  color: #8aa7a0;
+  pointer-events: none;
+}
+.guided-journey-stage.current:not(:last-child)::after,
+.guided-journey-stage.complete:not(:last-child)::after { color: #20806c; }
+/* Wrapped layouts cannot draw connectors across row breaks. */
+@media (max-width: 850px) {
+  .guided-journey-stage:not(:last-child)::after { display: none; }
+}
