@@ -33,7 +33,7 @@ test("backend quick start retains explicit limitations and separate host control
   assert.match(wizard, /"Run Demo"/);
   assert.match(wizard, /Open Web Host/);
   assert.match(wizard, /Install " \+ tool.name/);
-  assert.match(wizard, /Complete the setup steps above/);
+  assert.match(wizard, /Install missing prerequisites, launch the selected backend/);
   assert.match(wizard, /"Launch " \+ host.name/);
   assert.match(wizard, /advancedOpen/);
 });
@@ -54,8 +54,8 @@ test("guided flow renders automatic stage progression as HTTP steps finish", asy
   const lab = await readFile(new URL("runtimeExperimentLab.js", base), "utf8");
   assert.match(lab, /JOURNEY_STAGES/);
   assert.match(lab, /function renderJourney/);
-  assert.match(lab, /visualStep = stageForLabel\(step.label\)/);
-  assert.match(lab, /native host interactions are not automated/);
+  assert.match(lab, /visualStep = Math.max\(visualStep, stageForLabel\(step.label\)\)/);
+  assert.match(lab, /require separate native verification/);
 });
 
 test("architecture diagram selections route to the guided wizard, not directly to installers", async () => {
