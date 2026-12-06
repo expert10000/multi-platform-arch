@@ -10,7 +10,7 @@ export const GUIDED_DEMO_STEPS = Object.freeze([
 // Separate reusable workflow from the UI; the second client is an independent
 // HTTP client instance at the same backend URL, not an instrumented native host.
 export async function executeGuidedDocumentDemo({
-  backend, mode, createApi, runId = crypto.randomUUID(),
+  backend, mode, host = "web", createApi, runId = crypto.randomUUID(),
   clock = () => performance.now(), onStep = () => {}
 }) {
   if (!EXPERIMENT_BACKENDS.some(item => item.key === backend?.key)) {
@@ -22,7 +22,7 @@ export async function executeGuidedDocumentDemo({
   const api = createApi({ baseUrl: backend.baseUrl });
   const reader = createApi({ baseUrl: backend.baseUrl });
   const evidence = {
-    schema: "dzone-guided-document-demo/v1", backend: backend.key, mode,
+    schema: "dzone-guided-document-demo/v1", backend: backend.key, host, mode,
     documentId: null, workspaceId: null, jobId: null,
     steps: [], cleanup: "not-applicable", outcome: "running"
   };
@@ -59,11 +59,11 @@ export async function executeGuidedDocumentDemo({
       }
     });
     prepared = await step(1, "Prepare demo document", async () =>
-      prepareDemoDocument({ api, mode, runId }));
+      prepareDemoDocument({ api, mode, runId, host }));
     evidence.documentId = prepared.document.id;
     evidence.workspaceId = prepared.workspace.id;
     updated = await step(2, "PUT /documents/{id}", async () =>
-      updateDemoDocument({ api, mode, runId, document: prepared.document }));
+      updateDemoDocument({ api, mode, runId, document: prepared.document, host }));
     await step(3, "GET /documents/{id}", async () => {
       const read = await reader.getDocument(updated.id);
       if (read?.id !== updated.id || read.title !== updated.title ||
@@ -219,7 +219,7 @@ export function createGuidedDocumentDemo({
     render();
     try {
       evidence = await executeGuidedDocumentDemo({
-        backend, mode, createApi,
+        backend, mode, host, createApi,
         onStep: step => {
           activity[step.index] = step.state;
           if (step.state === "failed") message = step.detail;
