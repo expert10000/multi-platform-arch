@@ -465,6 +465,47 @@ export function createSetupWizard({
     target.append(actionButton("Go to Document Flow", onOpenFlow, { secondary: true }));
   }
 
+  async function continueSelectedRoute() {
+    if (busy || !localNode() || storage?.restarting) return;
+    const backend = RUNTIME_CHOICES.find(item => item.key === selectedBackend);
+    const host = selectedHost === "web" ? null :
+      RUNTIME_CHOICES.find(item => item.key === selectedHost);
+    // Each install is explicitly confirmed and may still be running after the
+    // launcher API returns. Never chain another action until status is observed.
+    const prerequisites = [host?.prerequisite === "maui" ? "dotnet" : null,
+      host?.prerequisite, backend.prerequisite].filter(Boolean);
+    for (const key of new Set(prerequisites)) {
+      const tool = SETUP_TOOLS.find(item => item.key === key);
+      const status = evaluateTool(tool, statuses[key]);
+      if (status === "ready" || status === "completed") continue;
+      if (status === "installing") {
+        lastAction = tool.name + " installation is still running. Check installer output and refresh.";
+        render();
+        return;
+      }
+      await install(tool); // contains per-tool confirmation and log updates
+      return;
+    }
+    const observed = backendStates.get(backend.key);
+    const running = backend.key === "node" ? localNode() :
+      backendStatusChecked && observed?.state === "running";
+    if (!running) {
+      if (observed?.state === "starting") {
+        lastAction = backend.name + " is starting. Refresh after its health check succeeds.";
+        render();
+        return;
+      }
+      if (backend.launch) await launch(backend); // separately confirmed
+      return;
+    }
+    if (host && (launchedHostRoute?.host !== selectedHost ||
+        launchedHostRoute?.backend !== selectedBackend)) {
+      await launch(host); // separately confirmed, keeps selected backend
+      return;
+    }
+    onRunBackendDemo(selectedBackend, selectedHost); // Lab asks for run confirmation
+  }
+
   function renderQuickStart() {
     const section = nodeElement("section", "wizard-panel guided-journey");
     section.append(nodeElement("p", "eyebrow", "One application · your choice of host and backend"));
@@ -605,6 +646,9 @@ export function createSetupWizard({
     demoCard.append(nodeElement("p", "wizard-note",
       "The steps run automatically: health → create → update → readback → queue job → verify → cleanup. Results and timings appear as the API calls complete."));
     const actions = nodeElement("div", "wizard-footer");
+    actions.append(actionButton("Continue setup / run", () => continueSelectedRoute(), {
+      disabled: busy || !localNode() || storage?.restarting
+    }));
     actions.append(actionButton("Run Demo", () =>
       onRunBackendDemo(backend.key, selectedHost), {
       disabled: busy || !localNode() || !backendRunning || !hostReady ||
