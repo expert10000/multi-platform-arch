@@ -22,13 +22,18 @@ export async function executeGuidedDocumentDemo({
   const api = createApi({ baseUrl: backend.baseUrl });
   const reader = createApi({ baseUrl: backend.baseUrl });
   const evidence = {
-    schema: "dzone-guided-document-demo/v1", backend: backend.key, host, mode,
-    documentId: null, workspaceId: null, jobId: null,
+    schema: "dzone-guided-document-demo/v1", backend: backend.key,
+    backendName: backend.name, backendUrl: backend.baseUrl, host, mode,
+    startedAt: new Date().toISOString(), finishedAt: null, totalMs: 0,
+    documentId: null, workspaceId: null, jobId: null, jobStatus: null,
+    documentAction: null, documentTitle: null, documentStatus: null,
+    readbackVerified: false, processingAccepted: false, verified: false,
     steps: [], cleanup: "not-applicable", outcome: "running"
   };
   let prepared = null;
   let updated = null;
   let failure = false;
+  const started = clock();
 
   async function step(index, operation, action) {
     onStep({ index, state: "running", operation });
@@ -62,12 +67,16 @@ export async function executeGuidedDocumentDemo({
       prepareDemoDocument({ api, mode, runId, host }));
     evidence.documentId = prepared.document.id;
     evidence.workspaceId = prepared.workspace.id;
+    evidence.documentAction = prepared.reused ? "Reused existing demo document" : "Created new demo document";
     updated = await step(2, "PUT /documents/{id}", async () =>
       updateDemoDocument({ api, mode, runId, document: prepared.document, host }));
+    evidence.documentTitle = updated.title;
+    evidence.documentStatus = updated.status;
     await step(3, "GET /documents/{id}", async () => {
       const read = await reader.getDocument(updated.id);
       if (read?.id !== updated.id || read.title !== updated.title ||
           read.status !== updated.status) throw new Error("Document readback mismatch.");
+      evidence.readbackVerified = true;
     });
     const job = await step(4, "POST /documents/{id}/process", async () => {
       const value = await api.processDocument(updated.id, { type: "extract-text" });
@@ -77,6 +86,7 @@ export async function executeGuidedDocumentDemo({
       return value;
     });
     evidence.jobId = job.id;
+    evidence.processingAccepted = true;
     await step(5, "GET /documents + GET /jobs/{id}", async () => {
       const [documents, readJob] = await Promise.all([
         reader.listDocuments(prepared.workspace.id), reader.getJob(job.id)
@@ -88,6 +98,8 @@ export async function executeGuidedDocumentDemo({
       if (readJob?.id !== job.id || readJob.documentId !== updated.id) {
         throw new Error("Processing job verification failed.");
       }
+      evidence.jobStatus = readJob.status || "accepted";
+      evidence.verified = true;
     });
   } catch {
     // The failed operation remains in the evidence and cleanup is attempted
@@ -110,6 +122,8 @@ export async function executeGuidedDocumentDemo({
     }
   }
   evidence.outcome = failure ? "failed" : "passed";
+  evidence.finishedAt = new Date().toISOString();
+  evidence.totalMs = Math.max(0, Math.round(clock() - started));
   return evidence;
 }
 
@@ -131,20 +145,42 @@ export function createGuidedDocumentDemo({
   let activity = Array(GUIDED_DEMO_STEPS.length).fill("pending");
   let evidence = null;
   let message = "";
+  let currentOperation = "";
 
   function render() {
     root.replaceChildren();
-    root.append(el("p", "eyebrow", "Selected document workflow"));
-    root.append(el("h3", "", "Automatic Document Demo"));
-    const route = el("div", "guided-route-summary");
-    route.append(el("strong", "", ({ web: "Web", electron: "Electron", maui: ".NET MAUI" })[host]),
-      el("span", "", "→"), el("strong", "", "OpenAPI"),
-      el("span", "", "→"), el("strong", "", backend.name),
-      el("span", "", "→"), el("strong", "", "Shared SQLite"));
+    const hostName = ({ web: "Web Host", electron: "Electron Desktop", maui: ".NET MAUI Host" })[host];
+
+    const heading = el("div", "guided-demo-heading");
+    const title = el("div");
+    title.append(el("p", "eyebrow", "Selected document workflow"),
+      el("h3", "", "Automatic Document Demo"),
+      el("p", "guided-demo-subtitle", "One host, one backend, real API evidence"));
+    heading.append(title, el("span", "guided-demo-runtime-status",
+      running ? "RUNNING" : evidence ? evidence.outcome.toUpperCase() : "READY"));
+    root.append(heading);
+
+    const route = el("div", "guided-demo-route");
+    for (const [label, value, detail, kind] of [
+      ["HOST", hostName, "Selected application", "host"],
+      ["CONTRACT", "OpenAPI 3.1", "Shared document API", "contract"],
+      ["BACKEND", backend.name, backend.baseUrl, "backend"],
+      ["PERSISTENCE", "Shared SQLite", "Standard local configuration", "data"]
+    ]) {
+      const card = el("div", "guided-demo-route-card " + kind);
+      card.append(el("span", "guided-demo-route-label", label),
+        el("strong", "", value), el("small", "", detail));
+      route.append(card);
+    }
     root.append(route);
 
     const options = el("fieldset", "guided-demo-modes");
-    options.append(el("legend", "", "Choose what happens to the demo document"));
+    options.append(el("legend", "", "Document behavior"));
+    const compact = {
+      reuse: ["Reuse / overwrite", "Update the same demo ID"],
+      new: ["Create new", "Keep a separate document"],
+      temporary: ["Temporary", "Verify, then delete"]
+    };
     for (const option of FLOW_MODES) {
       const label = el("label", "guided-demo-mode" + (mode === option.value ? " active" : ""));
       const input = el("input");
@@ -153,16 +189,29 @@ export function createGuidedDocumentDemo({
       input.value = option.value;
       input.checked = mode === option.value;
       input.disabled = running;
-      input.addEventListener("change", () => { mode = option.value; evidence = null; render(); });
+      input.addEventListener("change", () => {
+        if (running) return;
+        mode = option.value;
+        evidence = null;
+        activity = Array(GUIDED_DEMO_STEPS.length).fill("pending");
+        message = "";
+        currentOperation = "";
+        render();
+      });
       const copy = el("span");
-      copy.append(el("strong", "", option.title), el("small", "", option.description));
+      copy.append(el("strong", "", compact[option.value][0]),
+        el("small", "", compact[option.value][1]));
       label.append(input, copy);
       options.append(label);
     }
     root.append(options);
 
-    const journey = el("section", "guided-journey-progress");
-    journey.append(el("h4", "", running ? "Document journey · running" : "Document journey"));
+    const journey = el("section", "guided-journey-progress guided-demo-journey");
+    const progressTitle = el("div", "guided-demo-progress-heading");
+    progressTitle.append(el("h4", "", running ? "Document journey · running" : "Document journey"),
+      el("span", "", activity.filter(state => state === "passed").length +
+        " / 7 steps confirmed"));
+    journey.append(progressTitle);
     const track = el("ol", "guided-journey-track");
     GUIDED_DEMO_STEPS.forEach((stage, index) => {
       const row = el("li", "guided-journey-stage " + activity[index]);
@@ -172,6 +221,11 @@ export function createGuidedDocumentDemo({
       track.append(row);
     });
     journey.append(track);
+    if (running && currentOperation) {
+      const operation = el("p", "guided-demo-running-operation", "Now: " + currentOperation);
+      operation.setAttribute("role", "status");
+      journey.append(operation);
+    }
     root.append(journey);
 
     const actions = el("div", "guided-demo-actions");
@@ -181,15 +235,58 @@ export function createGuidedDocumentDemo({
     start.addEventListener("click", run);
     actions.append(start);
     if (evidence) {
-      const result = el("strong", "guided-demo-outcome", evidence.outcome.toUpperCase() +
-        " · " + evidence.steps.filter(item => item.outcome === "pass").length + " checks passed");
-      actions.append(result);
+      actions.append(el("span", "guided-demo-summary-inline",
+        evidence.totalMs + " ms · " +
+        evidence.steps.filter(item => item.outcome === "pass").length + " API checks passed"));
     }
     root.append(actions);
-    if (message) root.append(el("p", "experiment-feedback", message));
+
     if (evidence) {
-      const details = el("details", "experiment-evidence");
-      details.append(el("summary", "", "Inspect HTTP operations and evidence"));
+      const summary = el("section", "guided-demo-result " + evidence.outcome);
+      summary.setAttribute("role", "status");
+      const summaryHead = el("div", "guided-demo-result-head");
+      const resultIcon = el("span", "guided-demo-result-icon", evidence.outcome === "passed" ? "✓" : "!");
+      const resultCopy = el("div");
+      resultCopy.append(
+        el("strong", "", evidence.outcome === "passed" ? "Document workflow verified" : "Document workflow needs attention"),
+        el("p", "", evidence.outcome === "passed"
+          ? "The selected backend accepted and returned the expected document data."
+          : "At least one API operation failed; inspect the evidence below.")
+      );
+      summaryHead.append(resultIcon, resultCopy);
+      summary.append(summaryHead);
+
+      const facts = el("div", "guided-demo-result-grid");
+      for (const [label, value, detail] of [
+        ["DOCUMENT", evidence.documentTitle || "Not prepared", evidence.documentAction || "No document created"],
+        ["RESOURCE ID", evidence.documentId || "—", "Workspace: " + (evidence.workspaceId || "—")],
+        ["STORED STATUS", evidence.documentStatus || "—",
+          evidence.readbackVerified ? "Second API client readback verified" : "Readback not confirmed"],
+        ["PROCESSING JOB", evidence.jobId || "—",
+          evidence.processingAccepted ? "Accepted · " + (evidence.jobStatus || "status unconfirmed") : "Not queued"],
+        ["PERSISTENCE", evidence.cleanup === "passed" ? "Deleted and checked" :
+          evidence.cleanup === "retained" ? "Document retained" : "Cleanup " + evidence.cleanup,
+          mode === "reuse" ? "Reuse same demo ID" : mode === "new" ?
+            "Separate document per run" : "Temporary document"]
+      ]) {
+        const card = el("div", "guided-demo-fact");
+        card.append(el("span", "guided-demo-fact-label", label),
+          el("strong", "", value), el("small", "", detail));
+        facts.append(card);
+      }
+      summary.append(facts);
+      root.append(summary);
+    }
+
+    if (message) {
+      const feedback = el("p", "experiment-feedback", message);
+      feedback.setAttribute("role", "alert");
+      root.append(feedback);
+    }
+
+    if (evidence) {
+      const details = el("details", "experiment-evidence guided-demo-evidence");
+      details.append(el("summary", "", "Inspect HTTP operations, timing and errors"));
       for (const item of evidence.steps) {
         const line = el("p", "experiment-small",
           (item.outcome === "pass" ? "✓ " : "! ") + item.operation +
@@ -197,14 +294,12 @@ export function createGuidedDocumentDemo({
         details.append(line);
       }
       details.append(el("p", "experiment-small",
-        "Document: " + (evidence.documentId ?? "none") +
-        " · Cleanup: " + evidence.cleanup +
-        " · Job acceptance does not prove processing completion."));
+        "Job acceptance does not prove processing completion; native host interaction is not automated."));
       root.append(details);
     }
-    root.append(el("p", "experiment-small",
-      "This demonstrates selected-backend HTTP behavior, not native Electron/MAUI UI automation. " +
-      "Reuse changes only the dedicated demo fixture; New retains a new test document; Temporary deletes its document."));
+    root.append(el("p", "guided-demo-boundary",
+      "The host is the selected application context. Automated evidence comes from " +
+      backend.name + " HTTP endpoints, not from native Electron/MAUI UI automation."));
   }
 
   async function run() {
@@ -214,6 +309,7 @@ export function createGuidedDocumentDemo({
       (mode === "temporary" ? "Deletion will be attempted." : "Document will be retained."))) return;
     running = true;
     message = "";
+    currentOperation = "";
     evidence = null;
     activity = Array(GUIDED_DEMO_STEPS.length).fill("pending");
     render();
@@ -222,6 +318,7 @@ export function createGuidedDocumentDemo({
         backend, mode, host, createApi,
         onStep: step => {
           activity[step.index] = step.state;
+          currentOperation = step.operation || "";
           if (step.state === "failed") message = step.detail;
           render();
         }
@@ -245,6 +342,7 @@ export function createGuidedDocumentDemo({
     mode = "reuse";
     evidence = null;
     message = "";
+    currentOperation = "";
     activity = Array(GUIDED_DEMO_STEPS.length).fill("pending");
     render();
   }
