@@ -160,3 +160,22 @@ test("user-facing runtime verification wording is connection and readiness, not 
   // The actual HTTP endpoint stays unchanged for protocol compatibility.
   assert.match(demo, /GET \/health/);
 });
+
+test("Architecture Explorer is leftmost and links to all main application workflows", async () => {
+  const html = await readFile(new URL("index.html", base), "utf8");
+  const explorer = await readFile(new URL("sharedPlatformExplorer.js", base), "utf8");
+  const app = await readFile(new URL("app.js", base), "utf8");
+  const nav = html.match(/<nav class="central-tabs"[\s\S]*?<\/nav>/)?.[0] ?? "";
+  assert.ok(nav.indexOf('data-central-section="platform"') < nav.indexOf('data-central-section="setup"'));
+  for (const label of ["Configure & launch", "Run Document Demo", "Workspace Data",
+    "Document Flow", "Experiment Lab", "Technical Details"]) {
+    assert.ok(explorer.includes(label), "Explorer is missing " + label);
+  }
+  for (const callback of ["onOpenWorkspace", "onOpenFlow", "onOpenTechnical",
+    "onOpenGuidedDemo", "onOpenExperiments", "onSelectRuntime"]) {
+    assert.ok(explorer.includes(callback));
+    assert.ok(app.includes(callback + ":"), callback + " isn't wired to a real view");
+  }
+  assert.match(explorer, /renderQuickAccess\(\)/);
+  assert.match(app, /openArchitectureSetup\(\{ host, backend \}\)/);
+});
