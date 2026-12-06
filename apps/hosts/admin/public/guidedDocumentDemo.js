@@ -142,6 +142,7 @@ export function createGuidedDocumentDemo({
   if (!root) throw new Error("Guided demo root is missing.");
   let host = "web";
   let backend = EXPERIMENT_BACKENDS[0];
+  let storageMode = "unknown";
   let mode = "reuse";
   let running = false;
   let activity = Array(GUIDED_DEMO_STEPS.length).fill("pending");
@@ -167,7 +168,11 @@ export function createGuidedDocumentDemo({
       ["HOST", hostName, "Selected application", "host"],
       ["CONTRACT", "OpenAPI 3.1", "Shared document API", "contract"],
       ["BACKEND", backend.name, backend.baseUrl, "backend"],
-      ["PERSISTENCE", "Shared SQLite", "Standard local configuration", "data"]
+      ["STORAGE", storageMode === "shared" ? "Shared SQLite" :
+        storageMode === "independent" ? "Isolated test data" : "Not checked",
+        storageMode === "shared" ? "Reported by Central Admin" :
+          storageMode === "independent" ? "Cross-backend sharing is disabled" :
+          "Refresh setup to inspect storage", "data"]
     ]) {
       const card = el("div", "guided-demo-route-card " + kind);
       card.append(el("span", "guided-demo-route-label", label),
@@ -341,6 +346,8 @@ export function createGuidedDocumentDemo({
     if (!target) throw new Error("Unknown backend.");
     host = selection.host;
     backend = target;
+    storageMode = ["shared", "independent"].includes(selection.storageMode) ?
+      selection.storageMode : "unknown";
     mode = "reuse";
     evidence = null;
     message = "";
