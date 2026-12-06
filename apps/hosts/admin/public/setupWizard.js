@@ -596,6 +596,67 @@ export function createSetupWizard({
       " · Shared SQLite is the standard local metadata store"));
     section.append(stateCard);
 
+    // Explain the *next* actionable gate without implying installation occurred.
+    const next = !localNode() ? {
+      title: "Connect Central Admin", detail: "Start the local Node management service first.", action: "Connect"
+    } : storage?.restarting ? {
+      title: "Storage restart in progress", detail: "Refresh connection checks after the restart completes.", action: "Refresh"
+    } : (() => {
+      const required = [host?.prerequisite === "maui" ? "dotnet" : null,
+        host?.prerequisite, backend.prerequisite].filter(Boolean);
+      for (const key of new Set(required)) {
+        const tool = SETUP_TOOLS.find(item => item.key === key);
+        const state = evaluateTool(tool, statuses[key]);
+        if (state === "ready" || state === "completed") continue;
+        if (state === "installing") return {
+          title: "Installation still running", detail: tool.name + ": inspect output below, then refresh.",
+          action: "Refresh"
+        };
+        return { title: "Install " + tool.name,
+          detail: "Missing prerequisite; installation requires explicit confirmation.",
+          action: "Install " + tool.name };
+      }
+      if (!backendRunning) return {
+        title: observed?.state === "starting" ? "Backend is starting" : "Launch " + backend.name,
+        detail: observed?.state === "starting"
+          ? "Await a verified connection before proceeding."
+          : "Confirm process launch; the management service will check backend readiness.",
+        action: observed?.state === "starting" ? "Refresh" : "Launch backend"
+      };
+      if (host && !hostLaunchRequested) return {
+        title: "Launch " + host.name,
+        detail: "The native host will target " + backend.name + ". Confirm the launch request.",
+        action: "Launch host"
+      };
+      if (host && !hostConfirmed) return {
+        title: "Confirm the native window",
+        detail: "Check that " + host.name + " opened and displays " + backend.name +
+          ", then press the host confirmation above.",
+        action: "Confirm host above"
+      };
+      return { title: "Ready for Document Demo",
+        detail: "Host and backend preparation is complete. Choose Reuse, New, or Temporary in the demo overlay.",
+        action: "Open Document Demo" };
+    })();
+    const guidance = nodeElement("section", "guided-next-panel");
+    guidance.setAttribute("role", "status");
+    guidance.append(nodeElement("span", "guided-next-eyebrow", "NEXT ACTION"),
+      nodeElement("strong", "guided-next-title", next.title),
+      nodeElement("p", "wizard-note", next.detail));
+    const sequence = nodeElement("div", "guided-route-checklist");
+    for (const [name, done] of [
+      ["Host tools", hostReady],
+      ["Backend connected", backendRunning],
+      ["Host opened", hostConfirmed],
+      ["Demo ready", backendRunning && hostReady && hostConfirmed && !storage?.restarting]
+    ]) {
+      const item = nodeElement("span", "guided-route-check " + (done ? "complete" : "pending"),
+        (done ? "✓ " : "○ ") + name);
+      sequence.append(item);
+    }
+    guidance.append(sequence);
+    section.append(guidance);
+
     // Check the selected host first, then the backend. Installation remains opt-in.
     const hostCard = nodeElement("div", "guided-check");
     hostCard.append(nodeElement("strong", "", "3. Prepare application host"));
@@ -680,67 +741,6 @@ export function createSetupWizard({
       else log.append(nodeElement("p", "wizard-note", "No installer output has been reported yet. Refresh checks to obtain the latest status."));
       section.append(log);
     }
-
-    // Explain the *next* actionable gate without implying installation occurred.
-    const next = !localNode() ? {
-      title: "Connect Central Admin", detail: "Start the local Node management service first.", action: "Connect"
-    } : storage?.restarting ? {
-      title: "Storage restart in progress", detail: "Refresh connection checks after the restart completes.", action: "Refresh"
-    } : (() => {
-      const required = [host?.prerequisite === "maui" ? "dotnet" : null,
-        host?.prerequisite, backend.prerequisite].filter(Boolean);
-      for (const key of new Set(required)) {
-        const tool = SETUP_TOOLS.find(item => item.key === key);
-        const state = evaluateTool(tool, statuses[key]);
-        if (state === "ready" || state === "completed") continue;
-        if (state === "installing") return {
-          title: "Installation still running", detail: tool.name + ": inspect output below, then refresh.",
-          action: "Refresh"
-        };
-        return { title: "Install " + tool.name,
-          detail: "Missing prerequisite; installation requires explicit confirmation.",
-          action: "Install " + tool.name };
-      }
-      if (!backendRunning) return {
-        title: observed?.state === "starting" ? "Backend is starting" : "Launch " + backend.name,
-        detail: observed?.state === "starting"
-          ? "Await a verified connection before proceeding."
-          : "Confirm process launch; the management service will check backend readiness.",
-        action: observed?.state === "starting" ? "Refresh" : "Launch backend"
-      };
-      if (host && !hostLaunchRequested) return {
-        title: "Launch " + host.name,
-        detail: "The native host will target " + backend.name + ". Confirm the launch request.",
-        action: "Launch host"
-      };
-      if (host && !hostConfirmed) return {
-        title: "Confirm the native window",
-        detail: "Check that " + host.name + " opened and displays " + backend.name +
-          ", then press the host confirmation above.",
-        action: "Confirm host above"
-      };
-      return { title: "Ready for Document Demo",
-        detail: "Host and backend preparation is complete. Choose Reuse, New, or Temporary in the demo overlay.",
-        action: "Open Document Demo" };
-    })();
-    const guidance = nodeElement("section", "guided-next-panel");
-    guidance.setAttribute("role", "status");
-    guidance.append(nodeElement("span", "guided-next-eyebrow", "NEXT ACTION"),
-      nodeElement("strong", "guided-next-title", next.title),
-      nodeElement("p", "wizard-note", next.detail));
-    const sequence = nodeElement("div", "guided-route-checklist");
-    for (const [name, done] of [
-      ["Host tools", hostReady],
-      ["Backend connected", backendRunning],
-      ["Host opened", hostConfirmed],
-      ["Demo ready", backendRunning && hostReady && hostConfirmed && !storage?.restarting]
-    ]) {
-      const item = nodeElement("span", "guided-route-check " + (done ? "complete" : "pending"),
-        (done ? "✓ " : "○ ") + name);
-      sequence.append(item);
-    }
-    guidance.append(sequence);
-    section.append(guidance);
 
     const demoCard = nodeElement("div", "guided-check");
     demoCard.append(nodeElement("strong", "", "5. Run automatic document demo"));
