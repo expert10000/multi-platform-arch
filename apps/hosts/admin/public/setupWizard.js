@@ -185,7 +185,11 @@ export function createSetupWizard({
       update({ error: `Install ${tool.prerequisite} before installing ${tool.name}.` });
       return;
     }
-    if (!window.confirm(`Run the allowlisted local installation for ${tool.name}?\n\n${tool.command}\n\nThis can download software and request Windows elevation.`)) return;
+    if (!window.confirm(`Run the allowlisted local installation for ${tool.name}?\n\n${tool.command}\n\nThis can download software and request Windows elevation.`)) {
+      lastAction = tool.name + ": installation was not approved; no changes were made.";
+      render();
+      return;
+    }
     busy = true;
     update();
     try {
@@ -247,7 +251,11 @@ export function createSetupWizard({
 
   async function launch(runtime) {
     if (busy || !localNode() || !runtimeReadiness(runtime, statuses)) return;
-    if (!window.confirm(`Launch ${runtime.name} on this computer?\n\nNo installer will be started by this action.`)) return;
+    if (!window.confirm(`Launch ${runtime.name} on this computer?\n\nNo installer will be started by this action.`)) {
+      lastAction = runtime.name + ": launch was cancelled; no process started by this action.";
+      render();
+      return;
+    }
     busy = true;
     lastError = "";
     update();
@@ -468,7 +476,11 @@ export function createSetupWizard({
   }
 
   async function continueSelectedRoute() {
-    if (busy || !localNode() || storage?.restarting) return;
+    if (busy || !localNode() || storage?.restarting) {
+      lastAction = "Cannot continue: Central Admin must be connected and storage must not be restarting.";
+      render();
+      return;
+    }
     const backend = RUNTIME_CHOICES.find(item => item.key === selectedBackend);
     const host = selectedHost === "web" ? null :
       RUNTIME_CHOICES.find(item => item.key === selectedHost);
@@ -485,6 +497,8 @@ export function createSetupWizard({
         render();
         return;
       }
+      lastAction = "Next: approve installation of " + tool.name + ". The installer log will appear below.";
+      render();
       await install(tool); // contains per-tool confirmation and log updates
       return;
     }
@@ -497,11 +511,17 @@ export function createSetupWizard({
         render();
         return;
       }
-      if (backend.launch) await launch(backend); // separately confirmed
+      if (backend.launch) {
+        lastAction = "Next: confirm launch of " + backend.name + ".";
+        render();
+        await launch(backend); // separately confirmed
+      }
       return;
     }
     if (host && (launchedHostRoute?.host !== selectedHost ||
         launchedHostRoute?.backend !== selectedBackend)) {
+      lastAction = "Next: confirm " + host.name + " launch for " + backend.name + ".";
+      render();
       await launch(host); // separately confirmed, keeps selected backend
       return;
     }
@@ -511,7 +531,9 @@ export function createSetupWizard({
       render();
       return;
     }
-    onRunBackendDemo(selectedBackend, selectedHost); // Lab asks for run confirmation
+    lastAction = "Ready: opening the Document Demo for " + selectedBackend + " (" + selectedHost + ").";
+    render();
+    onRunBackendDemo(selectedBackend, selectedHost); // Demo asks for run confirmation
   }
 
   function renderQuickStart() {
@@ -659,12 +681,73 @@ export function createSetupWizard({
       section.append(log);
     }
 
+    // Explain the *next* actionable gate without implying installation occurred.
+    const next = !localNode() ? {
+      title: "Connect Central Admin", detail: "Start the local Node management service first.", action: "Connect"
+    } : storage?.restarting ? {
+      title: "Storage restart in progress", detail: "Refresh connection checks after the restart completes.", action: "Refresh"
+    } : (() => {
+      const required = [host?.prerequisite === "maui" ? "dotnet" : null,
+        host?.prerequisite, backend.prerequisite].filter(Boolean);
+      for (const key of new Set(required)) {
+        const tool = SETUP_TOOLS.find(item => item.key === key);
+        const state = evaluateTool(tool, statuses[key]);
+        if (state === "ready" || state === "completed") continue;
+        if (state === "installing") return {
+          title: "Installation still running", detail: tool.name + ": inspect output below, then refresh.",
+          action: "Refresh"
+        };
+        return { title: "Install " + tool.name,
+          detail: "Missing prerequisite; installation requires explicit confirmation.",
+          action: "Install " + tool.name };
+      }
+      if (!backendRunning) return {
+        title: observed?.state === "starting" ? "Backend is starting" : "Launch " + backend.name,
+        detail: observed?.state === "starting"
+          ? "Await a verified connection before proceeding."
+          : "Confirm process launch; the management service will check backend readiness.",
+        action: observed?.state === "starting" ? "Refresh" : "Launch backend"
+      };
+      if (host && !hostLaunchRequested) return {
+        title: "Launch " + host.name,
+        detail: "The native host will target " + backend.name + ". Confirm the launch request.",
+        action: "Launch host"
+      };
+      if (host && !hostConfirmed) return {
+        title: "Confirm the native window",
+        detail: "Check that " + host.name + " opened and displays " + backend.name +
+          ", then press the host confirmation above.",
+        action: "Confirm host above"
+      };
+      return { title: "Ready for Document Demo",
+        detail: "Host and backend preparation is complete. Choose Reuse, New, or Temporary in the demo overlay.",
+        action: "Open Document Demo" };
+    })();
+    const guidance = nodeElement("section", "guided-next-panel");
+    guidance.setAttribute("role", "status");
+    guidance.append(nodeElement("span", "guided-next-eyebrow", "NEXT ACTION"),
+      nodeElement("strong", "guided-next-title", next.title),
+      nodeElement("p", "wizard-note", next.detail));
+    const sequence = nodeElement("div", "guided-route-checklist");
+    for (const [name, done] of [
+      ["Host tools", hostReady],
+      ["Backend connected", backendRunning],
+      ["Host opened", hostConfirmed],
+      ["Demo ready", backendRunning && hostReady && hostConfirmed && !storage?.restarting]
+    ]) {
+      const item = nodeElement("span", "guided-route-check " + (done ? "complete" : "pending"),
+        (done ? "✓ " : "○ ") + name);
+      sequence.append(item);
+    }
+    guidance.append(sequence);
+    section.append(guidance);
+
     const demoCard = nodeElement("div", "guided-check");
     demoCard.append(nodeElement("strong", "", "5. Run automatic document demo"));
     demoCard.append(nodeElement("p", "wizard-note",
       "The steps run automatically: OK → create → update → readback → queue job → verify → cleanup. Results and timings appear as the API calls complete."));
     const actions = nodeElement("div", "wizard-footer");
-    actions.append(actionButton("Continue setup / run", () => continueSelectedRoute(), {
+    actions.append(actionButton(next.action, () => continueSelectedRoute(), {
       disabled: busy || !localNode() || storage?.restarting
     }));
     actions.append(actionButton("Run Demo", () =>
@@ -677,6 +760,10 @@ export function createSetupWizard({
     }));
     actions.append(actionButton("Refresh checks", refresh, { secondary: true, disabled: busy }));
     demoCard.append(actions);
+    const history = nodeElement("div", "guided-last-action");
+    history.append(nodeElement("strong", "", "Latest action"),
+      nodeElement("p", "wizard-last-action", lastAction));
+    demoCard.append(history);
     if (!backendRunning || !hostReady || !hostConfirmed)
       demoCard.append(nodeElement("p", "wizard-note",
         "Install missing prerequisites, launch the selected backend and open the chosen host to enable Run Demo."));
