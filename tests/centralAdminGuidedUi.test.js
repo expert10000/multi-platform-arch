@@ -123,3 +123,11 @@ test("guided continue executes only the next confirmed installation or launch st
   assert.match(wizard, /installation is still running/);
   assert.match(wizard, /Run the allowlisted local installation/);
 });
+
+test("native host selection must be manually confirmed before HTTP demo", async () => {
+  const wizard = await readFile(new URL("setupWizard.js", base), "utf8");
+  assert.match(wizard, /confirmedHostRoute/);
+  assert.match(wizard, /!hostConfirmed/);
+  assert.match(wizard, /Confirm " \+ host.name \+ " opened"/);
+  assert.match(wizard, /Confirm the native host window is open/);
+});
