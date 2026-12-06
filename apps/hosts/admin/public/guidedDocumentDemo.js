@@ -55,7 +55,7 @@ export async function executeGuidedDocumentDemo({
     await step(0, "GET /health", async () => {
       const health = await api.getHealth();
       if (health?.ok !== true || health.runtime !== backend.runtime) {
-        throw new Error("Selected backend health or runtime identity mismatch.");
+        throw new Error("Selected backend connection or runtime identity mismatch.");
       }
     });
     prepared = await step(1, "Prepare demo document", async () =>
