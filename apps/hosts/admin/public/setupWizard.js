@@ -122,6 +122,7 @@ export function createSetupWizard({
   let selectedBackend = "node";
   let selectedHost = "web";
   let launchedHostRoute = null;
+  let confirmedHostRoute = null;
   let focusedTool = null;
   let advancedOpen = false;
   let phase = 0;
@@ -254,6 +255,7 @@ export function createSetupWizard({
       const result = await api[runtime.launch](runtime.runtime ? undefined : selectedBackend);
       if (!runtime.runtime && ["starting", "running"].includes(result?.status)) {
         launchedHostRoute = { host: runtime.key, backend: selectedBackend };
+        confirmedHostRoute = null;
       }
       verification = null;
       if (runtime.runtime && runtime.key !== "node") {
@@ -503,6 +505,12 @@ export function createSetupWizard({
       await launch(host); // separately confirmed, keeps selected backend
       return;
     }
+    if (host && (confirmedHostRoute?.host !== selectedHost ||
+        confirmedHostRoute?.backend !== selectedBackend)) {
+      lastAction = "Confirm the native host window is open and shows the selected backend.";
+      render();
+      return;
+    }
     onRunBackendDemo(selectedBackend, selectedHost); // Lab asks for run confirmation
   }
 
@@ -537,10 +545,10 @@ export function createSetupWizard({
     ];
     const selectors = nodeElement("div", "guided-selectors");
     selectors.append(
-      select("1. Application host", selectedHost, hosts, value => { selectedHost = value; launchedHostRoute = null; }),
+      select("1. Application host", selectedHost, hosts, value => { selectedHost = value; launchedHostRoute = null; confirmedHostRoute = null; }),
       select("2. Document backend", selectedBackend,
         RUNTIME_CHOICES.filter(item => item.runtime),
-        value => { selectedBackend = value; launchedHostRoute = null; })
+        value => { selectedBackend = value; launchedHostRoute = null; confirmedHostRoute = null; })
     );
     section.append(selectors);
 
@@ -554,6 +562,8 @@ export function createSetupWizard({
     const hostReady = !host || runtimeReadiness(host, statuses);
     const hostLaunchRequested = !host || (launchedHostRoute?.host === selectedHost &&
       launchedHostRoute?.backend === selectedBackend);
+    const hostConfirmed = !host || (confirmedHostRoute?.host === selectedHost &&
+      confirmedHostRoute?.backend === selectedBackend);
     const backendStatus = backendRunning ? "RUNNING · verified" :
       observed?.state === "starting" ? "STARTING · checking health" :
       backendReady ? "STOPPED · ready to launch" : "Missing prerequisites";
@@ -595,6 +605,14 @@ export function createSetupWizard({
           disabled: busy || !localNode(), secondary: true
         }));
       }
+      if (hostLaunchRequested && !hostConfirmed) {
+        hostCard.append(actionButton("Confirm " + host.name + " opened", () => {
+          confirmedHostRoute = { host: selectedHost, backend: selectedBackend };
+          render();
+        }, { disabled: busy, secondary: true }));
+      }
+      if (hostConfirmed) hostCard.append(nodeElement("p", "wizard-meta",
+        "Native host opening confirmed for " + backend.name + "."));
       hostCard.append(nodeElement("p", "wizard-note",
         (hostLaunchRequested ? "Launch requested for " + backend.name + ". " : "") +
         "Confirm the native window reports the selected backend; the document demo validates HTTP operations."));
@@ -652,14 +670,14 @@ export function createSetupWizard({
     actions.append(actionButton("Run Demo", () =>
       onRunBackendDemo(backend.key, selectedHost), {
       disabled: busy || !localNode() || !backendRunning || !hostReady ||
-        !hostLaunchRequested || storage?.restarting
+        !hostLaunchRequested || !hostConfirmed || storage?.restarting
     }));
     actions.append(actionButton("Compare All Backends", onCompareBackends, {
       secondary: true, disabled: busy || !localNode() || storage?.mode !== "shared"
     }));
     actions.append(actionButton("Refresh checks", refresh, { secondary: true, disabled: busy }));
     demoCard.append(actions);
-    if (!backendRunning || !hostReady || !hostLaunchRequested)
+    if (!backendRunning || !hostReady || !hostConfirmed)
       demoCard.append(nodeElement("p", "wizard-note",
         "Install missing prerequisites, launch the selected backend and open the chosen host to enable Run Demo."));
     section.append(demoCard);
@@ -728,6 +746,7 @@ export function createSetupWizard({
       }
       focusedTool = null;
       launchedHostRoute = null;
+      confirmedHostRoute = null;
       render();
     }
   };
