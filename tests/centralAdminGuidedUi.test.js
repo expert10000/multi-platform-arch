@@ -88,3 +88,12 @@ test("diagram selection opens a modal without switching Central Admin tabs", asy
   assert.ok(clickHandler, "diagram has a route selection handler");
   assert.doesNotMatch(clickHandler[1], /activeCentralSection|renderCentralView/);
 });
+
+test("journey labels first step OK and displays directional arrows without changing health logic", async () => {
+  const lab = await readFile(new URL("runtimeExperimentLab.js", base), "utf8");
+  const styles = await readFile(new URL("styles.css", base), "utf8");
+  assert.match(lab, /JOURNEY_STAGES = \["OK", "Create", "Update", "Read", "Queue job", "Verify", "Cleanup"\]/);
+  assert.match(lab, /\/health\|identity\/i/);
+  assert.match(styles, /\.guided-journey-stage:not\(:last-child\)::after/);
+  assert.match(styles, /content: "→"/);
+});
