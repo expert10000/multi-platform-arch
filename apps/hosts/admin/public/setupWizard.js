@@ -131,6 +131,12 @@ export function createSetupWizard({
   let storage = null;
   let statuses = {};
   let lastAction = "No installation or launch has been requested.";
+  const activity = [];
+  function logAction(kind, message, detail = "") {
+    activity.unshift({ at: new Date().toLocaleTimeString(), kind, message, detail });
+    if (activity.length > 30) activity.length = 30;
+  }
+  logAction("info", "Setup opened", "Select host and backend.");
   let verification = null;
   let lastError = "";
   let refreshRequest = null;
@@ -187,6 +193,7 @@ export function createSetupWizard({
     }
     if (!window.confirm(`Run the allowlisted local installation for ${tool.name}?\n\n${tool.command}\n\nThis can download software and request Windows elevation.`)) {
       lastAction = tool.name + ": installation was not approved; no changes were made.";
+      logAction("warning", "Installation declined", tool.name);
       render();
       return;
     }
@@ -194,12 +201,15 @@ export function createSetupWizard({
     update();
     try {
       focusedTool = tool.key;
+      logAction("running", "Installing " + tool.name, tool.command);
       const result = await api[tool.install]();
       statuses[tool.key] = result;
+      logAction("info", "Installer request returned", tool.name + ": " + (result.status || "requested"));
       lastAction = `${tool.name}: ${result.status || "request submitted"}. Review the installer log below.`;
       await readStatus();
       update();
     } catch (error) {
+      logAction("error", "Installation failed", String(error.message || error));
       update({ error: error.message || "Installation request failed." });
     } finally {
       busy = false;
@@ -253,6 +263,7 @@ export function createSetupWizard({
     if (busy || !localNode() || !runtimeReadiness(runtime, statuses)) return;
     if (!window.confirm(`Launch ${runtime.name} on this computer?\n\nNo installer will be started by this action.`)) {
       lastAction = runtime.name + ": launch was cancelled; no process started by this action.";
+      logAction("warning", "Launch declined", runtime.name);
       render();
       return;
     }
@@ -260,6 +271,7 @@ export function createSetupWizard({
     lastError = "";
     update();
     try {
+      logAction("running", "Launch requested", runtime.name + (runtime.runtime ? "" : " → " + selectedBackend));
       const result = await api[runtime.launch](runtime.runtime ? undefined : selectedBackend);
       if (!runtime.runtime && ["starting", "running"].includes(result?.status)) {
         launchedHostRoute = { host: runtime.key, backend: selectedBackend };
@@ -271,19 +283,23 @@ export function createSetupWizard({
         render();
         const healthy = await waitForBackend(runtime);
         if (healthy === true) {
+          logAction("success", "Backend connected", runtime.name + " :" + runtime.port);
           lastAction = `${runtime.name}: RUNNING and connection verified at http://127.0.0.1:${runtime.port}.`;
         } else if (healthy === false) {
+          logAction("error", "Backend not responding", runtime.name + " :" + runtime.port);
           lastAction = `${runtime.name}: launch requested, but the backend is not responding on :${runtime.port}.`;
           lastError = "Startup was not verified. Check the port and run the backend manually in PowerShell to see the error output. A launch response is not proof of readiness.";
         } else {
           lastAction = `${runtime.name}: launch requested. Use Verify to check the connection.`;
         }
       } else {
+        logAction("info", "Host launch response", runtime.name + " · " + (result.status || "requested"));
         lastAction = `${runtime.name}: ${result.status || "launch requested"}. Desktop window startup must be checked manually.`;
       }
       await readStatus();
       render();
     } catch (error) {
+      logAction("error", "Launch failed", String(error.message || error));
       update({ error: error.message || "Runtime launch failed." });
     } finally {
       busy = false;
@@ -691,6 +707,7 @@ export function createSetupWizard({
       if (hostLaunchRequested && !hostConfirmed) {
         hostCard.append(actionButton("Confirm " + host.name + " opened", () => {
           confirmedHostRoute = { host: selectedHost, backend: selectedBackend };
+          logAction("success", "Native host confirmed by user", host.name + " → " + backend.name);
           render();
         }, { disabled: busy, secondary: true }));
       }
@@ -746,6 +763,31 @@ export function createSetupWizard({
       logCount++;
     }
     if (logCount) section.append(logGroup);
+
+    const activityPanel = nodeElement("section", "guided-activity");
+    activityPanel.append(nodeElement("h4", "", "Operation log"));
+    activityPanel.append(nodeElement("p", "wizard-note",
+      "Session actions and responses. Installer output is included when available."));
+    const events = nodeElement("ol", "guided-activity-list");
+    for (const entry of activity.slice(0, 10)) {
+      const item = nodeElement("li", "guided-activity-item " + entry.kind);
+      item.append(nodeElement("time", "", entry.at),
+        nodeElement("strong", "", entry.message),
+        nodeElement("span", "", entry.detail));
+      events.append(item);
+    }
+    activityPanel.append(events);
+    const installer = focusedTool && statuses[focusedTool];
+    if (installer?.lastOutput) {
+      const output = nodeElement("details", "guided-live-installer");
+      output.open = ["starting", "running", "failed"].includes(installer.status);
+      output.append(nodeElement("summary", "", "Installer output · " +
+        focusedTool + " · " + (installer.status || "unknown")));
+      output.append(nodeElement("pre", "guided-installer-output", installer.lastOutput));
+      if (installer.logPath) output.append(nodeElement("p", "wizard-note", "Full log: " + installer.logPath));
+      activityPanel.append(output);
+    }
+    section.append(activityPanel);
 
     const demoCard = nodeElement("div", "guided-check");
     demoCard.append(nodeElement("strong", "", "5. Run automatic document demo"));
