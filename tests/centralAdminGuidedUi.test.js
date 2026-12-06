@@ -4,12 +4,12 @@ import { readFile } from "node:fs/promises";
 
 const base = new URL("../apps/hosts/admin/public/", import.meta.url);
 
-test("guided setup is the initial Central Admin view and Document Demo is prominent", async () => {
+test("architecture diagram is the initial Central Admin view and Document Demo remains prominent", async () => {
   const html = await readFile(new URL("index.html", base), "utf8");
   const script = await readFile(new URL("app.js", base), "utf8");
-  assert.match(script, /activeCentralSection:\s*"setup"/);
-  assert.match(html, /class="central-view active" data-central-view="setup"/);
-  assert.match(html, /class="central-tab active"[^>]+data-central-section="setup"/);
+  assert.match(script, /activeCentralSection:\s*"platform"/);
+  assert.match(html, /class="central-view active" data-central-view="platform"/);
+  assert.match(html, /class="central-tab active"[^>]+data-central-section="platform"/);
   assert.ok(html.indexOf('data-central-section="setup"') < html.indexOf('data-central-section="flow"'));
   assert.ok(html.indexOf('data-central-section="flow"') < html.indexOf('data-central-section="platform"'));
 });
