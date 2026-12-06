@@ -29,6 +29,8 @@ function sourceLink(path) {
 
 export function createSharedPlatformExplorer({
   root, createApi, onOpenSetup = () => {}, onOpenExperiments = () => {},
+  onOpenWorkspace = () => {}, onOpenFlow = () => {},
+  onOpenTechnical = () => {}, onOpenGuidedDemo = () => {},
   onSelectRuntime = () => {},
   confirm = (question) => window.confirm(question),
   copy = (value) => navigator.clipboard.writeText(value),
@@ -97,20 +99,59 @@ export function createSharedPlatformExplorer({
     const header = el("header", "platform-explorer-header");
     const text = el("div");
     text.append(
-      el("p", "eyebrow", "Architecture walk-through · Repository implementation"),
-      el("h2", "", "Shared Platform Explorer"),
+      el("p", "eyebrow", "Shared Platform · Interactive control center"),
+      el("h2", "", "Explore, prepare and run"),
       el("p", "platform-explorer-muted",
-        "Inspect each architectural boundary, its source files and verification evidence. " +
-        "Use the diagram as the conceptual introduction for the DZone paper.")
+        "Choose a host and backend on the diagram, prepare the selected route, then run a document demo. " +
+        "Explore the actual contract, implementation, workspace and evidence from one place.")
     );
     header.append(text);
     const actions = el("div", "platform-explorer-header-actions");
     actions.append(
-      clickButton("Local Setup", onOpenSetup, { secondary: true }),
-      clickButton("Experiment Lab", onOpenExperiments, { secondary: true })
+      clickButton("Prepare selected route", () =>
+        onSelectRuntime({ host: selectedHost, backend: selectedBackend })),
+      clickButton("Run document demo", () =>
+        onOpenGuidedDemo({ host: selectedHost, backend: selectedBackend }), { secondary: true })
     );
     header.append(actions);
     return header;
+  }
+
+  function renderQuickAccess() {
+    const section = el("section", "platform-hub-panel");
+    const header = el("div", "platform-hub-heading");
+    header.append(
+      el("div", "", ""),
+      el("span", "platform-hub-hint", "All existing tools, one starting point")
+    );
+    header.firstChild.append(
+      el("p", "eyebrow", "What would you like to do?"),
+      el("h3", "", "Explore the application")
+    );
+    section.append(header);
+    const options = [
+      { title: "Configure & launch", detail: "Install prerequisites and start the selected host/backend", icon: "⚙", action: () =>
+        onSelectRuntime({ host: selectedHost, backend: selectedBackend }) },
+      { title: "Run Document Demo", detail: "Reuse, create or temporarily verify a real document", icon: "▶", action: () =>
+        onOpenGuidedDemo({ host: selectedHost, backend: selectedBackend }) },
+      { title: "Workspace Data", detail: "Browse workspaces, documents and processing jobs", icon: "▣", action: onOpenWorkspace },
+      { title: "Document Flow", detail: "Open the original cross-host walkthrough and history", icon: "→", action: onOpenFlow },
+      { title: "Experiment Lab", detail: "Inspect runtime comparison and cross-backend evidence", icon: "◈", action: onOpenExperiments },
+      { title: "Technical Details", detail: "Review contracts, services, runtimes and workers", icon: "⌘", action: onOpenTechnical }
+    ];
+    const grid = el("div", "platform-hub-grid");
+    for (const option of options) {
+      const control = clickButton(option.title, option.action, { secondary: true });
+      control.className = "platform-hub-card";
+      control.replaceChildren();
+      control.append(el("span", "platform-hub-icon", option.icon));
+      const body = el("span", "platform-hub-copy");
+      body.append(el("strong", "", option.title), el("small", "", option.detail));
+      control.append(body, el("span", "platform-hub-arrow", "→"));
+      grid.append(control);
+    }
+    section.append(grid);
+    return section;
   }
 
   function renderDiagram() {
@@ -435,7 +476,7 @@ export function createSharedPlatformExplorer({
 
   function render() {
     root.replaceChildren();
-    root.append(renderHeader(), renderDiagram(), renderIntro(),
+    root.append(renderHeader(), renderQuickAccess(), renderDiagram(), renderIntro(),
       renderDocumentJourney(), renderNavigation(), renderLayer(), renderModuleExample(), renderTrace());
   }
 
