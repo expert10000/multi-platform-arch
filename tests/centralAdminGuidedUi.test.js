@@ -41,7 +41,8 @@ test("backend quick start retains explicit limitations and separate host control
 test("selected backend demo runs the real contract experiment and shared comparison remains separate", async () => {
   const script = await readFile(new URL("app.js", base), "utf8");
   const lab = await readFile(new URL("runtimeExperimentLab.js", base), "utf8");
-  assert.match(script, /runtimeExperimentLab\.runBackend\(key, \{ host \}\)/);
+  assert.match(script, /guidedDocumentDemo\.open\(\{ backend: key, host \}\)/);
+  assert.match(script, /guidedDocumentDemoDialog\.showModal\(\)/);
   assert.match(script, /runtimeExperimentLab\.runShared\(\)/);
   assert.match(lab, /async function runBackend\(key, \{ host = "web" \} = \{\}\)/);
   assert.match(lab, /runBackendExperiment\(key, createApi/);
@@ -130,4 +131,32 @@ test("native host selection must be manually confirmed before HTTP demo", async 
   assert.match(wizard, /!hostConfirmed/);
   assert.match(wizard, /Confirm " \+ host.name \+ " opened"/);
   assert.match(wizard, /Confirm the native host window is open/);
+});
+
+test("guided document demo offers the three real modes in an overlay", async () => {
+  const script = await readFile(new URL("app.js", base), "utf8");
+  const dialog = await readFile(new URL("index.html", base), "utf8");
+  const demo = await readFile(new URL("guidedDocumentDemo.js", base), "utf8");
+  assert.match(dialog, /id="guidedDocumentDemoDialog"/);
+  assert.match(demo, /FLOW_MODES/);
+  assert.match(demo, /executeGuidedDocumentDemo/);
+  assert.match(demo, /prepareDemoDocument/);
+  assert.match(demo, /cleanupTemporaryDocument/);
+  assert.match(script, /guidedDocumentDemoDialog\.showModal/);
+  assert.doesNotMatch(script.match(/onRunBackendDemo: \(key, host\)[\s\S]*?onCompareBackends:/)?.[0] ?? "",
+    /state\.activeCentralSection = "experiment"/);
+});
+
+test("user-facing runtime verification wording is connection and readiness, not health", async () => {
+  const wizard = await readFile(new URL("setupWizard.js", base), "utf8");
+  const lab = await readFile(new URL("runtimeExperimentLab.js", base), "utf8");
+  const demo = await readFile(new URL("guidedDocumentDemo.js", base), "utf8");
+  assert.match(wizard, /Backend connection verified/);
+  assert.match(wizard, /Refresh runtime status/);
+  assert.match(lab, /Check connection \(read-only\)/);
+  assert.doesNotMatch(wizard, /Backend health verified|Check health on|Refresh runtime health/);
+  assert.doesNotMatch(lab, /Check health \(read-only\)|Check health or run/);
+  assert.match(demo, /Selected backend connection or runtime identity mismatch/);
+  // The actual HTTP endpoint stays unchanged for protocol compatibility.
+  assert.match(demo, /GET \/health/);
 });

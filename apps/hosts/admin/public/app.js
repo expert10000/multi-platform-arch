@@ -4,6 +4,7 @@ import { createLocalSetupNavigation } from "/admin/localSetupNavigation.js";
 import { createLocalStorageModeControl } from "/admin/localStorageModeControl.js";
 import { createBackendLifecycleControl } from "/admin/backendLifecycleControl.js";
 import { createRuntimeExperimentLab } from "/admin/runtimeExperimentLab.js";
+import { createGuidedDocumentDemo } from "/admin/guidedDocumentDemo.js";
 import { createSharedPlatformExplorer } from "/admin/sharedPlatformExplorer.js";
 import {
   FLOW_MODES, prepareDemoDocument, updateDemoDocument, cleanupTemporaryDocument,
@@ -181,9 +182,8 @@ const setupWizard = createSetupWizard({
   },
   onRunBackendDemo: (key, host) => {
     closeArchitectureSetup();
-    state.activeCentralSection = "experiment";
-    renderCentralView();
-    runtimeExperimentLab.runBackend(key, { host });
+    guidedDocumentDemo.open({ backend: key, host });
+    guidedDocumentDemoDialog.showModal();
   },
   onCompareBackends: () => {
     closeArchitectureSetup();
@@ -195,6 +195,18 @@ const setupWizard = createSetupWizard({
 
 // Reuse the one live setup wizard inside the dialog: no second installer
 // controller, no duplicate state, and no navigation away from the diagram.
+const guidedDocumentDemoDialog = document.querySelector("#guidedDocumentDemoDialog");
+const guidedDocumentDemo = createGuidedDocumentDemo({
+  root: document.querySelector("#guidedDocumentDemoMount"),
+  createApi: createPlatformApi
+});
+document.querySelector("#closeGuidedDocumentDemo").addEventListener("click", () => {
+  if (!guidedDocumentDemo.isRunning()) guidedDocumentDemoDialog.close();
+});
+guidedDocumentDemoDialog.addEventListener("cancel", event => {
+  if (guidedDocumentDemo.isRunning()) event.preventDefault();
+});
+
 const architectureSetupDialog = document.querySelector("#architectureSetupDialog");
 const architectureSetupMount = document.querySelector("#architectureSetupMount");
 const architectureSetupContent = document.querySelector("#setupWizard");
@@ -1380,8 +1392,8 @@ async function closeHost(command) {
     await loadRuntimeHealth();
     renderImplementations();
     showToast(result.status === "stopped"
-      ? `${hostLabel(result.host)}: no managed process to stop (check its actual health).`
-      : `${hostLabel(result.host)}: stop requested; verify health before changing storage mode.`);
+      ? `${hostLabel(result.host)}: no managed process to stop (check its connection status).`
+      : `${hostLabel(result.host)}: stop requested; verify runtime status before changing storage mode.`);
   });
 }
 

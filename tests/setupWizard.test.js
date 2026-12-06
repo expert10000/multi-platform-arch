@@ -166,8 +166,8 @@ test("launch screen distinguishes installed tools from observed HTTP health", as
     assert.equal(launchCount, 1);
     assert.ok(root.find(item => item.textContent === "RUNNING"),
       "The wizard reflects verified backend health");
-    assert.ok(root.find(item => item.textContent.includes("health verified")),
-      "Success message is based on live health, not the spawn response");
+    assert.ok(root.find(item => item.textContent.includes("connection verified")),
+      "Success message is based on verified connection, not the spawn response");
   } finally {
     globalThis.document = priorDocument;
     globalThis.window = priorWindow;

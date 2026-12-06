@@ -144,9 +144,9 @@ export const MODULE_EXAMPLES = Object.freeze([
   },
   {
     key: "backends",
-    title: "Expose equivalent health operations",
+    title: "Expose equivalent connection checks",
     input: "Before creating documents, the Experiment Lab calls GET /health and verifies the selected runtime identity.",
-    observed: "Each backend responds with its runtime identity and health state.",
+    observed: "Each backend responds with its runtime identity and availability status.",
     significance: "The external contract stays recognizable across distinct backend languages.",
     source: "apps/backends/spring/src/main/java/com/dzone/platform/PlatformController.java",
     language: "java",
@@ -158,7 +158,7 @@ export const MODULE_EXAMPLES = Object.freeze([
     ].join("\n"),
     exercise: "Run backend-specific tests; use Experiment Lab for the complete CRUD comparison.",
     command: "node --test tests/contractCoverage.test.js tests/pythonBackend.test.js",
-    operation: "Health and runtime identity",
+    operation: "Connection and runtime identity",
     mode: "source-excerpt",
     caveat: "API compatibility does not imply shared in-memory state or identical service source code."
   }

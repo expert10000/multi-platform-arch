@@ -29,7 +29,7 @@ function describeSuccess(value) {
     if (typeof value.id === "string") {
       return `Resource ID ${value.id}`.slice(0, 300);
     }
-    if (typeof value.runtime === "string") return `Healthy runtime: ${value.runtime}`;
+    if (typeof value.runtime === "string") return `Connected runtime: ${value.runtime}`;
     return "Response received";
   }
   return String(value).slice(0, 300);
@@ -108,7 +108,7 @@ export async function runContractScenario({
   try {
     let health;
     try {
-      health = await step("Health and runtime identity", "GET /health", async () => {
+      health = await step("Connection and runtime identity", "GET /health", async () => {
         const result = await api.getHealth();
         requireCondition(result?.ok === true, "Backend did not report ok=true.");
         requireCondition(result.runtime === backend.runtime,

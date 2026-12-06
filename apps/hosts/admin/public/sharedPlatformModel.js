@@ -13,7 +13,7 @@ export const PLATFORM_LAYERS = Object.freeze([
     limitation: "Two SQLite modes exist: independent stores or one same-machine shared file. Neither makes Java, C# or Python load Node's business-service library. A true single business core would require explicit delegation to one service.",
     files: ["docs/architecture.md", "contracts/openapi.yaml", "packages/platform/src/createPlatform.js"],
     test: "node --test tests/contractCoverage.test.js",
-    operations: ["Health and runtime identity"]
+    operations: ["Connection and runtime identity"]
   },
   {
     key: "domain",
@@ -46,7 +46,7 @@ export const PLATFORM_LAYERS = Object.freeze([
     limitation: "The browser client currently uses operation IDs that match OpenAPI; generated clients for every language are a future extension.",
     files: ["contracts/openapi.yaml", "apps/hosts/shared/public/apiClient.js", "tests/contractCoverage.test.js"],
     test: "node --test tests/contractCoverage.test.js",
-    operations: ["Health and runtime identity", "Create document", "Read persisted document", "Read through second API client"]
+    operations: ["Connection and runtime identity", "Create document", "Read persisted document", "Read through second API client"]
   },
   {
     key: "repository",
@@ -79,7 +79,7 @@ export const PLATFORM_LAYERS = Object.freeze([
     limitation: "The browser Document Flow and this explorer use HTTP clients; they do not automatically click Electron or MAUI windows.",
     files: ["apps/hosts/admin/public/app.js", "apps/hosts/web/public/app.js", "apps/hosts/shared/public/apiClient.js", "tests/webClient.test.js"],
     test: "node --test tests/webClient.test.js",
-    operations: ["Health and runtime identity", "Read through second API client"]
+    operations: ["Connection and runtime identity", "Read through second API client"]
   },
   {
     key: "backends",
@@ -90,12 +90,12 @@ export const PLATFORM_LAYERS = Object.freeze([
     limitation: "Backend choices implement one logical platform contract. Mode B shares SQLite records, not a single business process; the lab does not demonstrate distributed coordination or native cross-host automation.",
     files: ["apps/backends/node/src/server.js", "apps/backends/python/app.py", "apps/backends/spring/src/main/java/com/dzone/platform/PlatformController.java", "apps/backends/aspnet-core/Program.cs"],
     test: "node --test tests/contractCoverage.test.js tests/pythonBackend.test.js",
-    operations: ["Health and runtime identity", "Find experiment workspace", "Create document", "Read persisted document"]
+    operations: ["Connection and runtime identity", "Find experiment workspace", "Create document", "Read persisted document"]
   }
 ]);
 
 const OPERATION_LAYERS = Object.freeze({
-  "Health and runtime identity": ["hosts", "contract", "backends"],
+  "Connection and runtime identity": ["hosts", "contract", "backends"],
   "Find experiment workspace": ["hosts", "contract", "service", "repository", "backends"],
   "Create experiment workspace": ["hosts", "contract", "service", "domain", "repository", "backends"],
   "Create document": ["hosts", "contract", "service", "domain", "repository", "backends"],

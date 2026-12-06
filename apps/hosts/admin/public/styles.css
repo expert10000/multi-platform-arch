@@ -2417,3 +2417,32 @@ body { line-height: 1.45; }
 @media(prefers-reduced-motion:reduce) {
   .guided-journey-stage.current:not(:last-child)::after { animation:none; }
 }
+
+/* Diagram-led document demonstration, separated from advanced Experiment Lab. */
+.guided-demo-dialog { width:min(1280px,calc(100vw - 28px)); max-width:1280px; }
+.guided-demo-mount { display:grid; gap:14px; padding:24px; }
+.guided-demo-mount h3 { margin:0; font-size:24px; }
+.guided-demo-modes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+  border:0; padding:0; margin:4px 0 0; gap:12px; }
+.guided-demo-modes legend { grid-column:1/-1; margin-bottom:9px; font-weight:750; font-size:15px; }
+.guided-demo-mode { display:flex; align-items:flex-start; gap:12px; cursor:pointer;
+  background:#fff; border:2px solid #d5e0e4; border-radius:13px;
+  padding:15px; min-height:84px; box-sizing:border-box; }
+.guided-demo-mode.active { background:#e9f7f3; border-color:#198670; }
+.guided-demo-mode input { margin-top:4px; accent-color:#198670; }
+.guided-demo-mode span { display:grid; gap:7px; }
+.guided-demo-mode strong { font-size:14px; }
+.guided-demo-mode small { line-height:1.45; color:#516b76; }
+.guided-demo-actions { display:flex; flex-wrap:wrap; align-items:center; gap:16px; }
+.guided-demo-actions button { min-width:155px; padding:12px 20px; font-weight:750; }
+.guided-demo-outcome { color:#176653; }
+.guided-demo-mount .guided-journey-progress { margin:4px 0; }
+.guided-journey-stage.retained .guided-stage-number { border-color:#71899a; background:#edf2f4; color:#476173; }
+.guided-journey-stage.running .guided-stage-number { background:#cdece5; color:#135b4d;
+  border-color:#1a8970; box-shadow:0 0 0 6px rgba(25,134,112,.12); }
+.guided-journey-stage.passed:not(:last-child)::after { background:#20806c; }
+.guided-journey-stage.running:not(:last-child)::after { background:#61b8a4; }
+.guided-journey-stage.passed .guided-stage-number { background:#20806c; color:#fff; border-color:#20806c; }
+.guided-journey-stage.failed .guided-stage-number { background:#fff0ee; color:#b42318; border-color:#b42318; }
+@media(max-width:740px) { .guided-demo-modes { grid-template-columns:1fr; }
+  .guided-demo-mount { padding:14px; } }
