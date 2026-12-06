@@ -120,14 +120,13 @@ export function createSharedPlatformExplorer({
   function renderQuickAccess() {
     const section = el("section", "platform-hub-panel");
     const header = el("div", "platform-hub-heading");
-    header.append(
-      el("div", "", ""),
-      el("span", "platform-hub-hint", "All existing tools, one starting point")
-    );
-    header.firstChild.append(
+    const heading = el("div");
+    heading.append(
       el("p", "eyebrow", "What would you like to do?"),
       el("h3", "", "Explore the application")
     );
+    header.append(heading,
+      el("span", "platform-hub-hint", "All existing tools, one starting point"));
     section.append(header);
     const options = [
       { title: "Configure & launch", detail: "Install prerequisites and start the selected host/backend", icon: "⚙", action: () =>
