@@ -203,3 +203,25 @@ test("installer diagnostics are grouped below the focused next step", async () =
   assert.match(css, /\.architecture-setup-body \.wizard-heading/);
   assert.match(css, /\.guided-log-group/);
 });
+
+test("setup keeps a visible timeline of install and launch operations", async () => {
+  const wizard = await readFile(new URL("setupWizard.js", base), "utf8");
+  const css = await readFile(new URL("styles.css", base), "utf8");
+  for (const marker of [
+    "guided-activity", "guided-activity-list", "Installer output",
+    "Installer request returned", "Installation declined",
+    "Backend connected", "Native host confirmed by user"
+  ]) assert.ok(wizard.includes(marker), marker + " event missing");
+  assert.match(wizard, /status !== previous.status/);
+  assert.match(wizard, /current.exitCode/);
+  assert.match(css, /\.guided-activity-item/);
+  assert.match(css, /\.guided-installer-output/);
+});
+
+test("operation log appears directly after next action and before setup details", async () => {
+  const wizard = await readFile(new URL("setupWizard.js", base), "utf8");
+  const next = wizard.indexOf("section.append(guidance)");
+  const log = wizard.indexOf('const activityPanel = nodeElement("section", "guided-activity")');
+  const cards = wizard.indexOf("// Check the selected host first, then the backend.");
+  assert.ok(next >= 0 && log > next && cards > log);
+});
