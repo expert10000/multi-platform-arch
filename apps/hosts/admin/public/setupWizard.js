@@ -688,6 +688,31 @@ export function createSetupWizard({
     guidance.append(sequence);
     section.append(guidance);
 
+    const activityPanel = nodeElement("section", "guided-activity");
+    activityPanel.append(nodeElement("h4", "", "Operation log"));
+    activityPanel.append(nodeElement("p", "wizard-note",
+      "Session actions and responses. Installer output is included when available."));
+    const events = nodeElement("ol", "guided-activity-list");
+    for (const entry of activity.slice(0, 10)) {
+      const item = nodeElement("li", "guided-activity-item " + entry.kind);
+      item.append(nodeElement("time", "", entry.at),
+        nodeElement("strong", "", entry.message),
+        nodeElement("span", "", entry.detail));
+      events.append(item);
+    }
+    activityPanel.append(events);
+    const installer = focusedTool && statuses[focusedTool];
+    if (installer?.lastOutput) {
+      const output = nodeElement("details", "guided-live-installer");
+      output.open = ["starting", "running", "failed"].includes(installer.status);
+      output.append(nodeElement("summary", "", "Installer output · " +
+        focusedTool + " · " + (installer.status || "unknown")));
+      output.append(nodeElement("pre", "guided-installer-output", installer.lastOutput));
+      if (installer.logPath) output.append(nodeElement("p", "wizard-note", "Full log: " + installer.logPath));
+      activityPanel.append(output);
+    }
+    section.append(activityPanel);
+
     // Check the selected host first, then the backend. Installation remains opt-in.
     const hostCard = nodeElement("div", "guided-check");
     hostCard.append(nodeElement("strong", "", "3. Prepare application host"));
@@ -778,31 +803,6 @@ export function createSetupWizard({
       logCount++;
     }
     if (logCount) section.append(logGroup);
-
-    const activityPanel = nodeElement("section", "guided-activity");
-    activityPanel.append(nodeElement("h4", "", "Operation log"));
-    activityPanel.append(nodeElement("p", "wizard-note",
-      "Session actions and responses. Installer output is included when available."));
-    const events = nodeElement("ol", "guided-activity-list");
-    for (const entry of activity.slice(0, 10)) {
-      const item = nodeElement("li", "guided-activity-item " + entry.kind);
-      item.append(nodeElement("time", "", entry.at),
-        nodeElement("strong", "", entry.message),
-        nodeElement("span", "", entry.detail));
-      events.append(item);
-    }
-    activityPanel.append(events);
-    const installer = focusedTool && statuses[focusedTool];
-    if (installer?.lastOutput) {
-      const output = nodeElement("details", "guided-live-installer");
-      output.open = ["starting", "running", "failed"].includes(installer.status);
-      output.append(nodeElement("summary", "", "Installer output · " +
-        focusedTool + " · " + (installer.status || "unknown")));
-      output.append(nodeElement("pre", "guided-installer-output", installer.lastOutput));
-      if (installer.logPath) output.append(nodeElement("p", "wizard-note", "Full log: " + installer.logPath));
-      activityPanel.append(output);
-    }
-    section.append(activityPanel);
 
     const demoCard = nodeElement("div", "guided-check");
     demoCard.append(nodeElement("strong", "", "5. Run automatic document demo"));
