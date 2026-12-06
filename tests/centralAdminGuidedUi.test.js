@@ -146,3 +146,17 @@ test("guided document demo offers the three real modes in an overlay", async () 
   assert.doesNotMatch(script.match(/onRunBackendDemo: \(key, host\)[\s\S]*?onCompareBackends:/)?.[0] ?? "",
     /state\.activeCentralSection = "experiment"/);
 });
+
+test("user-facing runtime verification wording is connection and readiness, not health", async () => {
+  const wizard = await readFile(new URL("setupWizard.js", base), "utf8");
+  const lab = await readFile(new URL("runtimeExperimentLab.js", base), "utf8");
+  const demo = await readFile(new URL("guidedDocumentDemo.js", base), "utf8");
+  assert.match(wizard, /Backend connection verified/);
+  assert.match(wizard, /Refresh runtime status/);
+  assert.match(lab, /Check connection \(read-only\)/);
+  assert.doesNotMatch(wizard, /Backend health verified|Check health on|Refresh runtime health/);
+  assert.doesNotMatch(lab, /Check health \(read-only\)|Check health or run/);
+  assert.match(demo, /Selected backend connection or runtime identity mismatch/);
+  // The actual HTTP endpoint stays unchanged for protocol compatibility.
+  assert.match(demo, /GET \/health/);
+});
