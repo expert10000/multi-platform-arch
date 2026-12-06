@@ -1392,8 +1392,8 @@ async function closeHost(command) {
     await loadRuntimeHealth();
     renderImplementations();
     showToast(result.status === "stopped"
-      ? `${hostLabel(result.host)}: no managed process to stop (check its actual health).`
-      : `${hostLabel(result.host)}: stop requested; verify health before changing storage mode.`);
+      ? `${hostLabel(result.host)}: no managed process to stop (check its connection status).`
+      : `${hostLabel(result.host)}: stop requested; verify runtime status before changing storage mode.`);
   });
 }
 
