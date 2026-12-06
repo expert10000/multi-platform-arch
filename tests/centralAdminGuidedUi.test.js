@@ -4,12 +4,12 @@ import { readFile } from "node:fs/promises";
 
 const base = new URL("../apps/hosts/admin/public/", import.meta.url);
 
-test("guided setup is the initial Central Admin view and Document Demo is prominent", async () => {
+test("architecture diagram is the initial Central Admin view and Document Demo remains prominent", async () => {
   const html = await readFile(new URL("index.html", base), "utf8");
   const script = await readFile(new URL("app.js", base), "utf8");
-  assert.match(script, /activeCentralSection:\s*"setup"/);
-  assert.match(html, /class="central-view active" data-central-view="setup"/);
-  assert.match(html, /class="central-tab active"[^>]+data-central-section="setup"/);
+  assert.match(script, /activeCentralSection:\s*"platform"/);
+  assert.match(html, /class="central-view active" data-central-view="platform"/);
+  assert.match(html, /class="central-tab active"[^>]+data-central-section="platform"/);
   assert.ok(html.indexOf('data-central-section="setup"') < html.indexOf('data-central-section="flow"'));
   assert.ok(html.indexOf('data-central-section="flow"') < html.indexOf('data-central-section="platform"'));
 });
@@ -33,7 +33,7 @@ test("backend quick start retains explicit limitations and separate host control
   assert.match(wizard, /"Run Demo"/);
   assert.match(wizard, /Open Web Host/);
   assert.match(wizard, /Install " \+ tool.name/);
-  assert.match(wizard, /Complete the setup steps above/);
+  assert.match(wizard, /Install missing prerequisites, launch the selected backend/);
   assert.match(wizard, /"Launch " \+ host.name/);
   assert.match(wizard, /advancedOpen/);
 });
@@ -54,8 +54,8 @@ test("guided flow renders automatic stage progression as HTTP steps finish", asy
   const lab = await readFile(new URL("runtimeExperimentLab.js", base), "utf8");
   assert.match(lab, /JOURNEY_STAGES/);
   assert.match(lab, /function renderJourney/);
-  assert.match(lab, /visualStep = stageForLabel\(step.label\)/);
-  assert.match(lab, /native host interactions are not automated/);
+  assert.match(lab, /visualStep = Math.max\(visualStep, stageForLabel\(step.label\)\)/);
+  assert.match(lab, /require separate native verification/);
 });
 
 test("architecture diagram selections route to the guided wizard, not directly to installers", async () => {
@@ -96,4 +96,38 @@ test("journey labels first step OK and displays directional arrows without chang
   assert.match(lab, /\/health\|identity\/i/);
   assert.match(styles, /\.guided-journey-stage:not\(:last-child\)::after/);
   assert.match(styles, /content: "→"/);
+});
+
+test("guided demo requires the selected desktop host to be launched for the current backend", async () => {
+  const wizard = await readFile(new URL("setupWizard.js", base), "utf8");
+  const lab = await readFile(new URL("runtimeExperimentLab.js", base), "utf8");
+  const css = await readFile(new URL("styles.css", base), "utf8");
+  assert.match(wizard, /launchedHostRoute/);
+  assert.match(wizard, /!hostLaunchRequested/);
+  assert.match(wizard, /Install missing prerequisites, launch the selected backend/);
+  assert.match(lab, /guided-route-summary/);
+  assert.match(lab, /failedStage/);
+  assert.match(css, /\.guided-journey-stage:not\(:last-child\)::after/);
+  assert.match(css, /clip-path:polygon/);
+  assert.match(css, /width:52px/);
+});
+
+test("guided continue executes only the next confirmed installation or launch step", async () => {
+  const wizard = await readFile(new URL("setupWizard.js", base), "utf8");
+  assert.match(wizard, /async function continueSelectedRoute\(\)/);
+  assert.match(wizard, /await install\(tool\);/);
+  assert.match(wizard, /await launch\(backend\);/);
+  assert.match(wizard, /await launch\(host\);/);
+  assert.match(wizard, /onRunBackendDemo\(selectedBackend, selectedHost\)/);
+  assert.match(wizard, /"Continue setup \/ run"/);
+  assert.match(wizard, /installation is still running/);
+  assert.match(wizard, /Run the allowlisted local installation/);
+});
+
+test("native host selection must be manually confirmed before HTTP demo", async () => {
+  const wizard = await readFile(new URL("setupWizard.js", base), "utf8");
+  assert.match(wizard, /confirmedHostRoute/);
+  assert.match(wizard, /!hostConfirmed/);
+  assert.match(wizard, /Confirm " \+ host.name \+ " opened"/);
+  assert.match(wizard, /Confirm the native host window is open/);
 });

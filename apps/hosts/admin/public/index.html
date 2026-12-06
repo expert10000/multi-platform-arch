@@ -20,15 +20,15 @@
 
     <main class="central-shell">
       <nav class="central-tabs" id="centralTabs" role="tablist" aria-label="Central admin sections">
-        <button class="central-tab active" type="button" role="tab" aria-selected="true" data-central-section="setup">Overview &amp; Setup</button>
+        <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="setup">Overview &amp; Setup</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="flow">Document Demo</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="workspaces">Workspace Data</button>
-        <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="platform">Architecture Explorer</button>
+        <button class="central-tab active" type="button" role="tab" aria-selected="true" data-central-section="platform">Architecture Explorer</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="experiment">Experiment Lab</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="runtime">Architecture Details</button>
       </nav>
 
-      <section class="central-view" data-central-view="platform" role="tabpanel" hidden>
+      <section class="central-view active" data-central-view="platform" role="tabpanel">
         <section class="panel platform-explorer-shell" id="sharedPlatformExplorer" aria-label="Shared Platform Explorer"></section>
       </section>
 
@@ -61,7 +61,7 @@
         </section>
       </section>
 
-      <section class="central-view active" data-central-view="setup" role="tabpanel">
+      <section class="central-view" data-central-view="setup" role="tabpanel" hidden>
         <nav class="local-setup-tabs" role="tablist" aria-label="Local Setup sections">
           <button type="button" class="local-setup-tab active" role="tab"
             id="localSetupRuntimesTab" data-local-setup-tab="runtimes"

@@ -46,6 +46,7 @@ export function createRuntimeExperimentLab({
   let sharedEvidence = null;
   let selectedHost = "web";
   let visualStep = 0;
+  let failedStage = null;
   const JOURNEY_STAGES = ["OK", "Create", "Update", "Read", "Queue job", "Verify", "Cleanup"];
 
   async function checkHealth() {
@@ -74,6 +75,7 @@ export function createRuntimeExperimentLab({
   async function runShared() {
     if (running) return;
     visualStep = 0;
+    failedStage = null;
     selectedHost = "web";
     singleBackendMode = false;
     storageMode = "shared";
@@ -97,7 +99,8 @@ export function createRuntimeExperimentLab({
         onStep: (step) => {
           progress.push(step.backend + ": " + step.outcome.toUpperCase() +
             " — " + step.label + " (" + step.durationMs + " ms)");
-          visualStep = stageForLabel(step.label);
+          visualStep = Math.max(visualStep, stageForLabel(step.label));
+          if (step.outcome === "fail" && failedStage === null) failedStage = stageForLabel(step.label);
           render();
         }
       });
@@ -123,6 +126,7 @@ export function createRuntimeExperimentLab({
     running = true;
     selectedHost = host;
     visualStep = 0;
+    failedStage = null;
     singleBackendMode = true;
     storageMode = "independent";
     results.clear();
@@ -137,7 +141,8 @@ export function createRuntimeExperimentLab({
         onStep: (step) => {
           progress.push(backend.name + ": " + step.outcome.toUpperCase() +
             " — " + step.label + " (" + step.durationMs + " ms)");
-          visualStep = stageForLabel(step.label);
+          visualStep = Math.max(visualStep, stageForLabel(step.label));
+          if (step.outcome === "fail" && failedStage === null) failedStage = stageForLabel(step.label);
           render();
         }
       });
@@ -410,13 +415,13 @@ export function createRuntimeExperimentLab({
   }
 
   function stageForLabel(label) {
+    if (/delete|cleanup|deleted/i.test(label)) return 7;
     if (/health|identity/i.test(label)) return 1;
     if (/workspace|create/i.test(label)) return 2;
     if (/update/i.test(label)) return 3;
     if (/read|persisted/i.test(label) && !/job|delet/i.test(label)) return 4;
     if (/queue|processing job/i.test(label)) return 5;
     if (/job|second|verify/i.test(label) && !/delet/i.test(label)) return 6;
-    if (/delete|cleanup/i.test(label)) return 7;
     return visualStep;
   }
 
@@ -424,15 +429,31 @@ export function createRuntimeExperimentLab({
     if (!running && !results.size && !sharedEvidence && !progress.length) return;
     const container = element("section", "guided-journey-progress");
     container.append(element("h4", "", running ? "Document journey · running" : "Document journey · results"));
+    const backendName = activeBackend === "shared SQLite" ? "Four backends" :
+      EXPERIMENT_BACKENDS.find(item => item.key === activeBackend)?.name ||
+      EXPERIMENT_BACKENDS.find(item => results.has(item.key))?.name ||
+      (sharedEvidence ? "Four backends" : "Not selected");
+    const route = element("div", "guided-route-summary");
+    route.append(element("strong", "", selectedHost === "web" ? "Web Host" :
+      selectedHost === "electron" ? "Electron Host" : ".NET MAUI Host"),
+      element("span", "", "→"),
+      element("strong", "", "OpenAPI"),
+      element("span", "", "→"),
+      element("strong", "", backendName),
+      element("span", "", "→"),
+      element("strong", "", "Shared SQLite"));
+    container.append(route);
     container.append(element("p", "experiment-small",
-      "Host: " + selectedHost + " · API evidence only; native host interactions are not automated."));
+      "Real API calls are observed. Electron/MAUI window operations require separate native verification."));
     const track = element("ol", "guided-journey-track");
     JOURNEY_STAGES.forEach((stage, index) => {
       const row = element("li", "guided-journey-stage");
-      const completed = visualStep > index + 1 || (!running && visualStep >= index + 1);
-      const current = running && visualStep === index + 1;
-      row.classList.add(completed ? "complete" : current ? "current" : "pending");
-      row.append(element("span", "guided-stage-number", completed ? "✓" : String(index + 1)));
+      const failed = failedStage === index + 1;
+      const completed = !failed && (visualStep > index + 1 ||
+        (!running && visualStep >= index + 1 && failedStage === null));
+      const current = !failed && running && visualStep === index + 1;
+      row.classList.add(failed ? "failed" : completed ? "complete" : current ? "current" : "pending");
+      row.append(element("span", "guided-stage-number", failed ? "!" : completed ? "✓" : String(index + 1)));
       row.append(element("strong", "", stage));
       track.append(row);
     });
