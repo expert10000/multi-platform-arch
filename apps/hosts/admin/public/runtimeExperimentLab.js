@@ -283,7 +283,7 @@ export function createRuntimeExperimentLab({
       return;
     }
     const heading = element("div", "experiment-section-title");
-    heading.append(element("h4", "", "Select backends"), button("Check health (read-only)", checkHealth, running, true));
+    heading.append(element("h4", "", "Select backends"), button("Check connection (read-only)", checkHealth, running, true));
     target.append(heading);
     const grid = element("div", "experiment-backends");
     for (const backend of EXPERIMENT_BACKENDS) {
@@ -303,7 +303,7 @@ export function createRuntimeExperimentLab({
       const status = health.get(backend.key);
       const state = status?.state || "not-checked";
       const stateRow = element("div", "experiment-backend-state");
-      stateRow.append(statusPill(state), element("small", "", status?.detail || "Check health or run the scenario"));
+      stateRow.append(statusPill(state), element("small", "", status?.detail || "Check connection or run the scenario"));
       card.append(stateRow);
       grid.append(card);
     }
@@ -465,7 +465,7 @@ export function createRuntimeExperimentLab({
     const details = element("details", "experiment-progress");
     if (running) details.open = true;
     details.append(element("summary", "", running ?
-      `Running ${activeBackend || "health checks"}…` : "Execution trace"));
+      `Running ${activeBackend || "connection checks"}…` : "Execution trace"));
     if (!progress.length) details.append(element("p", "experiment-small", "No workflow steps recorded yet."));
     const log = element("ol");
     for (const line of progress.slice(-80)) log.append(element("li", "", line));
@@ -499,7 +499,7 @@ export function createRuntimeExperimentLab({
     if (errorMessage) root.append(element("p", "experiment-feedback", errorMessage));
     root.append(element("p", "experiment-small",
       "The scenario reuses a dedicated workspace, attempts to delete the temporary document, and may leave job-history records. " +
-      "Job acceptance is checked; job completion is not required. Health checks do not write data."
+      "Job acceptance is checked; job completion is not required. Connection checks do not write data."
     ));
   }
 
