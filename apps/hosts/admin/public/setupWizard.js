@@ -52,7 +52,7 @@ const PHASES = [
   ["2", "Tools", "Check or install optional prerequisites"],
   ["3", "Data", "Confirm the shared document database"],
   ["4", "Launch", "Start the backend processes from Central Admin"],
-  ["5", "Verify", "Check health and inspect the Document Flow"]
+  ["5", "Verify", "Verify connection and inspect the Document Flow"]
 ];
 
 export function evaluateTool(tool, status) {
@@ -259,16 +259,16 @@ export function createSetupWizard({
       }
       verification = null;
       if (runtime.runtime && runtime.key !== "node") {
-        lastAction = `${runtime.name}: ${result.status || "requested"}; checking :${runtime.port}/health…`;
+        lastAction = `${runtime.name}: ${result.status || "requested"}; checking runtime connection on :${runtime.port}…`;
         render();
         const healthy = await waitForBackend(runtime);
         if (healthy === true) {
-          lastAction = `${runtime.name}: RUNNING and health verified on http://127.0.0.1:${runtime.port}/health.`;
+          lastAction = `${runtime.name}: RUNNING and connection verified at http://127.0.0.1:${runtime.port}.`;
         } else if (healthy === false) {
-          lastAction = `${runtime.name}: launch requested, but the backend is not healthy at :${runtime.port}.`;
+          lastAction = `${runtime.name}: launch requested, but the backend is not responding on :${runtime.port}.`;
           lastError = "Startup was not verified. Check the port and run the backend manually in PowerShell to see the error output. A launch response is not proof of readiness.";
         } else {
-          lastAction = `${runtime.name}: launch requested. Use Verify to check HTTP health.`;
+          lastAction = `${runtime.name}: launch requested. Use Verify to check the connection.`;
         }
       } else {
         lastAction = `${runtime.name}: ${result.status || "launch requested"}. Desktop window startup must be checked manually.`;
@@ -307,7 +307,7 @@ export function createSetupWizard({
         documents = "Node workspace API unavailable";
       }
       verification = { results, documents };
-      lastAction = "Health checks completed. Desktop windows require manual confirmation.";
+      lastAction = "Connection checks completed. Desktop windows require manual confirmation.";
       update();
     } catch (error) {
       update({ error: error.message || "Verification failed." });
@@ -398,7 +398,7 @@ export function createSetupWizard({
   function renderLaunch(target) {
     target.append(nodeElement("p", "",
       "Optional runtimes use Central Admin's selected SQLite mode. " +
-      "Launch and health are separate states; only a verified HTTP response means a backend is running."));
+      "Launching and being ready are separate states; only a verified HTTP response confirms a running backend."));
     for (const runtime of RUNTIME_CHOICES) {
       const ready = runtimeReadiness(runtime, statuses);
       const observed = backendStates.get(runtime.key);
@@ -416,10 +416,10 @@ export function createSetupWizard({
         nodeElement("span", "wizard-state " + badge, caption));
       if (backend) {
         const detail = observed?.state === "running"
-          ? `Healthy on :${runtime.port}${observed.managed ? " · managed" : " · external"}`
-          : starting ? `Starting on :${runtime.port} (not yet healthy)`
+          ? `Connected on :${runtime.port}${observed.managed ? " · managed" : " · external"}`
+          : starting ? `Starting on :${runtime.port} (connection pending)`
             : observed?.state === "stopped" ? `Not running on :${runtime.port}`
-              : backendStatusChecked ? `Check health on :${runtime.port}` : "Runtime health not checked";
+              : backendStatusChecked ? `Check connection on :${runtime.port}` : "Runtime connection not checked";
         card.append(nodeElement("span", "wizard-meta", detail));
       }
       if (runtime.launch) {
@@ -442,7 +442,7 @@ export function createSetupWizard({
       }
       target.append(card);
     }
-    target.append(actionButton("Refresh runtime health", () => refresh(), {
+    target.append(actionButton("Refresh runtime status", () => refresh(), {
       secondary: true, disabled: busy
     }));
     target.append(nodeElement("p", "wizard-note",
@@ -453,7 +453,7 @@ export function createSetupWizard({
   }
 
   function renderVerify(target) {
-    target.append(nodeElement("p", "", "Verify backend health and workspace read access. Desktop window launches and cross-host synchronization should be inspected manually."));
+    target.append(nodeElement("p", "", "Verify backend connection and workspace read access. Desktop window launches and cross-host synchronization should be inspected manually."));
     target.append(actionButton("Run verification", verify, { disabled: busy || !localNode() }));
     if (verification) {
       for (const row of verification.results) {
@@ -493,7 +493,7 @@ export function createSetupWizard({
       backendStatusChecked && observed?.state === "running";
     if (!running) {
       if (observed?.state === "starting") {
-        lastAction = backend.name + " is starting. Refresh after its health check succeeds.";
+        lastAction = backend.name + " is starting. Refresh after the connection check succeeds.";
         render();
         return;
       }
@@ -565,7 +565,7 @@ export function createSetupWizard({
     const hostConfirmed = !host || (confirmedHostRoute?.host === selectedHost &&
       confirmedHostRoute?.backend === selectedBackend);
     const backendStatus = backendRunning ? "RUNNING · verified" :
-      observed?.state === "starting" ? "STARTING · checking health" :
+      observed?.state === "starting" ? "STARTING · checking connection" :
       backendReady ? "STOPPED · ready to launch" : "Missing prerequisites";
 
     const stateCard = nodeElement("div", "wizard-result");
@@ -628,7 +628,7 @@ export function createSetupWizard({
         disabled: busy || !safeToInstall()
       }));
     } else if (backendRunning) {
-      backendCard.append(nodeElement("p", "wizard-meta", "Backend health verified. Ready to run."));
+      backendCard.append(nodeElement("p", "wizard-meta", "Backend connection verified. Ready to run."));
       if (observed?.canStop) backendCard.append(actionButton("Stop backend", () => stop(backend), {
         disabled: busy, secondary: true
       }));
@@ -662,7 +662,7 @@ export function createSetupWizard({
     const demoCard = nodeElement("div", "guided-check");
     demoCard.append(nodeElement("strong", "", "5. Run automatic document demo"));
     demoCard.append(nodeElement("p", "wizard-note",
-      "The steps run automatically: health → create → update → readback → queue job → verify → cleanup. Results and timings appear as the API calls complete."));
+      "The steps run automatically: OK → create → update → readback → queue job → verify → cleanup. Results and timings appear as the API calls complete."));
     const actions = nodeElement("div", "wizard-footer");
     actions.append(actionButton("Continue setup / run", () => continueSelectedRoute(), {
       disabled: busy || !localNode() || storage?.restarting
