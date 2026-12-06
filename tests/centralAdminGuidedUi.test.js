@@ -97,3 +97,17 @@ test("journey labels first step OK and displays directional arrows without chang
   assert.match(styles, /\.guided-journey-stage:not\(:last-child\)::after/);
   assert.match(styles, /content: "→"/);
 });
+
+test("guided demo requires the selected desktop host to be launched for the current backend", async () => {
+  const wizard = await readFile(new URL("setupWizard.js", base), "utf8");
+  const lab = await readFile(new URL("runtimeExperimentLab.js", base), "utf8");
+  const css = await readFile(new URL("styles.css", base), "utf8");
+  assert.match(wizard, /launchedHostRoute/);
+  assert.match(wizard, /!hostLaunchRequested/);
+  assert.match(wizard, /Install missing prerequisites, launch the selected backend/);
+  assert.match(lab, /guided-route-summary/);
+  assert.match(lab, /failedStage/);
+  assert.match(css, /\.guided-journey-stage:not\(:last-child\)::after/);
+  assert.match(css, /clip-path:polygon/);
+  assert.match(css, /width:52px/);
+});
