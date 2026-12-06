@@ -226,3 +226,36 @@ test("diagram shows three application hosts and the client contract separately",
   assert.match(explorer, /key: "electron"[^\n]*x: 388/);
   assert.match(explorer, /key: "maui"[^\n]*x: 706/);
 });
+
+test("Explorer hub cards open existing workflows without creating data", () => {
+  const prior = globalThis.document;
+  try {
+    globalThis.document = { createElement: tag => new FakeElement(tag) };
+    const root = new FakeElement("section");
+    const opened = [];
+    let apiClients = 0;
+    createSharedPlatformExplorer({
+      root,
+      createApi: () => { apiClients++; throw new Error("No API call on navigation"); },
+      onSelectRuntime: route => opened.push(["setup", route]),
+      onOpenGuidedDemo: route => opened.push(["demo", route]),
+      onOpenWorkspace: () => opened.push(["workspace"]),
+      onOpenFlow: () => opened.push(["flow"]),
+      onOpenExperiments: () => opened.push(["experiment"]),
+      onOpenTechnical: () => opened.push(["technical"]),
+      locationInfo: () => ({ protocol: "http:", hostname: "localhost", port: "3400" })
+    });
+    for (const [label, expected] of [
+      ["Configure & launch", "setup"], ["Run Document Demo", "demo"],
+      ["Workspace Data", "workspace"], ["Document Flow", "flow"],
+      ["Experiment Lab", "experiment"], ["Technical Details", "technical"]
+    ]) {
+      const card = root.find(node => node.tagName === "button" &&
+        node.find?.(child => child.tagName === "strong" && child.textContent === label));
+      assert.ok(card, label + " navigation card exists");
+      card.listeners.click();
+      assert.equal(opened.at(-1)[0], expected);
+    }
+    assert.equal(apiClients, 0, "navigation itself must never install or mutate data");
+  } finally { globalThis.document = prior; }
+});

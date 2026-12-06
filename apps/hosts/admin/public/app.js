@@ -272,6 +272,23 @@ const sharedPlatformExplorer = createSharedPlatformExplorer({
   onOpenExperiments: () => {
     state.activeCentralSection = "experiment";
     renderCentralView();
+  },
+  onOpenWorkspace: () => {
+    state.activeCentralSection = "workspaces";
+    renderCentralView();
+  },
+  onOpenFlow: () => {
+    state.activeCentralSection = "flow";
+    renderCentralView();
+  },
+  onOpenTechnical: () => {
+    state.activeCentralSection = "runtime";
+    renderCentralView();
+  },
+  onOpenGuidedDemo: ({ host, backend }) => {
+    // The setup overlay owns readiness checks and installation approval.
+    // Its Run Demo action opens the configured document demo modal.
+    openArchitectureSetup({ host, backend });
   }
 });
 
