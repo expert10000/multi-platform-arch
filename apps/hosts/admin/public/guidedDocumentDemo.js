@@ -299,8 +299,8 @@ export function createGuidedDocumentDemo({
         facts.append(card);
       }
       summary.append(facts);
-      const explanation = el("div", "guided-demo-result-explanation");
-      explanation.append(el("h4", "", "What this run demonstrated"));
+      const explanation = el("details", "guided-demo-result-explanation");
+      explanation.append(el("summary", "", "What this run demonstrated · Full verification notes"));
       const detailsList = el("ul", "guided-demo-verification-list");
       for (const statement of [
         evidence.documentAction
