@@ -218,4 +218,6 @@ test("article capture layout fits seven stages at desktop width and scrolls only
   assert.match(demo, /"TEST METHOD"/);
   assert.match(demo, /"BACKEND TESTED"/);
   assert.match(demo, /its native UI was not exercised/);
+  assert.match(demo, /el\("details", "guided-demo-result-explanation"\)/);
+  assert.match(demo, /Full verification notes/);
 });
