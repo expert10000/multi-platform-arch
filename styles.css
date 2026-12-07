@@ -244,3 +244,30 @@ table td small { display: block; color: var(--muted); margin-top: 3px; font-size
   .panel-top { gap: 6px; }
   .line-no { flex-basis: 30px; margin-right: 7px; }
 }
+
+/* Paper 5 source-driven map: links from architectural boundaries to real implementation. */
+.implementation-index { margin-top:28px; }
+.implementation-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.implementation-card { display:flex; flex-direction:column; gap:9px; min-width:0;
+  background:#fff; border:1px solid #d5e0e9; border-radius:12px;
+  padding:17px; box-shadow:0 2px 6px #1c34440a; }
+.implementation-card h3 { font-size:1.04rem; letter-spacing:-.02em; }
+.implementation-card p { color:var(--muted); font-size:.84rem; line-height:1.53; flex:1; }
+.implementation-actions { display:flex; flex-wrap:wrap; gap:7px 12px; align-items:center;
+  padding-top:7px; border-top:1px solid #e8edf2; }
+.implementation-actions a { color:#3e36a1; font-size:.79rem; font-weight:690; text-decoration:underline;
+  text-decoration-color:#c5b9ef; text-underline-offset:3px; overflow-wrap:anywhere; }
+.implementation-actions a:hover { color:#1e785f; }
+.architecture .js-sequence { gap:6px; }
+.architecture .js-sequence .layer-node { min-height:47px; }
+.architecture .js-sequence .layer-node:last-child { background:#17342f; }
+.architecture .js-sequence .layer-node:last-child strong { color:#d5f9e9; }
+.tone-storage { --tone:#71e1ad; --tint:#e2f6ec; --deep:#176e4b; }
+.context { margin-top:27px; }
+.provenance { max-width:295px; }
+@media(max-width:1150px) { .implementation-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) {
+  .implementation-grid { grid-template-columns:1fr; }
+  .implementation-card { padding:14px; }
+  .implementation-actions { gap:6px 13px; }
+}
