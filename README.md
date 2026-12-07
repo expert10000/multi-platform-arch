@@ -158,7 +158,7 @@ for exact code locations, qualification commands and limitations.
 
 ## Paper 5 — architecture, code and reproducibility
 
-This repository includes a source-controlled [Paper 5 manuscript](docs/paper5-paper.md) explaining how the shared platform is implemented, a [public source-code viewer](docs/source-viewer/index.html) with curated line-numbered excerpts, and a [publication landing page](docs/index.html).
+This repository includes a source-controlled [Paper 5 manuscript](docs/paper5-paper.md) explaining how the shared platform is implemented, a [public source-code viewer](docs/source-viewer/index.html) with a [Node-versus-Spring comparison](docs/source-viewer/compare.html) and a [clean Windows installation guide](docs/paper5-clean-windows-install.md) with curated line-numbered excerpts, and a [publication landing page](docs/index.html).
 
 After GitHub Pages is enabled for the project's workflow, the site is deployed under the repository's GitHub Pages project path. The workflow at [publish-paper5-pages.yml](.github/workflows/publish-paper5-pages.yml) generates a PDF edition from the manuscript. The separate editorial working draft is distributed independently; do not confuse it with the generated source-controlled edition.
 
