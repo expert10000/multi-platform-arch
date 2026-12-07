@@ -3019,3 +3019,12 @@ body { line-height: 1.45; }
   .guided-demo-dialog .guided-demo-modes { flex-direction:column; }
   .guided-demo-dialog .guided-demo-mode { flex:0 0 auto; width:100%; }
 }
+
+/* Keep full evidence available but folded for a publication-scale screenshot. */
+.guided-demo-dialog .guided-demo-result-explanation { display:block; padding:9px 5px 0; }
+.guided-demo-dialog .guided-demo-result-explanation > summary {
+  cursor:pointer; font-size:12px; font-weight:800; color:#245d52;
+  padding:5px 2px; line-height:1.45;
+}
+.guided-demo-dialog .guided-demo-result-explanation[open] > summary { margin-bottom:9px; }
+.guided-demo-dialog .guided-demo-result-explanation:not([open]) .guided-demo-verification-list { display:none; }
