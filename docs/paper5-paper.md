@@ -115,5 +115,6 @@ The strongest Paper 5 figure sequence is: **(1) architecture diagram → (2) Nod
 - [Public repository](https://github.com/expert10000/multi-platform-arch)
 - [Strategic source viewer](./source-viewer/index.html)
 - [Full backend implementation map](./cross-runtime-document-services.md)
-- [Manual Windows installation](../README.md#fresh-clone-setup)
+- [Manual Windows installation from scratch](./paper5-clean-windows-install.md)
+- [Node and Spring code comparison](./source-viewer/compare.html)
 - [Source Figure 1](../apps/hosts/admin/public/diagrams/shared-platform-overview.svg)
