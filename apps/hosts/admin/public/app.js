@@ -220,6 +220,7 @@ function restoreArchitectureSetup() {
   if (typeof sharedPlatformExplorer !== "undefined") {
     sharedPlatformExplorer.setRoute(setupWizard.selection());
   }
+  setupWizard.setCompact(false);
 }
 
 function closeArchitectureSetup() {
@@ -231,6 +232,7 @@ function openArchitectureSetup({ host, backend }) {
   setupWizard.selectTarget({ host, backend });
   if (!architectureSetupDialog.open) {
     architectureSetupMount.append(architectureSetupContent);
+    setupWizard.setCompact(true);
     architectureSetupDialog.showModal();
   }
   runAction(() => setupWizard.refresh());
