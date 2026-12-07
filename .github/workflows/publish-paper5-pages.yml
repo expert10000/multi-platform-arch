@@ -1,0 +1,52 @@
+name: Paper 5 public documentation and PDF
+
+on:
+  push:
+    branches: [MULTI-PLATFORM-ARCH]
+    paths:
+      - "docs/index.html"
+      - "docs/paper5-paper.md"
+      - "docs/source-viewer/**"
+      - "scripts/build-paper5-pdf.py"
+      - ".github/workflows/publish-paper5-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: paper5-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout public source
+        uses: actions/checkout@v4
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PDF renderer
+        run: python -m pip install reportlab==4.2.5
+      - name: Assemble Paper 5 site
+        run: |
+          mkdir -p _site/source-viewer
+          cp docs/index.html _site/index.html
+          cp docs/source-viewer/index.html _site/source-viewer/index.html
+          python scripts/build-paper5-pdf.py docs/paper5-paper.md _site/Paper5-Repository-Manuscript.pdf
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

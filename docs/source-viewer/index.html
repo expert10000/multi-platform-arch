@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Paper 5 | Shared Platform Source Viewer</title>
+<meta name="description" content="Public source-code walkthrough for the DZONE Shared Platform Paper 5: OpenAPI, JavaScript DocumentService, SQLite and Spring Boot."/>
+<style>
+:root{color-scheme:light;--ink:#1b3e50;--muted:#607782;--accent:#117764;--line:#dbe5e7;--bg:#f4f8f8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.53 system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:#102d38;color:#ecf8f5;padding:30px clamp(18px,4vw,70px)}
+header p{max-width:820px;margin:9px 0;color:#c0d5d9}h1{font-size:clamp(23px,3vw,34px);line-height:1.15;margin:0}
+header nav{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}a{color:inherit}header a{color:#a7e8d6}
+.layout{display:grid;grid-template-columns:310px minmax(0,1fr);gap:22px;max-width:1500px;margin:0 auto;padding:24px}
+aside,main{background:white;border:1px solid var(--line);border-radius:14px;min-width:0}
+aside{padding:16px;align-self:start;position:sticky;top:15px;max-height:calc(100vh - 30px);overflow:auto}
+aside h2{margin:0 0 12px;font-size:16px}
+#filter{width:100%;border:1px solid #bfd4cf;border-radius:8px;min-height:42px;padding:8px 11px;font:inherit;margin-bottom:12px}
+.file-list{display:grid;gap:6px}.file-tab{width:100%;background:#fff;text-align:left;border:1px solid transparent;border-radius:8px;padding:10px;display:grid;gap:3px;cursor:pointer;color:var(--ink)}
+.file-tab:hover{background:#f2f8f6}.file-tab.active,.file-tab:focus-visible{background:#e8f7f1;border-color:#86c1ad;outline:0}
+.tab-group{font-size:10px;font-weight:800;letter-spacing:.07em;color:var(--accent);text-transform:uppercase}
+.file-tab strong{font-size:13px}.file-tab small{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+main{padding:22px}.source-head{display:flex;justify-content:space-between;align-items:start;gap:20px;flex-wrap:wrap;margin-bottom:16px}
+.source-head h2{font-size:clamp(20px,2.1vw,28px);margin:2px 0 6px}.source-head p{margin:0;color:var(--muted);max-width:620px}
+.eyebrow{text-transform:uppercase;color:var(--accent)!important;font-size:11px!important;font-weight:850;letter-spacing:.08em}
+.source-link{border:1px solid #98cbbd;background:#eef8f3;padding:9px 12px;border-radius:8px;color:#0d6757;text-decoration:none;font-weight:700;font-size:12px}
+.code-viewport{background:#152c36;color:#e0e9e9;border-radius:12px;max-height:68vh;overflow:auto}
+pre{margin:0;padding:16px 0;font:12px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace}
+.code-line{display:flex;width:max-content;min-width:100%;padding-right:18px}
+.line-no{display:inline-block;width:52px;flex:0 0 52px;text-align:right;padding-right:15px;color:#85a2ac;user-select:none;border-right:1px solid #405763}
+.line-code{white-space:pre;padding-left:16px}
+.source-foot{color:var(--muted);font-size:12px;margin:13px 0 0}
+.note{padding:15px;border:1px solid #cee2dc;border-radius:10px;background:#f4faf8;color:#49666c;margin-top:15px;font-size:13px}
+@media(max-width:850px){.layout{grid-template-columns:1fr;padding:12px}aside{position:static;max-height:none}.file-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.file-list{grid-template-columns:1fr}main{padding:12px}}
+</style></head>
+<body><header><p class="eyebrow" style="color:#9ee5d1!important">DZONE-2027 · Paper 5</p>
+<h1>Shared Platform — Source Code Viewer</h1>
+<p>Trace a single document operation from the public OpenAPI contract through Node.js, Spring Boot, service implementations and local SQLite. Curated code excerpts are linked to their original repository files.</p>
+<nav><a href="https://github.com/expert10000/multi-platform-arch">Public repository</a>
+<a href="https://github.com/expert10000/multi-platform-arch/blob/MULTI-PLATFORM-ARCH/docs/paper5-paper.md">Read Paper 5 manuscript</a></nav></header>
+<div class="layout"><aside><h2>Implementation map</h2>
+<input id="filter" type="search" placeholder="Find service, runtime or file…" aria-label="Filter implementation files"/>
+<div class="file-list" id="fileList"><button type="button" class="file-tab" data-target="code-0" aria-controls="code-0"><span class="tab-group">Contract</span><strong>Public API contract</strong><small>contracts/openapi.yaml</small></button>
+<button type="button" class="file-tab" data-target="code-1" aria-controls="code-1"><span class="tab-group">Shared core</span><strong>Platform composition</strong><small>packages/platform/src/createPlatform.js</small></button>
+<button type="button" class="file-tab" data-target="code-2" aria-controls="code-2"><span class="tab-group">Shared core</span><strong>JavaScript document service</strong><small>packages/platform/src/services/documentService.js</small></button>
+<button type="button" class="file-tab" data-target="code-3" aria-controls="code-3"><span class="tab-group">Persistence</span><strong>SQLite adapter</strong><small>packages/platform/src/repositories/sqliteRepositories.js</small></button>
+<button type="button" class="file-tab" data-target="code-4" aria-controls="code-4"><span class="tab-group">Backends</span><strong>Node server</strong><small>apps/backends/node/src/server.js</small></button>
+<button type="button" class="file-tab" data-target="code-5" aria-controls="code-5"><span class="tab-group">Backends</span><strong>Spring HTTP controller</strong><small>apps/backends/spring/src/main/java/com/dzone/platform/PlatformController.java</small></button>
+<button type="button" class="file-tab" data-target="code-6" aria-controls="code-6"><span class="tab-group">Backends</span><strong>Spring DocumentService</strong><small>apps/backends/spring/src/main/java/com/dzone/platform/DocumentService.java</small></button>
+<button type="button" class="file-tab" data-target="code-7" aria-controls="code-7"><span class="tab-group">Backends</span><strong>Python service</strong><small>apps/backends/python/document_service.py</small></button>
+<button type="button" class="file-tab" data-target="code-8" aria-controls="code-8"><span class="tab-group">Demo &amp; UX</span><strong>Guided demo runner</strong><small>apps/hosts/admin/public/guidedDocumentDemo.js</small></button>
+<button type="button" class="file-tab" data-target="code-9" aria-controls="code-9"><span class="tab-group">Demo &amp; UX</span><strong>Guided setup</strong><small>apps/hosts/admin/public/setupWizard.js</small></button></div></aside>
+<main id="viewer"><section class="source-panel" id="code-0" ><div class="source-head"><div><p class="eyebrow">Contract / HTTP operations and typed document resources</p><h2>Public API contract</h2><p>All runtime implementations agree on a single external contract.</p></div><a class="source-link" href="https://github.com/expert10000/multi-platform-arch/blob/MULTI-PLATFORM-ARCH/contracts/openapi.yaml#L1-L56" target="_blank" rel="noopener noreferrer">Full GitHub source ↗</a></div><div class="code-viewport"><pre><code><span class="code-line"><span class="line-no">1</span><span class="line-code">openapi: 3.1.0</span></span>
+<span class="code-line"><span class="line-no">2</span><span class="line-code">info:</span></span>
+<span class="code-line"><span class="line-no">3</span><span class="line-code">  title: DZONE Shared Platform API</span></span>
+<span class="code-line"><span class="line-no">4</span><span class="line-code">  version: 0.1.0</span></span>
+<span class="code-line"><span class="line-no">5</span><span class="line-code">  description: Runtime-independent contract for workspaces, documents, and processing jobs.</span></span>
+<span class="code-line"><span class="line-no">6</span><span class="line-code">servers:</span></span>
+<span class="code-line"><span class="line-no">7</span><span class="line-code">  - url: http://localhost:3000</span></span>
+<span class="code-line"><span class="line-no">8</span><span class="line-code">paths:</span></span>
+<span class="code-line"><span class="line-no">9</span><span class="line-code">  /health:</span></span>
+<span class="code-line"><span class="line-no">10</span><span class="line-code">    get:</span></span>
+<span class="code-line"><span class="line-no">11</span><span class="line-code">      operationId: getHealth</span></span>
+<span class="code-line"><span class="line-no">12</span><span class="line-code">      responses:</span></span>
+<span class="code-line"><span class="line-no">13</span><span class="line-code">        &quot;200&quot;:</span></span>
+<span class="code-line"><span class="line-no">14</span><span class="line-code">          description: Service health.</span></span>
+<span class="code-line"><span class="line-no">15</span><span class="line-code">          content:</span></span>
+<span class="code-line"><span class="line-no">16</span><span class="line-code">            application/json:</span></span>
+<span class="code-line"><span class="line-no">17</span><span class="line-code">              schema:</span></span>
+<span class="code-line"><span class="line-no">18</span><span class="line-code">                $ref: &quot;#/components/schemas/Health&quot;</span></span>
+<span class="code-line"><span class="line-no">19</span><span class="line-code">  /runtime/hosts/electron/open:</span></span>
+<span class="code-line"><span class="line-no">20</span><span class="line-code">    post:</span></span>
+<span class="code-line"><span class="line-no">21</span><span class="line-code">      operationId: launchElectronHost</span></span>
+<span class="code-line"><span class="line-no">22</span><span class="line-code">      responses:</span></span>
+<span class="code-line"><span class="line-no">23</span><span class="line-code">        &quot;202&quot;:</span></span>
+<span class="code-line"><span class="line-no">24</span><span class="line-code">          description: Electron host launch requested.</span></span>
+<span class="code-line"><span class="line-no">25</span><span class="line-code">          content:</span></span>
+<span class="code-line"><span class="line-no">26</span><span class="line-code">            application/json:</span></span>
+<span class="code-line"><span class="line-no">27</span><span class="line-code">              schema:</span></span>
+<span class="code-line"><span class="line-no">28</span><span class="line-code">                $ref: &quot;#/components/schemas/RuntimeHostLaunchResult&quot;</span></span>
+<span class="code-line"><span class="line-no">29</span><span class="line-code">  /runtime/hosts/electron/close:</span></span>
+<span class="code-line"><span class="line-no">30</span><span class="line-code">    post:</span></span>
+<span class="code-line"><span class="line-no">31</span><span class="line-code">      operationId: closeElectronHost</span></span>
+<span class="code-line"><span class="line-no">32</span><span class="line-code">      responses:</span></span>
+<span class="code-line"><span class="line-no">33</span><span class="line-code">        &quot;202&quot;:</span></span>
+<span class="code-line"><span class="line-no">34</span><span class="line-code">          description: Electron host close requested.</span></span>
+<span class="code-line"><span class="line-no">35</span><span class="line-code">          content:</span></span>
+<span class="code-line"><span class="line-no">36</span><span class="line-code">            application/json:</span></span>
+<span class="code-line"><span class="line-no">37</span><span class="line-code">              schema:</span></span>
+<span class="code-line"><span class="line-no">38</span><span class="line-code">                $ref: &quot;#/components/schemas/RuntimeHostLaunchResult&quot;</span></span>
+<span class="code-line"><span class="line-no">39</span><span class="line-code">  /runtime/hosts/dotnet-desktop/open:</span></span>
+<span class="code-line"><span class="line-no">40</span><span class="line-code">    post:</span></span>
+<span class="code-line"><span class="line-no">41</span><span class="line-code">      operationId: launchDotnetDesktopHost</span></span>
+<span class="code-line"><span class="line-no">42</span><span class="line-code">      responses:</span></span>
+<span class="code-line"><span class="line-no">43</span><span class="line-code">        &quot;202&quot;:</span></span>
+<span class="code-line"><span class="line-no">44</span><span class="line-code">          description: .NET Desktop host launch requested.</span></span>
+<span class="code-line"><span class="line-no">45</span><span class="line-code">          content:</span></span>
+<span class="code-line"><span class="line-no">46</span><span class="line-code">            application/json:</span></span>
+<span class="code-line"><span class="line-no">47</span><span class="line-code">              schema:</span></span>
+<span class="code-line"><span class="line-no">48</span><span class="line-code">                $ref: &quot;#/components/schemas/RuntimeHostLaunchResult&quot;</span></span>
+<span class="code-line"><span class="line-no">49</span><span class="line-code">  /runtime/hosts/dotnet-desktop/close:</span></span>
+<span class="code-line"><span class="line-no">50</span><span class="line-code">    post:</span></span>
+<span class="code-line"><span class="line-no">51</span><span class="line-code">      operationId: closeDotnetDesktopHost</span></span>
+<span class="code-line"><span class="line-no">52</span><span class="line-code">      responses:</span></span>
+<span class="code-line"><span class="line-no">53</span><span class="line-code">        &quot;202&quot;:</span></span>
+<span class="code-line"><span class="line-no">54</span><span class="line-code">          description: .NET Desktop host close requested.</span></span>
+<span class="code-line"><span class="line-no">55</span><span class="line-code">          content:</span></span>
+<span class="code-line"><span class="line-no">56</span><span class="line-code">            application/json:</span></span></code></pre></div><p class="source-foot">Excerpt from public repository at lines 1–56. Open the file on GitHub for its full context and revision history.</p></section>
+<section class="source-panel" id="code-1" hidden><div class="source-head"><div><p class="eyebrow">Shared core / Dependency injection and repository selection</p><h2>Platform composition</h2><p>Node composes DocumentService with SQLite repositories and a queue.</p></div><a class="source-link" href="https://github.com/expert10000/multi-platform-arch/blob/MULTI-PLATFORM-ARCH/packages/platform/src/createPlatform.js#L1-L59" target="_blank" rel="noopener noreferrer">Full GitHub source ↗</a></div><div class="code-viewport"><pre><code><span class="code-line"><span class="line-no">1</span><span class="line-code">import {</span></span>
+<span class="code-line"><span class="line-no">2</span><span class="line-code">  InMemoryDocumentRepository,</span></span>
+<span class="code-line"><span class="line-no">3</span><span class="line-code">  InMemoryJobRepository,</span></span>
+<span class="code-line"><span class="line-no">4</span><span class="line-code">  InMemoryWorkspaceRepository</span></span>
+<span class="code-line"><span class="line-no">5</span><span class="line-code">} from &quot;./repositories/inMemoryRepositories.js&quot;;</span></span>
+<span class="code-line"><span class="line-no">6</span><span class="line-code">import {</span></span>
+<span class="code-line"><span class="line-no">7</span><span class="line-code">  createSqliteRepositories,</span></span>
+<span class="code-line"><span class="line-no">8</span><span class="line-code">  openSqliteDatabase</span></span>
+<span class="code-line"><span class="line-no">9</span><span class="line-code">} from &quot;./repositories/sqliteRepositories.js&quot;;</span></span>
+<span class="code-line"><span class="line-no">10</span><span class="line-code">import { DocumentService } from &quot;./services/documentService.js&quot;;</span></span>
+<span class="code-line"><span class="line-no">11</span><span class="line-code">import { InMemoryWorkerQueue } from &quot;./workers/inMemoryWorkerQueue.js&quot;;</span></span>
+<span class="code-line"><span class="line-no">12</span><span class="line-code">import { JobWorker } from &quot;./workers/jobWorker.js&quot;;</span></span>
+<span class="code-line"><span class="line-no">13</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">14</span><span class="line-code">export function createPlatform() {</span></span>
+<span class="code-line"><span class="line-no">15</span><span class="line-code">  const repositories = {</span></span>
+<span class="code-line"><span class="line-no">16</span><span class="line-code">    workspaces: new InMemoryWorkspaceRepository(),</span></span>
+<span class="code-line"><span class="line-no">17</span><span class="line-code">    documents: new InMemoryDocumentRepository(),</span></span>
+<span class="code-line"><span class="line-no">18</span><span class="line-code">    jobs: new InMemoryJobRepository()</span></span>
+<span class="code-line"><span class="line-no">19</span><span class="line-code">  };</span></span>
+<span class="code-line"><span class="line-no">20</span><span class="line-code">  const workerQueue = new InMemoryWorkerQueue();</span></span>
+<span class="code-line"><span class="line-no">21</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">22</span><span class="line-code">  return {</span></span>
+<span class="code-line"><span class="line-no">23</span><span class="line-code">    repositories,</span></span>
+<span class="code-line"><span class="line-no">24</span><span class="line-code">    workerQueue,</span></span>
+<span class="code-line"><span class="line-no">25</span><span class="line-code">    workers: {</span></span>
+<span class="code-line"><span class="line-no">26</span><span class="line-code">      jobs: new JobWorker({</span></span>
+<span class="code-line"><span class="line-no">27</span><span class="line-code">        jobs: repositories.jobs</span></span>
+<span class="code-line"><span class="line-no">28</span><span class="line-code">      })</span></span>
+<span class="code-line"><span class="line-no">29</span><span class="line-code">    },</span></span>
+<span class="code-line"><span class="line-no">30</span><span class="line-code">    services: {</span></span>
+<span class="code-line"><span class="line-no">31</span><span class="line-code">      documents: new DocumentService({</span></span>
+<span class="code-line"><span class="line-no">32</span><span class="line-code">        ...repositories,</span></span>
+<span class="code-line"><span class="line-no">33</span><span class="line-code">        workerQueue</span></span>
+<span class="code-line"><span class="line-no">34</span><span class="line-code">      })</span></span>
+<span class="code-line"><span class="line-no">35</span><span class="line-code">    }</span></span>
+<span class="code-line"><span class="line-no">36</span><span class="line-code">  };</span></span>
+<span class="code-line"><span class="line-no">37</span><span class="line-code">}</span></span>
+<span class="code-line"><span class="line-no">38</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">39</span><span class="line-code">export function createSqlitePlatform({ databasePath } = {}) {</span></span>
+<span class="code-line"><span class="line-no">40</span><span class="line-code">  if (!databasePath) {</span></span>
+<span class="code-line"><span class="line-no">41</span><span class="line-code">    throw new Error(&quot;databasePath is required for SQLite platform storage.&quot;);</span></span>
+<span class="code-line"><span class="line-no">42</span><span class="line-code">  }</span></span>
+<span class="code-line"><span class="line-no">43</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">44</span><span class="line-code">  const database = openSqliteDatabase(databasePath);</span></span>
+<span class="code-line"><span class="line-no">45</span><span class="line-code">  const repositories = createSqliteRepositories(database);</span></span>
+<span class="code-line"><span class="line-no">46</span><span class="line-code">  const workerQueue = new InMemoryWorkerQueue();</span></span>
+<span class="code-line"><span class="line-no">47</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">48</span><span class="line-code">  return {</span></span>
+<span class="code-line"><span class="line-no">49</span><span class="line-code">    database,</span></span>
+<span class="code-line"><span class="line-no">50</span><span class="line-code">    repositories,</span></span>
+<span class="code-line"><span class="line-no">51</span><span class="line-code">    workerQueue,</span></span>
+<span class="code-line"><span class="line-no">52</span><span class="line-code">    workers: {</span></span>
+<span class="code-line"><span class="line-no">53</span><span class="line-code">      jobs: new JobWorker({</span></span>
+<span class="code-line"><span class="line-no">54</span><span class="line-code">        jobs: repositories.jobs</span></span>
+<span class="code-line"><span class="line-no">55</span><span class="line-code">      })</span></span>
+<span class="code-line"><span class="line-no">56</span><span class="line-code">    },</span></span>
+<span class="code-line"><span class="line-no">57</span><span class="line-code">    close() {</span></span>
+<span class="code-line"><span class="line-no">58</span><span class="line-code">      database.close();</span></span>
+<span class="code-line"><span class="line-no">59</span><span class="line-code">    },</span></span></code></pre></div><p class="source-foot">Excerpt from public repository at lines 1–59. Open the file on GitHub for its full context and revision history.</p></section>
+<section class="source-panel" id="code-2" hidden><div class="source-head"><div><p class="eyebrow">Shared core / Create/update service logic</p><h2>JavaScript document service</h2><p>Validates document fields, preserves identity, delegates storage.</p></div><a class="source-link" href="https://github.com/expert10000/multi-platform-arch/blob/MULTI-PLATFORM-ARCH/packages/platform/src/services/documentService.js#L54-L104" target="_blank" rel="noopener noreferrer">Full GitHub source ↗</a></div><div class="code-viewport"><pre><code><span class="code-line"><span class="line-no">54</span><span class="line-code">    const workspaceId = requireText(input?.workspaceId, &quot;Workspace id&quot;);</span></span>
+<span class="code-line"><span class="line-no">55</span><span class="line-code">    await this.getWorkspace(workspaceId);</span></span>
+<span class="code-line"><span class="line-no">56</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">57</span><span class="line-code">    const title = requireText(input?.title, &quot;Document title&quot;);</span></span>
+<span class="code-line"><span class="line-no">58</span><span class="line-code">    const status = input.status ?? &quot;draft&quot;;</span></span>
+<span class="code-line"><span class="line-no">59</span><span class="line-code">    validateDocumentStatus(status);</span></span>
+<span class="code-line"><span class="line-no">60</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">61</span><span class="line-code">    const timestamp = nowIso();</span></span>
+<span class="code-line"><span class="line-no">62</span><span class="line-code">    const document = {</span></span>
+<span class="code-line"><span class="line-no">63</span><span class="line-code">      id: createId(&quot;document&quot;),</span></span>
+<span class="code-line"><span class="line-no">64</span><span class="line-code">      workspaceId,</span></span>
+<span class="code-line"><span class="line-no">65</span><span class="line-code">      title,</span></span>
+<span class="code-line"><span class="line-no">66</span><span class="line-code">      status,</span></span>
+<span class="code-line"><span class="line-no">67</span><span class="line-code">      tags: normalizeTags(input.tags),</span></span>
+<span class="code-line"><span class="line-no">68</span><span class="line-code">      createdAt: timestamp,</span></span>
+<span class="code-line"><span class="line-no">69</span><span class="line-code">      updatedAt: timestamp</span></span>
+<span class="code-line"><span class="line-no">70</span><span class="line-code">    };</span></span>
+<span class="code-line"><span class="line-no">71</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">72</span><span class="line-code">    return this.documents.create(document);</span></span>
+<span class="code-line"><span class="line-no">73</span><span class="line-code">  }</span></span>
+<span class="code-line"><span class="line-no">74</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">75</span><span class="line-code">  async updateDocument(id, input) {</span></span>
+<span class="code-line"><span class="line-no">76</span><span class="line-code">    const existing = await this.getDocument(id);</span></span>
+<span class="code-line"><span class="line-no">77</span><span class="line-code">    const nextStatus = input.status ?? existing.status;</span></span>
+<span class="code-line"><span class="line-no">78</span><span class="line-code">    validateDocumentStatus(nextStatus);</span></span>
+<span class="code-line"><span class="line-no">79</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">80</span><span class="line-code">    const updatedAt = nextTimestampAfter(existing.updatedAt);</span></span>
+<span class="code-line"><span class="line-no">81</span><span class="line-code">    const updated = {</span></span>
+<span class="code-line"><span class="line-no">82</span><span class="line-code">      ...existing,</span></span>
+<span class="code-line"><span class="line-no">83</span><span class="line-code">      title:</span></span>
+<span class="code-line"><span class="line-no">84</span><span class="line-code">        input.title === undefined</span></span>
+<span class="code-line"><span class="line-no">85</span><span class="line-code">          ? existing.title</span></span>
+<span class="code-line"><span class="line-no">86</span><span class="line-code">          : requireText(input.title, &quot;Document title&quot;),</span></span>
+<span class="code-line"><span class="line-no">87</span><span class="line-code">      status: nextStatus,</span></span>
+<span class="code-line"><span class="line-no">88</span><span class="line-code">      tags: input.tags === undefined ? existing.tags : normalizeTags(input.tags),</span></span>
+<span class="code-line"><span class="line-no">89</span><span class="line-code">      updatedAt</span></span>
+<span class="code-line"><span class="line-no">90</span><span class="line-code">    };</span></span>
+<span class="code-line"><span class="line-no">91</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">92</span><span class="line-code">    return this.documents.update(updated);</span></span>
+<span class="code-line"><span class="line-no">93</span><span class="line-code">  }</span></span>
+<span class="code-line"><span class="line-no">94</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">95</span><span class="line-code">  async deleteDocument(id) {</span></span>
+<span class="code-line"><span class="line-no">96</span><span class="line-code">    await this.getDocument(id);</span></span>
+<span class="code-line"><span class="line-no">97</span><span class="line-code">    await this.documents.delete(id);</span></span>
+<span class="code-line"><span class="line-no">98</span><span class="line-code">  }</span></span>
+<span class="code-line"><span class="line-no">99</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">100</span><span class="line-code">  async attachDocumentFile(id, input) {</span></span>
+<span class="code-line"><span class="line-no">101</span><span class="line-code">    const existing = await this.getDocument(id);</span></span>
+<span class="code-line"><span class="line-no">102</span><span class="line-code">    const size = validateFileSize(input?.size);</span></span>
+<span class="code-line"><span class="line-no">103</span><span class="line-code">    const updated = {</span></span>
+<span class="code-line"><span class="line-no">104</span><span class="line-code">      ...existing,</span></span></code></pre></div><p class="source-foot">Excerpt from public repository at lines 54–104. Open the file on GitHub for its full context and revision history.</p></section>
+<section class="source-panel" id="code-3" hidden><div class="source-head"><div><p class="eyebrow">Persistence / Database setup and repository ports</p><h2>SQLite adapter</h2><p>A local SQLite file stores metadata for cross-runtime visibility.</p></div><a class="source-link" href="https://github.com/expert10000/multi-platform-arch/blob/MULTI-PLATFORM-ARCH/packages/platform/src/repositories/sqliteRepositories.js#L1-L32" target="_blank" rel="noopener noreferrer">Full GitHub source ↗</a></div><div class="code-viewport"><pre><code><span class="code-line"><span class="line-no">1</span><span class="line-code">import { mkdirSync } from &quot;node:fs&quot;;</span></span>
+<span class="code-line"><span class="line-no">2</span><span class="line-code">import { dirname } from &quot;node:path&quot;;</span></span>
+<span class="code-line"><span class="line-no">3</span><span class="line-code">import { DatabaseSync } from &quot;node:sqlite&quot;;</span></span>
+<span class="code-line"><span class="line-no">4</span><span class="line-code">import { NotFoundError } from &quot;../errors.js&quot;;</span></span>
+<span class="code-line"><span class="line-no">5</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">6</span><span class="line-code">export function openSqliteDatabase(databasePath) {</span></span>
+<span class="code-line"><span class="line-no">7</span><span class="line-code">  mkdirSync(dirname(databasePath), { recursive: true });</span></span>
+<span class="code-line"><span class="line-no">8</span><span class="line-code">  const database = new DatabaseSync(databasePath);</span></span>
+<span class="code-line"><span class="line-no">9</span><span class="line-code">  database.exec(&quot;PRAGMA foreign_keys = ON&quot;);</span></span>
+<span class="code-line"><span class="line-no">10</span><span class="line-code">  database.exec(&quot;PRAGMA busy_timeout = 10000&quot;);</span></span>
+<span class="code-line"><span class="line-no">11</span><span class="line-code">  // Use SQLite rollback journal for this small local multi-process experiment;</span></span>
+<span class="code-line"><span class="line-no">12</span><span class="line-code">  // no WAL dependency on runtime-bundled SQLite versions or network filesystems.</span></span>
+<span class="code-line"><span class="line-no">13</span><span class="line-code">  database.exec(&quot;PRAGMA journal_mode = DELETE&quot;);</span></span>
+<span class="code-line"><span class="line-no">14</span><span class="line-code">  migrate(database);</span></span>
+<span class="code-line"><span class="line-no">15</span><span class="line-code">  return database;</span></span>
+<span class="code-line"><span class="line-no">16</span><span class="line-code">}</span></span>
+<span class="code-line"><span class="line-no">17</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">18</span><span class="line-code">export function createSqliteRepositories(database) {</span></span>
+<span class="code-line"><span class="line-no">19</span><span class="line-code">  return {</span></span>
+<span class="code-line"><span class="line-no">20</span><span class="line-code">    workspaces: new SqliteWorkspaceRepository(database),</span></span>
+<span class="code-line"><span class="line-no">21</span><span class="line-code">    documents: new SqliteDocumentRepository(database),</span></span>
+<span class="code-line"><span class="line-no">22</span><span class="line-code">    jobs: new SqliteJobRepository(database)</span></span>
+<span class="code-line"><span class="line-no">23</span><span class="line-code">  };</span></span>
+<span class="code-line"><span class="line-no">24</span><span class="line-code">}</span></span>
+<span class="code-line"><span class="line-no">25</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">26</span><span class="line-code">class SqliteWorkspaceRepository {</span></span>
+<span class="code-line"><span class="line-no">27</span><span class="line-code">  constructor(database) {</span></span>
+<span class="code-line"><span class="line-no">28</span><span class="line-code">    this.database = database;</span></span>
+<span class="code-line"><span class="line-no">29</span><span class="line-code">  }</span></span>
+<span class="code-line"><span class="line-no">30</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">31</span><span class="line-code">  async list() {</span></span>
+<span class="code-line"><span class="line-no">32</span><span class="line-code">    return this.database</span></span></code></pre></div><p class="source-foot">Excerpt from public repository at lines 1–32. Open the file on GitHub for its full context and revision history.</p></section>
+<section class="source-panel" id="code-4" hidden><div class="source-head"><div><p class="eyebrow">Backends / Node adapter and shared platform composition</p><h2>Node server</h2><p>HTTP transport delegates operations to injected services.</p></div><a class="source-link" href="https://github.com/expert10000/multi-platform-arch/blob/MULTI-PLATFORM-ARCH/apps/backends/node/src/server.js#L1-L54" target="_blank" rel="noopener noreferrer">Full GitHub source ↗</a></div><div class="code-viewport"><pre><code><span class="code-line"><span class="line-no">1</span><span class="line-code">import { createServer as createHttpServer } from &quot;node:http&quot;;</span></span>
+<span class="code-line"><span class="line-no">2</span><span class="line-code">import { spawn } from &quot;node:child_process&quot;;</span></span>
+<span class="code-line"><span class="line-no">3</span><span class="line-code">import { createLocalManagementSecurity } from &quot;./localManagementSecurity.js&quot;;</span></span>
+<span class="code-line"><span class="line-no">4</span><span class="line-code">import { existsSync } from &quot;node:fs&quot;;</span></span>
+<span class="code-line"><span class="line-no">5</span><span class="line-code">import { appendFile, mkdir, readFile, writeFile } from &quot;node:fs/promises&quot;;</span></span>
+<span class="code-line"><span class="line-no">6</span><span class="line-code">import { dirname, extname, join, normalize } from &quot;node:path&quot;;</span></span>
+<span class="code-line"><span class="line-no">7</span><span class="line-code">import { fileURLToPath } from &quot;node:url&quot;;</span></span>
+<span class="code-line"><span class="line-no">8</span><span class="line-code">import { createPlatform, NotFoundError, ValidationError } from &quot;../../../../packages/platform/src/index.js&quot;;</span></span>
+<span class="code-line"><span class="line-no">9</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">10</span><span class="line-code">const adminPublicRoot = fileURLToPath(new URL(&quot;../../../hosts/admin/public&quot;, import.meta.url));</span></span>
+<span class="code-line"><span class="line-no">11</span><span class="line-code">const webPublicRoot = fileURLToPath(new URL(&quot;../../../hosts/web/public&quot;, import.meta.url));</span></span>
+<span class="code-line"><span class="line-no">12</span><span class="line-code">const sharedPublicRoot = fileURLToPath(new URL(&quot;../../../hosts/shared/public&quot;, import.meta.url));</span></span>
+<span class="code-line"><span class="line-no">13</span><span class="line-code">const electronHostRoot = fileURLToPath(new URL(&quot;../../../hosts/electron/&quot;, import.meta.url));</span></span>
+<span class="code-line"><span class="line-no">14</span><span class="line-code">const dotnetDesktopHostRoot = fileURLToPath(new URL(&quot;../../../hosts/dotnet-desktop/&quot;, import.meta.url));</span></span>
+<span class="code-line"><span class="line-no">15</span><span class="line-code">const mauiHostRoot = fileURLToPath(new URL(&quot;../../../hosts/maui/DzoneMauiHost/&quot;, import.meta.url));</span></span>
+<span class="code-line"><span class="line-no">16</span><span class="line-code">const aspNetCoreBackendRoot = fileURLToPath(new URL(&quot;../../aspnet-core/&quot;, import.meta.url));</span></span>
+<span class="code-line"><span class="line-no">17</span><span class="line-code">const repoRoot = fileURLToPath(new URL(&quot;../../../../&quot;, import.meta.url));</span></span>
+<span class="code-line"><span class="line-no">18</span><span class="line-code">const mauiInstallScript = fileURLToPath(new URL(&quot;../../../../scripts/install-maui-workload.ps1&quot;, import.meta.url));</span></span>
+<span class="code-line"><span class="line-no">19</span><span class="line-code">const springInstallScript = fileURLToPath(new URL(&quot;../../../../scripts/install-spring-tooling.ps1&quot;, import.meta.url));</span></span>
+<span class="code-line"><span class="line-no">20</span><span class="line-code">const pythonInstallScript = fileURLToPath(new URL(&quot;../../../../scripts/install-python-tooling.ps1&quot;, import.meta.url));</span></span>
+<span class="code-line"><span class="line-no">21</span><span class="line-code">const dotnetInstallScript = fileURLToPath(new URL(&quot;../../../../scripts/install-dotnet-tooling.ps1&quot;, import.meta.url));</span></span>
+<span class="code-line"><span class="line-no">22</span><span class="line-code">const electronDepsInstallScript = fileURLToPath(new URL(&quot;../../../../scripts/install-electron-deps.ps1&quot;, import.meta.url));</span></span>
+<span class="code-line"><span class="line-no">23</span><span class="line-code">const defaultMauiSetupLog = fileURLToPath(new URL(&quot;../../../../data/runtime/maui-setup.log&quot;, import.meta.url));</span></span>
+<span class="code-line"><span class="line-no">24</span><span class="line-code">const defaultSpringSetupLog = fileURLToPath(new URL(&quot;../../../../data/runtime/spring-setup.log&quot;, import.meta.url));</span></span>
+<span class="code-line"><span class="line-no">25</span><span class="line-code">const defaultPythonSetupLog = fileURLToPath(new URL(&quot;../../../../data/runtime/python-setup.log&quot;, import.meta.url));</span></span>
+<span class="code-line"><span class="line-no">26</span><span class="line-code">const defaultDotnetSetupLog = fileURLToPath(new URL(&quot;../../../../data/runtime/dotnet-setup.log&quot;, import.meta.url));</span></span>
+<span class="code-line"><span class="line-no">27</span><span class="line-code">const defaultElectronDepsSetupLog = fileURLToPath(new URL(&quot;../../../../data/runtime/electron-deps-setup.log&quot;, import.meta.url));</span></span>
+<span class="code-line"><span class="line-no">28</span><span class="line-code">const defaultFileStorageRoot = fileURLToPath(new URL(&quot;../../../../data/files/&quot;, import.meta.url));</span></span>
+<span class="code-line"><span class="line-no">29</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">30</span><span class="line-code">export function createServer(</span></span>
+<span class="code-line"><span class="line-no">31</span><span class="line-code">  platform = createPlatform(),</span></span>
+<span class="code-line"><span class="line-no">32</span><span class="line-code">  options = {}</span></span>
+<span class="code-line"><span class="line-no">33</span><span class="line-code">) {</span></span>
+<span class="code-line"><span class="line-no">34</span><span class="line-code">  const {</span></span>
+<span class="code-line"><span class="line-no">35</span><span class="line-code">    fileStorageRoot = defaultFileStorageRoot,</span></span>
+<span class="code-line"><span class="line-no">36</span><span class="line-code">    launchElectronHost,</span></span>
+<span class="code-line"><span class="line-no">37</span><span class="line-code">    closeElectronHost,</span></span>
+<span class="code-line"><span class="line-no">38</span><span class="line-code">    launchDotnetDesktopHost,</span></span>
+<span class="code-line"><span class="line-no">39</span><span class="line-code">    closeDotnetDesktopHost,</span></span>
+<span class="code-line"><span class="line-no">40</span><span class="line-code">    launchMauiHost,</span></span>
+<span class="code-line"><span class="line-no">41</span><span class="line-code">    closeMauiHost,</span></span>
+<span class="code-line"><span class="line-no">42</span><span class="line-code">    launchSpringBackend,</span></span>
+<span class="code-line"><span class="line-no">43</span><span class="line-code">    closeSpringBackend,</span></span>
+<span class="code-line"><span class="line-no">44</span><span class="line-code">    setupMauiHost,</span></span>
+<span class="code-line"><span class="line-no">45</span><span class="line-code">    getMauiSetupStatus,</span></span>
+<span class="code-line"><span class="line-no">46</span><span class="line-code">    setupSpringBackend,</span></span>
+<span class="code-line"><span class="line-no">47</span><span class="line-code">    getSpringSetupStatus,</span></span>
+<span class="code-line"><span class="line-no">48</span><span class="line-code">    launchAspNetCoreBackend,</span></span>
+<span class="code-line"><span class="line-no">49</span><span class="line-code">    closeAspNetCoreBackend,</span></span>
+<span class="code-line"><span class="line-no">50</span><span class="line-code">    setupPythonTooling,</span></span>
+<span class="code-line"><span class="line-no">51</span><span class="line-code">    getPythonToolingStatus,</span></span>
+<span class="code-line"><span class="line-no">52</span><span class="line-code">    setupDotnetTooling,</span></span>
+<span class="code-line"><span class="line-no">53</span><span class="line-code">    getDotnetToolingStatus,</span></span>
+<span class="code-line"><span class="line-no">54</span><span class="line-code">    setupElectronDependencies,</span></span></code></pre></div><p class="source-foot">Excerpt from public repository at lines 1–54. Open the file on GitHub for its full context and revision history.</p></section>
+<section class="source-panel" id="code-5" hidden><div class="source-head"><div><p class="eyebrow">Backends / Spring Boot document endpoints</p><h2>Spring HTTP controller</h2><p>Compare the same PUT/POST calls to Node service contracts.</p></div><a class="source-link" href="https://github.com/expert10000/multi-platform-arch/blob/MULTI-PLATFORM-ARCH/apps/backends/spring/src/main/java/com/dzone/platform/PlatformController.java#L62-L95" target="_blank" rel="noopener noreferrer">Full GitHub source ↗</a></div><div class="code-viewport"><pre><code><span class="code-line"><span class="line-no">62</span><span class="line-code">  Workspace getWorkspace(@PathVariable String id) {</span></span>
+<span class="code-line"><span class="line-no">63</span><span class="line-code">    return service.getWorkspace(id);</span></span>
+<span class="code-line"><span class="line-no">64</span><span class="line-code">  }</span></span>
+<span class="code-line"><span class="line-no">65</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">66</span><span class="line-code">  @GetMapping(&quot;/documents&quot;)</span></span>
+<span class="code-line"><span class="line-no">67</span><span class="line-code">  List&lt;Document&gt; listDocuments(@RequestParam String workspaceId) {</span></span>
+<span class="code-line"><span class="line-no">68</span><span class="line-code">    return service.listDocuments(workspaceId);</span></span>
+<span class="code-line"><span class="line-no">69</span><span class="line-code">  }</span></span>
+<span class="code-line"><span class="line-no">70</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">71</span><span class="line-code">  @PostMapping(&quot;/documents&quot;)</span></span>
+<span class="code-line"><span class="line-no">72</span><span class="line-code">  ResponseEntity&lt;Document&gt; createDocument(@RequestBody CreateDocumentInput input) {</span></span>
+<span class="code-line"><span class="line-no">73</span><span class="line-code">    return ResponseEntity.status(HttpStatus.CREATED).body(service.createDocument(input));</span></span>
+<span class="code-line"><span class="line-no">74</span><span class="line-code">  }</span></span>
+<span class="code-line"><span class="line-no">75</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">76</span><span class="line-code">  @GetMapping(&quot;/documents/{id}&quot;)</span></span>
+<span class="code-line"><span class="line-no">77</span><span class="line-code">  Document getDocument(@PathVariable String id) {</span></span>
+<span class="code-line"><span class="line-no">78</span><span class="line-code">    return service.getDocument(id);</span></span>
+<span class="code-line"><span class="line-no">79</span><span class="line-code">  }</span></span>
+<span class="code-line"><span class="line-no">80</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">81</span><span class="line-code">  @PutMapping(&quot;/documents/{id}&quot;)</span></span>
+<span class="code-line"><span class="line-no">82</span><span class="line-code">  Document updateDocument(@PathVariable String id, @RequestBody UpdateDocumentInput input) {</span></span>
+<span class="code-line"><span class="line-no">83</span><span class="line-code">    return service.updateDocument(id, input);</span></span>
+<span class="code-line"><span class="line-no">84</span><span class="line-code">  }</span></span>
+<span class="code-line"><span class="line-no">85</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">86</span><span class="line-code">  @DeleteMapping(&quot;/documents/{id}&quot;)</span></span>
+<span class="code-line"><span class="line-no">87</span><span class="line-code">  ResponseEntity&lt;Void&gt; deleteDocument(@PathVariable String id) {</span></span>
+<span class="code-line"><span class="line-no">88</span><span class="line-code">    service.deleteDocument(id);</span></span>
+<span class="code-line"><span class="line-no">89</span><span class="line-code">    return ResponseEntity.noContent().build();</span></span>
+<span class="code-line"><span class="line-no">90</span><span class="line-code">  }</span></span>
+<span class="code-line"><span class="line-no">91</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">92</span><span class="line-code">  @PostMapping(value = &quot;/documents/{id}/file&quot;, consumes = MediaType.ALL_VALUE)</span></span>
+<span class="code-line"><span class="line-no">93</span><span class="line-code">  ResponseEntity&lt;UploadDocumentFileResult&gt; uploadDocumentFile(</span></span>
+<span class="code-line"><span class="line-no">94</span><span class="line-code">    @PathVariable String id,</span></span>
+<span class="code-line"><span class="line-no">95</span><span class="line-code">    @RequestHeader(&quot;x-file-name&quot;) String encodedFileName,</span></span></code></pre></div><p class="source-foot">Excerpt from public repository at lines 62–95. Open the file on GitHub for its full context and revision history.</p></section>
+<section class="source-panel" id="code-6" hidden><div class="source-head"><div><p class="eyebrow">Backends / Java updateDocument business logic</p><h2>Spring DocumentService</h2><p>Language-local service implementation, equivalent external behavior.</p></div><a class="source-link" href="https://github.com/expert10000/multi-platform-arch/blob/MULTI-PLATFORM-ARCH/apps/backends/spring/src/main/java/com/dzone/platform/DocumentService.java#L55-L100" target="_blank" rel="noopener noreferrer">Full GitHub source ↗</a></div><div class="code-viewport"><pre><code><span class="code-line"><span class="line-no">55</span><span class="line-code">    String workspaceId = requireText(input == null ? null : input.workspaceId(), &quot;Workspace id&quot;);</span></span>
+<span class="code-line"><span class="line-no">56</span><span class="line-code">    getWorkspace(workspaceId);</span></span>
+<span class="code-line"><span class="line-no">57</span><span class="line-code">    String status = input.status() == null ? &quot;draft&quot; : input.status();</span></span>
+<span class="code-line"><span class="line-no">58</span><span class="line-code">    validateStatus(status);</span></span>
+<span class="code-line"><span class="line-no">59</span><span class="line-code">    Instant now = Instant.now();</span></span>
+<span class="code-line"><span class="line-no">60</span><span class="line-code">    Document document = new Document(</span></span>
+<span class="code-line"><span class="line-no">61</span><span class="line-code">      createId(&quot;document&quot;), workspaceId, requireText(input.title(), &quot;Document title&quot;),</span></span>
+<span class="code-line"><span class="line-no">62</span><span class="line-code">      status, normalizeTags(input.tags()), now, now, null, null, null, null</span></span>
+<span class="code-line"><span class="line-no">63</span><span class="line-code">    );</span></span>
+<span class="code-line"><span class="line-no">64</span><span class="line-code">    return repository.saveDocument(document);</span></span>
+<span class="code-line"><span class="line-no">65</span><span class="line-code">  }</span></span>
+<span class="code-line"><span class="line-no">66</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">67</span><span class="line-code">  public Document getDocument(String id) {</span></span>
+<span class="code-line"><span class="line-no">68</span><span class="line-code">    Document document = repository.findDocument(id);</span></span>
+<span class="code-line"><span class="line-no">69</span><span class="line-code">    if (document == null) {</span></span>
+<span class="code-line"><span class="line-no">70</span><span class="line-code">      throw new ApiException(HttpStatus.NOT_FOUND, &quot;Document &#39;&quot; + id + &quot;&#39; was not found.&quot;);</span></span>
+<span class="code-line"><span class="line-no">71</span><span class="line-code">    }</span></span>
+<span class="code-line"><span class="line-no">72</span><span class="line-code">    return document;</span></span>
+<span class="code-line"><span class="line-no">73</span><span class="line-code">  }</span></span>
+<span class="code-line"><span class="line-no">74</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">75</span><span class="line-code">  public Document updateDocument(String id, UpdateDocumentInput input) {</span></span>
+<span class="code-line"><span class="line-no">76</span><span class="line-code">    Document existing = getDocument(id);</span></span>
+<span class="code-line"><span class="line-no">77</span><span class="line-code">    UpdateDocumentInput update = input == null ? new UpdateDocumentInput(null, null, null) : input;</span></span>
+<span class="code-line"><span class="line-no">78</span><span class="line-code">    String status = update.status() == null ? existing.status() : update.status();</span></span>
+<span class="code-line"><span class="line-no">79</span><span class="line-code">    validateStatus(status);</span></span>
+<span class="code-line"><span class="line-no">80</span><span class="line-code">    Document updated = new Document(</span></span>
+<span class="code-line"><span class="line-no">81</span><span class="line-code">      existing.id(), existing.workspaceId(),</span></span>
+<span class="code-line"><span class="line-no">82</span><span class="line-code">      update.title() == null ? existing.title() : requireText(update.title(), &quot;Document title&quot;),</span></span>
+<span class="code-line"><span class="line-no">83</span><span class="line-code">      status, update.tags() == null ? existing.tags() : normalizeTags(update.tags()),</span></span>
+<span class="code-line"><span class="line-no">84</span><span class="line-code">      existing.createdAt(), Instant.now(), existing.fileName(), existing.mimeType(),</span></span>
+<span class="code-line"><span class="line-no">85</span><span class="line-code">      existing.size(), existing.fileStoredAt()</span></span>
+<span class="code-line"><span class="line-no">86</span><span class="line-code">    );</span></span>
+<span class="code-line"><span class="line-no">87</span><span class="line-code">    return repository.saveDocument(updated);</span></span>
+<span class="code-line"><span class="line-no">88</span><span class="line-code">  }</span></span>
+<span class="code-line"><span class="line-no">89</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">90</span><span class="line-code">  public void deleteDocument(String id) {</span></span>
+<span class="code-line"><span class="line-no">91</span><span class="line-code">    getDocument(id);</span></span>
+<span class="code-line"><span class="line-no">92</span><span class="line-code">    repository.deleteDocument(id);</span></span>
+<span class="code-line"><span class="line-no">93</span><span class="line-code">  }</span></span>
+<span class="code-line"><span class="line-no">94</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">95</span><span class="line-code">  public Document attachDocumentFile(String id, String fileName, String mimeType, long size) {</span></span>
+<span class="code-line"><span class="line-no">96</span><span class="line-code">    Document existing = getDocument(id);</span></span>
+<span class="code-line"><span class="line-no">97</span><span class="line-code">    Document updated = new Document(</span></span>
+<span class="code-line"><span class="line-no">98</span><span class="line-code">      existing.id(), existing.workspaceId(), existing.title(), existing.status(),</span></span>
+<span class="code-line"><span class="line-no">99</span><span class="line-code">      existing.tags(), existing.createdAt(), Instant.now(),</span></span>
+<span class="code-line"><span class="line-no">100</span><span class="line-code">      requireText(fileName, &quot;File name&quot;), requireText(mimeType, &quot;MIME type&quot;),</span></span></code></pre></div><p class="source-foot">Excerpt from public repository at lines 55–100. Open the file on GitHub for its full context and revision history.</p></section>
+<section class="source-panel" id="code-7" hidden><div class="source-head"><div><p class="eyebrow">Backends / Python document application service</p><h2>Python service</h2><p>Shows cross-language separation behind the same HTTP contract.</p></div><a class="source-link" href="https://github.com/expert10000/multi-platform-arch/blob/MULTI-PLATFORM-ARCH/apps/backends/python/document_service.py#L72-L133" target="_blank" rel="noopener noreferrer">Full GitHub source ↗</a></div><div class="code-viewport"><pre><code><span class="code-line"><span class="line-no">72</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">73</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">74</span><span class="line-code">class DocumentService:</span></span>
+<span class="code-line"><span class="line-no">75</span><span class="line-code">    def __init__(self, repository: PlatformRepository, file_root: Path):</span></span>
+<span class="code-line"><span class="line-no">76</span><span class="line-code">        self.repository = repository</span></span>
+<span class="code-line"><span class="line-no">77</span><span class="line-code">        self.file_root = file_root</span></span>
+<span class="code-line"><span class="line-no">78</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">79</span><span class="line-code">    def create_workspace(self, payload: dict) -&gt; dict:</span></span>
+<span class="code-line"><span class="line-no">80</span><span class="line-code">        name = require_text(payload.get(&quot;name&quot;), &quot;Workspace name&quot;)</span></span>
+<span class="code-line"><span class="line-no">81</span><span class="line-code">        workspace = {&quot;id&quot;: create_id(&quot;workspace&quot;), &quot;name&quot;: name, &quot;createdAt&quot;: now_iso()}</span></span>
+<span class="code-line"><span class="line-no">82</span><span class="line-code">        description = payload.get(&quot;description&quot;)</span></span>
+<span class="code-line"><span class="line-no">83</span><span class="line-code">        if description:</span></span>
+<span class="code-line"><span class="line-no">84</span><span class="line-code">            workspace[&quot;description&quot;] = require_text(description, &quot;Description&quot;)</span></span>
+<span class="code-line"><span class="line-no">85</span><span class="line-code">        return self.repository.save_workspace(workspace)</span></span>
+<span class="code-line"><span class="line-no">86</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">87</span><span class="line-code">    def list_workspaces(self) -&gt; list[dict]:</span></span>
+<span class="code-line"><span class="line-no">88</span><span class="line-code">        return self.repository.list_workspaces()</span></span>
+<span class="code-line"><span class="line-no">89</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">90</span><span class="line-code">    def get_workspace(self, workspace_id: str) -&gt; dict:</span></span>
+<span class="code-line"><span class="line-no">91</span><span class="line-code">        workspace = self.repository.find_workspace(workspace_id)</span></span>
+<span class="code-line"><span class="line-no">92</span><span class="line-code">        if not workspace:</span></span>
+<span class="code-line"><span class="line-no">93</span><span class="line-code">            raise ApiError(404, f&quot;Workspace &#39;{workspace_id}&#39; was not found.&quot;)</span></span>
+<span class="code-line"><span class="line-no">94</span><span class="line-code">        return workspace</span></span>
+<span class="code-line"><span class="line-no">95</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">96</span><span class="line-code">    def create_document(self, payload: dict) -&gt; dict:</span></span>
+<span class="code-line"><span class="line-no">97</span><span class="line-code">        workspace_id = require_text(payload.get(&quot;workspaceId&quot;), &quot;Workspace id&quot;)</span></span>
+<span class="code-line"><span class="line-no">98</span><span class="line-code">        self.get_workspace(workspace_id)</span></span>
+<span class="code-line"><span class="line-no">99</span><span class="line-code">        title = require_text(payload.get(&quot;title&quot;), &quot;Document title&quot;)</span></span>
+<span class="code-line"><span class="line-no">100</span><span class="line-code">        status = payload.get(&quot;status&quot;, &quot;draft&quot;)</span></span>
+<span class="code-line"><span class="line-no">101</span><span class="line-code">        validate_status(status)</span></span>
+<span class="code-line"><span class="line-no">102</span><span class="line-code">        timestamp = now_iso()</span></span>
+<span class="code-line"><span class="line-no">103</span><span class="line-code">        document = {</span></span>
+<span class="code-line"><span class="line-no">104</span><span class="line-code">            &quot;id&quot;: create_id(&quot;document&quot;),</span></span>
+<span class="code-line"><span class="line-no">105</span><span class="line-code">            &quot;workspaceId&quot;: workspace_id,</span></span>
+<span class="code-line"><span class="line-no">106</span><span class="line-code">            &quot;title&quot;: title,</span></span>
+<span class="code-line"><span class="line-no">107</span><span class="line-code">            &quot;status&quot;: status,</span></span>
+<span class="code-line"><span class="line-no">108</span><span class="line-code">            &quot;tags&quot;: normalize_tags(payload.get(&quot;tags&quot;, [])),</span></span>
+<span class="code-line"><span class="line-no">109</span><span class="line-code">            &quot;createdAt&quot;: timestamp,</span></span>
+<span class="code-line"><span class="line-no">110</span><span class="line-code">            &quot;updatedAt&quot;: timestamp,</span></span>
+<span class="code-line"><span class="line-no">111</span><span class="line-code">        }</span></span>
+<span class="code-line"><span class="line-no">112</span><span class="line-code">        return self.repository.save_document(document)</span></span>
+<span class="code-line"><span class="line-no">113</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">114</span><span class="line-code">    def list_documents(self, workspace_id: str) -&gt; list[dict]:</span></span>
+<span class="code-line"><span class="line-no">115</span><span class="line-code">        self.get_workspace(require_text(workspace_id, &quot;Workspace id&quot;))</span></span>
+<span class="code-line"><span class="line-no">116</span><span class="line-code">        return self.repository.list_documents(workspace_id)</span></span>
+<span class="code-line"><span class="line-no">117</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">118</span><span class="line-code">    def get_document(self, document_id: str) -&gt; dict:</span></span>
+<span class="code-line"><span class="line-no">119</span><span class="line-code">        document = self.repository.find_document(document_id)</span></span>
+<span class="code-line"><span class="line-no">120</span><span class="line-code">        if not document:</span></span>
+<span class="code-line"><span class="line-no">121</span><span class="line-code">            raise ApiError(404, f&quot;Document &#39;{document_id}&#39; was not found.&quot;)</span></span>
+<span class="code-line"><span class="line-no">122</span><span class="line-code">        return document</span></span>
+<span class="code-line"><span class="line-no">123</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">124</span><span class="line-code">    def update_document(self, document_id: str, payload: dict) -&gt; dict:</span></span>
+<span class="code-line"><span class="line-no">125</span><span class="line-code">        existing = dict(self.get_document(document_id))</span></span>
+<span class="code-line"><span class="line-no">126</span><span class="line-code">        status = payload.get(&quot;status&quot;, existing[&quot;status&quot;])</span></span>
+<span class="code-line"><span class="line-no">127</span><span class="line-code">        validate_status(status)</span></span>
+<span class="code-line"><span class="line-no">128</span><span class="line-code">        if &quot;title&quot; in payload:</span></span>
+<span class="code-line"><span class="line-no">129</span><span class="line-code">            existing[&quot;title&quot;] = require_text(payload[&quot;title&quot;], &quot;Document title&quot;)</span></span>
+<span class="code-line"><span class="line-no">130</span><span class="line-code">        if &quot;tags&quot; in payload:</span></span>
+<span class="code-line"><span class="line-no">131</span><span class="line-code">            existing[&quot;tags&quot;] = normalize_tags(payload[&quot;tags&quot;])</span></span>
+<span class="code-line"><span class="line-no">132</span><span class="line-code">        existing[&quot;status&quot;] = status</span></span>
+<span class="code-line"><span class="line-no">133</span><span class="line-code">        existing[&quot;updatedAt&quot;] = next_timestamp_after(existing[&quot;updatedAt&quot;])</span></span></code></pre></div><p class="source-foot">Excerpt from public repository at lines 72–133. Open the file on GitHub for its full context and revision history.</p></section>
+<section class="source-panel" id="code-8" hidden><div class="source-head"><div><p class="eyebrow">Demo &amp; UX / Selected backend and readback verification</p><h2>Guided demo runner</h2><p>Demonstrates two API clients, status checks, and evidence capture.</p></div><a class="source-link" href="https://github.com/expert10000/multi-platform-arch/blob/MULTI-PLATFORM-ARCH/apps/hosts/admin/public/guidedDocumentDemo.js#L12-L106" target="_blank" rel="noopener noreferrer">Full GitHub source ↗</a></div><div class="code-viewport"><pre><code><span class="code-line"><span class="line-no">12</span><span class="line-code">export async function executeGuidedDocumentDemo({</span></span>
+<span class="code-line"><span class="line-no">13</span><span class="line-code">  backend, mode, host = &quot;web&quot;, createApi, runId = crypto.randomUUID(),</span></span>
+<span class="code-line"><span class="line-no">14</span><span class="line-code">  clock = () =&gt; performance.now(), onStep = () =&gt; {}</span></span>
+<span class="code-line"><span class="line-no">15</span><span class="line-code">}) {</span></span>
+<span class="code-line"><span class="line-no">16</span><span class="line-code">  const selectedBackend = EXPERIMENT_BACKENDS.find(item =&gt; item.key === backend?.key);</span></span>
+<span class="code-line"><span class="line-no">17</span><span class="line-code">  if (!selectedBackend) throw new Error(&quot;Unsupported backend selection.&quot;);</span></span>
+<span class="code-line"><span class="line-no">18</span><span class="line-code">  if (![&quot;web&quot;, &quot;electron&quot;, &quot;maui&quot;].includes(host)) throw new Error(&quot;Unsupported host selection.&quot;);</span></span>
+<span class="code-line"><span class="line-no">19</span><span class="line-code">  if (!FLOW_MODES.some(item =&gt; item.value === mode)) {</span></span>
+<span class="code-line"><span class="line-no">20</span><span class="line-code">    throw new Error(&quot;Unsupported demo document mode.&quot;);</span></span>
+<span class="code-line"><span class="line-no">21</span><span class="line-code">  }</span></span>
+<span class="code-line"><span class="line-no">22</span><span class="line-code">  if (typeof createApi !== &quot;function&quot;) throw new Error(&quot;API client factory is required.&quot;);</span></span>
+<span class="code-line"><span class="line-no">23</span><span class="line-code">  // Never trust a caller-provided base URL: resolve to a fixed local backend.</span></span>
+<span class="code-line"><span class="line-no">24</span><span class="line-code">  const api = createApi({ baseUrl: selectedBackend.baseUrl });</span></span>
+<span class="code-line"><span class="line-no">25</span><span class="line-code">  const reader = createApi({ baseUrl: selectedBackend.baseUrl });</span></span>
+<span class="code-line"><span class="line-no">26</span><span class="line-code">  const evidence = {</span></span>
+<span class="code-line"><span class="line-no">27</span><span class="line-code">    schema: &quot;dzone-guided-document-demo/v1&quot;, backend: selectedBackend.key,</span></span>
+<span class="code-line"><span class="line-no">28</span><span class="line-code">    backendName: selectedBackend.name, backendUrl: selectedBackend.baseUrl, host, mode,</span></span>
+<span class="code-line"><span class="line-no">29</span><span class="line-code">    startedAt: new Date().toISOString(), finishedAt: null, totalMs: 0,</span></span>
+<span class="code-line"><span class="line-no">30</span><span class="line-code">    documentId: null, workspaceId: null, jobId: null, jobStatus: null,</span></span>
+<span class="code-line"><span class="line-no">31</span><span class="line-code">    documentAction: null, documentTitle: null, documentStatus: null,</span></span>
+<span class="code-line"><span class="line-no">32</span><span class="line-code">    readbackVerified: false, processingAccepted: false, verified: false,</span></span>
+<span class="code-line"><span class="line-no">33</span><span class="line-code">    steps: [], cleanup: &quot;not-applicable&quot;, outcome: &quot;running&quot;</span></span>
+<span class="code-line"><span class="line-no">34</span><span class="line-code">  };</span></span>
+<span class="code-line"><span class="line-no">35</span><span class="line-code">  let prepared = null;</span></span>
+<span class="code-line"><span class="line-no">36</span><span class="line-code">  let updated = null;</span></span>
+<span class="code-line"><span class="line-no">37</span><span class="line-code">  let failure = false;</span></span>
+<span class="code-line"><span class="line-no">38</span><span class="line-code">  const started = clock();</span></span>
+<span class="code-line"><span class="line-no">39</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">40</span><span class="line-code">  async function step(index, operation, action) {</span></span>
+<span class="code-line"><span class="line-no">41</span><span class="line-code">    onStep({ index, state: &quot;running&quot;, operation });</span></span>
+<span class="code-line"><span class="line-no">42</span><span class="line-code">    const tick = clock();</span></span>
+<span class="code-line"><span class="line-no">43</span><span class="line-code">    try {</span></span>
+<span class="code-line"><span class="line-no">44</span><span class="line-code">      const result = await action();</span></span>
+<span class="code-line"><span class="line-no">45</span><span class="line-code">      const entry = { index, operation, outcome: &quot;pass&quot;,</span></span>
+<span class="code-line"><span class="line-no">46</span><span class="line-code">        durationMs: Math.max(0, Math.round(clock() - tick)) };</span></span>
+<span class="code-line"><span class="line-no">47</span><span class="line-code">      evidence.steps.push(entry);</span></span>
+<span class="code-line"><span class="line-no">48</span><span class="line-code">      onStep({ ...entry, state: &quot;passed&quot; });</span></span>
+<span class="code-line"><span class="line-no">49</span><span class="line-code">      return result;</span></span>
+<span class="code-line"><span class="line-no">50</span><span class="line-code">    } catch (error) {</span></span>
+<span class="code-line"><span class="line-no">51</span><span class="line-code">      failure = true;</span></span>
+<span class="code-line"><span class="line-no">52</span><span class="line-code">      const entry = { index, operation, outcome: &quot;fail&quot;,</span></span>
+<span class="code-line"><span class="line-no">53</span><span class="line-code">        detail: String(error?.message ?? error).slice(0, 300),</span></span>
+<span class="code-line"><span class="line-no">54</span><span class="line-code">        durationMs: Math.max(0, Math.round(clock() - tick)) };</span></span>
+<span class="code-line"><span class="line-no">55</span><span class="line-code">      evidence.steps.push(entry);</span></span>
+<span class="code-line"><span class="line-no">56</span><span class="line-code">      onStep({ ...entry, state: &quot;failed&quot; });</span></span>
+<span class="code-line"><span class="line-no">57</span><span class="line-code">      throw error;</span></span>
+<span class="code-line"><span class="line-no">58</span><span class="line-code">    }</span></span>
+<span class="code-line"><span class="line-no">59</span><span class="line-code">  }</span></span>
+<span class="code-line"><span class="line-no">60</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">61</span><span class="line-code">  try {</span></span>
+<span class="code-line"><span class="line-no">62</span><span class="line-code">    await step(0, &quot;GET /health&quot;, async () =&gt; {</span></span>
+<span class="code-line"><span class="line-no">63</span><span class="line-code">      const health = await api.getHealth();</span></span>
+<span class="code-line"><span class="line-no">64</span><span class="line-code">      if (health?.ok !== true || health.runtime !== selectedBackend.runtime) {</span></span>
+<span class="code-line"><span class="line-no">65</span><span class="line-code">        throw new Error(&quot;Selected backend connection or runtime identity mismatch.&quot;);</span></span>
+<span class="code-line"><span class="line-no">66</span><span class="line-code">      }</span></span>
+<span class="code-line"><span class="line-no">67</span><span class="line-code">    });</span></span>
+<span class="code-line"><span class="line-no">68</span><span class="line-code">    prepared = await step(1, &quot;Prepare demo document&quot;, async () =&gt;</span></span>
+<span class="code-line"><span class="line-no">69</span><span class="line-code">      prepareDemoDocument({ api, mode, runId, host }));</span></span>
+<span class="code-line"><span class="line-no">70</span><span class="line-code">    evidence.documentId = prepared.document.id;</span></span>
+<span class="code-line"><span class="line-no">71</span><span class="line-code">    evidence.workspaceId = prepared.workspace.id;</span></span>
+<span class="code-line"><span class="line-no">72</span><span class="line-code">    evidence.documentAction = prepared.reused ? &quot;Reused existing demo document&quot; : &quot;Created new demo document&quot;;</span></span>
+<span class="code-line"><span class="line-no">73</span><span class="line-code">    updated = await step(2, &quot;PUT /documents/{id}&quot;, async () =&gt;</span></span>
+<span class="code-line"><span class="line-no">74</span><span class="line-code">      updateDemoDocument({ api, mode, runId, document: prepared.document, host }));</span></span>
+<span class="code-line"><span class="line-no">75</span><span class="line-code">    evidence.documentTitle = updated.title;</span></span>
+<span class="code-line"><span class="line-no">76</span><span class="line-code">    evidence.documentStatus = updated.status;</span></span>
+<span class="code-line"><span class="line-no">77</span><span class="line-code">    await step(3, &quot;GET /documents/{id}&quot;, async () =&gt; {</span></span>
+<span class="code-line"><span class="line-no">78</span><span class="line-code">      const read = await reader.getDocument(updated.id);</span></span>
+<span class="code-line"><span class="line-no">79</span><span class="line-code">      if (read?.id !== updated.id || read.title !== updated.title ||</span></span>
+<span class="code-line"><span class="line-no">80</span><span class="line-code">          read.status !== updated.status) throw new Error(&quot;Document readback mismatch.&quot;);</span></span>
+<span class="code-line"><span class="line-no">81</span><span class="line-code">      evidence.readbackVerified = true;</span></span>
+<span class="code-line"><span class="line-no">82</span><span class="line-code">    });</span></span>
+<span class="code-line"><span class="line-no">83</span><span class="line-code">    const job = await step(4, &quot;POST /documents/{id}/process&quot;, async () =&gt; {</span></span>
+<span class="code-line"><span class="line-no">84</span><span class="line-code">      const value = await api.processDocument(updated.id, { type: &quot;extract-text&quot; });</span></span>
+<span class="code-line"><span class="line-no">85</span><span class="line-code">      if (!value?.id || value.documentId !== updated.id) {</span></span>
+<span class="code-line"><span class="line-no">86</span><span class="line-code">        throw new Error(&quot;Processing job is not linked to the document.&quot;);</span></span>
+<span class="code-line"><span class="line-no">87</span><span class="line-code">      }</span></span>
+<span class="code-line"><span class="line-no">88</span><span class="line-code">      return value;</span></span>
+<span class="code-line"><span class="line-no">89</span><span class="line-code">    });</span></span>
+<span class="code-line"><span class="line-no">90</span><span class="line-code">    evidence.jobId = job.id;</span></span>
+<span class="code-line"><span class="line-no">91</span><span class="line-code">    evidence.processingAccepted = true;</span></span>
+<span class="code-line"><span class="line-no">92</span><span class="line-code">    await step(5, &quot;GET /documents + GET /jobs/{id}&quot;, async () =&gt; {</span></span>
+<span class="code-line"><span class="line-no">93</span><span class="line-code">      const [documents, readJob] = await Promise.all([</span></span>
+<span class="code-line"><span class="line-no">94</span><span class="line-code">        reader.listDocuments(prepared.workspace.id), reader.getJob(job.id)</span></span>
+<span class="code-line"><span class="line-no">95</span><span class="line-code">      ]);</span></span>
+<span class="code-line"><span class="line-no">96</span><span class="line-code">      const visible = documents.find(item =&gt; item.id === updated.id);</span></span>
+<span class="code-line"><span class="line-no">97</span><span class="line-code">      if (!visible || visible.title !== updated.title || visible.status !== updated.status) {</span></span>
+<span class="code-line"><span class="line-no">98</span><span class="line-code">        throw new Error(&quot;Independent API client cannot see the updated document.&quot;);</span></span>
+<span class="code-line"><span class="line-no">99</span><span class="line-code">      }</span></span>
+<span class="code-line"><span class="line-no">100</span><span class="line-code">      if (readJob?.id !== job.id || readJob.documentId !== updated.id) {</span></span>
+<span class="code-line"><span class="line-no">101</span><span class="line-code">        throw new Error(&quot;Processing job verification failed.&quot;);</span></span>
+<span class="code-line"><span class="line-no">102</span><span class="line-code">      }</span></span>
+<span class="code-line"><span class="line-no">103</span><span class="line-code">      evidence.jobStatus = readJob.status || &quot;accepted&quot;;</span></span>
+<span class="code-line"><span class="line-no">104</span><span class="line-code">      evidence.verified = true;</span></span>
+<span class="code-line"><span class="line-no">105</span><span class="line-code">    });</span></span>
+<span class="code-line"><span class="line-no">106</span><span class="line-code">  } catch {</span></span></code></pre></div><p class="source-foot">Excerpt from public repository at lines 12–106. Open the file on GitHub for its full context and revision history.</p></section>
+<section class="source-panel" id="code-9" hidden><div class="source-head"><div><p class="eyebrow">Demo &amp; UX / Prerequisite registry and runtime options</p><h2>Guided setup</h2><p>Install actions are allowlisted, not arbitrary shell commands.</p></div><a class="source-link" href="https://github.com/expert10000/multi-platform-arch/blob/MULTI-PLATFORM-ARCH/apps/hosts/admin/public/setupWizard.js#L13-L58" target="_blank" rel="noopener noreferrer">Full GitHub source ↗</a></div><div class="code-viewport"><pre><code><span class="code-line"><span class="line-no">13</span><span class="line-code">    key: &quot;dotnet&quot;, name: &quot;.NET SDK 10&quot;, optional: true,</span></span>
+<span class="code-line"><span class="line-no">14</span><span class="line-code">    description: &quot;ASP.NET Core and Windows desktop hosts.&quot;,</span></span>
+<span class="code-line"><span class="line-no">15</span><span class="line-code">    check: &quot;getDotnetToolingStatus&quot;, install: &quot;setupDotnetTooling&quot;,</span></span>
+<span class="code-line"><span class="line-no">16</span><span class="line-code">    fields: [&quot;dotnet&quot;], command: &quot;winget install Microsoft.DotNet.SDK.10&quot;</span></span>
+<span class="code-line"><span class="line-no">17</span><span class="line-code">  },</span></span>
+<span class="code-line"><span class="line-no">18</span><span class="line-code">  {</span></span>
+<span class="code-line"><span class="line-no">19</span><span class="line-code">    key: &quot;spring&quot;, name: &quot;Java 17 + Maven&quot;, optional: true,</span></span>
+<span class="code-line"><span class="line-no">20</span><span class="line-code">    description: &quot;Spring Boot backend (Java and Maven are both required).&quot;,</span></span>
+<span class="code-line"><span class="line-no">21</span><span class="line-code">    check: &quot;getSpringSetupStatus&quot;, install: &quot;setupSpringBackend&quot;,</span></span>
+<span class="code-line"><span class="line-no">22</span><span class="line-code">    fields: [&quot;java&quot;, &quot;maven&quot;], command: &quot;winget: Microsoft.OpenJDK.17 + Apache.Maven&quot;</span></span>
+<span class="code-line"><span class="line-no">23</span><span class="line-code">  },</span></span>
+<span class="code-line"><span class="line-no">24</span><span class="line-code">  {</span></span>
+<span class="code-line"><span class="line-no">25</span><span class="line-code">    key: &quot;electron&quot;, name: &quot;Electron dependencies&quot;, optional: true,</span></span>
+<span class="code-line"><span class="line-no">26</span><span class="line-code">    description: &quot;Desktop host dependencies; install after cloning the repository.&quot;,</span></span>
+<span class="code-line"><span class="line-no">27</span><span class="line-code">    check: &quot;getElectronDependenciesStatus&quot;, install: &quot;setupElectronDependencies&quot;,</span></span>
+<span class="code-line"><span class="line-no">28</span><span class="line-code">    fields: [&quot;electronDependencies&quot;], command: &quot;npm --prefix apps/hosts/electron install&quot;</span></span>
+<span class="code-line"><span class="line-no">29</span><span class="line-code">  },</span></span>
+<span class="code-line"><span class="line-no">30</span><span class="line-code">  {</span></span>
+<span class="code-line"><span class="line-no">31</span><span class="line-code">    key: &quot;maui&quot;, name: &quot;.NET MAUI workload&quot;, optional: true,</span></span>
+<span class="code-line"><span class="line-no">32</span><span class="line-code">    description: &quot;Optional Windows native host; requires .NET first.&quot;,</span></span>
+<span class="code-line"><span class="line-no">33</span><span class="line-code">    check: &quot;getMauiSetupStatus&quot;, install: &quot;setupMauiHost&quot;,</span></span>
+<span class="code-line"><span class="line-no">34</span><span class="line-code">    fields: [], command: &quot;dotnet workload install maui&quot;, prerequisite: &quot;dotnet&quot;</span></span>
+<span class="code-line"><span class="line-no">35</span><span class="line-code">  }</span></span>
+<span class="code-line"><span class="line-no">36</span><span class="line-code">]);</span></span>
+<span class="code-line"><span class="line-no">37</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">38</span><span class="line-code">export const RUNTIME_CHOICES = Object.freeze([</span></span>
+<span class="code-line"><span class="line-no">39</span><span class="line-code">  { key: &quot;node&quot;, name: &quot;Node backend&quot;, runtime: &quot;node&quot;, port: 3400 },</span></span>
+<span class="code-line"><span class="line-no">40</span><span class="line-code">  { key: &quot;python&quot;, name: &quot;Python&quot;, runtime: &quot;python&quot;, port: 3100,</span></span>
+<span class="code-line"><span class="line-no">41</span><span class="line-code">    launch: &quot;launchPythonBackend&quot;, close: &quot;closePythonBackend&quot;, prerequisite: &quot;python&quot; },</span></span>
+<span class="code-line"><span class="line-no">42</span><span class="line-code">  { key: &quot;spring&quot;, name: &quot;Spring Boot&quot;, runtime: &quot;spring-boot&quot;, port: 3200,</span></span>
+<span class="code-line"><span class="line-no">43</span><span class="line-code">    launch: &quot;launchSpringBackend&quot;, close: &quot;closeSpringBackend&quot;, prerequisite: &quot;spring&quot; },</span></span>
+<span class="code-line"><span class="line-no">44</span><span class="line-code">  { key: &quot;aspnet&quot;, name: &quot;ASP.NET Core&quot;, runtime: &quot;aspnet-core&quot;, port: 3300,</span></span>
+<span class="code-line"><span class="line-no">45</span><span class="line-code">    launch: &quot;launchAspNetCoreBackend&quot;, close: &quot;closeAspNetCoreBackend&quot;, prerequisite: &quot;dotnet&quot; },</span></span>
+<span class="code-line"><span class="line-no">46</span><span class="line-code">  { key: &quot;electron&quot;, name: &quot;Electron host&quot;, launch: &quot;launchElectronHost&quot;, prerequisite: &quot;electron&quot; },</span></span>
+<span class="code-line"><span class="line-no">47</span><span class="line-code">  { key: &quot;maui&quot;, name: &quot;.NET MAUI host&quot;, launch: &quot;launchMauiHost&quot;, prerequisite: &quot;maui&quot; }</span></span>
+<span class="code-line"><span class="line-no">48</span><span class="line-code">]);</span></span>
+<span class="code-line"><span class="line-no">49</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">50</span><span class="line-code">const PHASES = [</span></span>
+<span class="code-line"><span class="line-no">51</span><span class="line-code">  [&quot;1&quot;, &quot;Start&quot;, &quot;Confirm the local Node runtime&quot;],</span></span>
+<span class="code-line"><span class="line-no">52</span><span class="line-code">  [&quot;2&quot;, &quot;Tools&quot;, &quot;Check or install optional prerequisites&quot;],</span></span>
+<span class="code-line"><span class="line-no">53</span><span class="line-code">  [&quot;3&quot;, &quot;Data&quot;, &quot;Confirm the shared document database&quot;],</span></span>
+<span class="code-line"><span class="line-no">54</span><span class="line-code">  [&quot;4&quot;, &quot;Launch&quot;, &quot;Start the backend processes from Central Admin&quot;],</span></span>
+<span class="code-line"><span class="line-no">55</span><span class="line-code">  [&quot;5&quot;, &quot;Verify&quot;, &quot;Verify connection and inspect the Document Flow&quot;]</span></span>
+<span class="code-line"><span class="line-no">56</span><span class="line-code">];</span></span>
+<span class="code-line"><span class="line-no">57</span><span class="line-code"> </span></span>
+<span class="code-line"><span class="line-no">58</span><span class="line-code">export function evaluateTool(tool, status) {</span></span></code></pre></div><p class="source-foot">Excerpt from public repository at lines 13–58. Open the file on GitHub for its full context and revision history.</p></section>
+<div class="note">Public-code viewer only. It does not expose the private Architecture Explorer, start processes, install software, or run interactive demos. The illustrated reader workflow is API-based; native Electron/MAUI UI actions require separate verification.</div></main></div>
+<script>
+const tabs=[...document.querySelectorAll(".file-tab")];
+const panels=[...document.querySelectorAll(".source-panel")];
+function activate(id){for(const tab of tabs){const active=tab.dataset.target===id;tab.classList.toggle("active",active);tab.setAttribute("aria-selected",active?"true":"false");}for(const panel of panels) panel.hidden=panel.id!==id;}
+for(const tab of tabs)tab.addEventListener("click",()=>activate(tab.dataset.target));
+document.querySelector("#filter").addEventListener("input",event=>{const term=event.target.value.trim().toLowerCase();for(const tab of tabs)tab.hidden=!tab.textContent.toLowerCase().includes(term);const visible=tabs.find(t=>!t.hidden);if(visible && !visible.classList.contains("active"))activate(visible.dataset.target);});
+activate(tabs[0].dataset.target);
+</script></body></html>

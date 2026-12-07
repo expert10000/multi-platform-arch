@@ -125,6 +125,7 @@ export function createSetupWizard({
   let confirmedHostRoute = null;
   let focusedTool = null;
   let advancedOpen = false;
+  let compact = false;
   let phase = 0;
   let busy = false;
   let nodeHealth = null;
@@ -836,8 +837,166 @@ export function createSetupWizard({
     root.append(section);
   }
 
+  function renderCompactSetup() {
+    const section = nodeElement("section", "compact-route-setup");
+    const header = nodeElement("div", "compact-route-heading");
+    header.append(nodeElement("h3", "", "Selected application route"),
+      nodeElement("p", "wizard-note",
+        "Choose a host and backend. Install only missing tools, launch, then run the document demo."));
+    section.append(header);
+
+    const backend = RUNTIME_CHOICES.find(item => item.key === selectedBackend);
+    const host = selectedHost === "web" ? null :
+      RUNTIME_CHOICES.find(item => item.key === selectedHost);
+    const observed = backendStates.get(backend.key);
+    const backendRunning = backend.key === "node" ? localNode() :
+      backendStatusChecked && observed?.state === "running";
+    const hostReady = !host || runtimeReadiness(host, statuses);
+    const hostLaunched = !host || (launchedHostRoute?.host === selectedHost &&
+      launchedHostRoute?.backend === selectedBackend);
+    const hostConfirmed = !host || (confirmedHostRoute?.host === selectedHost &&
+      confirmedHostRoute?.backend === selectedBackend);
+    const ready = backendRunning && hostReady && hostConfirmed &&
+      !storage?.restarting && localNode();
+    const routes = nodeElement("div", "compact-route-selectors");
+    function routeSelect(title, choices, value, onSelected) {
+      const field = nodeElement("label", "compact-route-field");
+      field.append(nodeElement("span", "", title));
+      const picker = nodeElement("select", "wizard-backend-select");
+      picker.setAttribute("aria-label", title);
+      for (const choice of choices) {
+        const option = nodeElement("option", "", choice.name);
+        option.value = choice.key;
+        option.selected = choice.key === value;
+        picker.append(option);
+      }
+      picker.disabled = busy;
+      picker.addEventListener("change", () => {
+        onSelected(picker.value);
+        render();
+      });
+      field.append(picker);
+      return field;
+    }
+    routes.append(
+      routeSelect("HOST", [
+        { key: "web", name: "Web browser" },
+        { key: "electron", name: "Electron desktop" },
+        { key: "maui", name: ".NET MAUI desktop" }
+      ], selectedHost, value => {
+        selectedHost = value; launchedHostRoute = null; confirmedHostRoute = null;
+      }),
+      routeSelect("BACKEND", RUNTIME_CHOICES.filter(choice => choice.runtime),
+        selectedBackend, value => {
+          selectedBackend = value; launchedHostRoute = null; confirmedHostRoute = null;
+        })
+    );
+    section.append(routes);
+
+    const summary = nodeElement("div", "compact-route-status");
+    for (const [label, passed, description] of [
+      ["Host", hostReady, !host ? "Web is available" :
+        hostReady ? "Tools installed" : "Missing prerequisites"],
+      ["Backend", backendRunning, backendRunning ?
+        backend.name + " connected on :" + backend.port : "Not connected"]
+    ]) {
+      const item = nodeElement("div", "compact-route-state " + (passed ? "ready" : "pending"));
+      item.append(nodeElement("strong", "", label + (passed ? " · READY" : " · SETUP NEEDED")),
+        nodeElement("span", "", description));
+      summary.append(item);
+    }
+    section.append(summary);
+
+    const main = nodeElement("div", "compact-route-action");
+    main.append(nodeElement("span", "compact-route-kicker", "NEXT ACTION"));
+    let label = "Refresh connection";
+    let action = refresh;
+    let hint = "Central Admin is not responding. Check the local Node service.";
+    if (localNode() && !storage?.restarting) {
+      const requirements = [host?.prerequisite === "maui" ? "dotnet" : null,
+        host?.prerequisite, backend.prerequisite].filter(Boolean);
+      let nextTool = null;
+      let installing = null;
+      for (const key of new Set(requirements)) {
+        const tool = SETUP_TOOLS.find(item => item.key === key);
+        const state = evaluateTool(tool, statuses[key]);
+        if (state === "ready" || state === "completed") continue;
+        if (state === "installing") installing = tool;
+        else nextTool = tool;
+        break;
+      }
+      if (installing) {
+        label = "Refresh installation status";
+        hint = installing.name + " installation is running. Check installer output below.";
+      } else if (nextTool) {
+        label = "Install " + nextTool.name;
+        hint = "Confirmation required; only the selected prerequisite is installed.";
+        action = () => install(nextTool);
+      } else if (!backendRunning) {
+        label = observed?.state === "starting" ? "Refresh backend status" :
+          "Launch " + backend.name;
+        hint = observed?.state === "starting" ?
+          "Wait for a verified connection." : "Launch requires explicit approval.";
+        action = observed?.state === "starting" ? refresh : () => launch(backend);
+      } else if (host && !hostLaunched) {
+        label = "Launch " + host.name;
+        hint = "The host is configured for " + backend.name + ". Launch requires approval.";
+        action = () => launch(host);
+      } else if (host && !hostConfirmed) {
+        label = "Confirm native host opened";
+        hint = "Confirm the native application shows " + backend.name + ".";
+        action = () => {
+          confirmedHostRoute = { host: selectedHost, backend: selectedBackend };
+          logAction("success", "Native host confirmed by user",
+            host.name + " → " + backend.name);
+          render();
+        };
+      } else {
+        label = "Run Document Demo";
+        hint = "Ready: choose Reuse, New or Temporary and verify document operations.";
+        action = () => onRunBackendDemo(backend.key, selectedHost);
+      }
+    }
+    main.append(nodeElement("strong", "compact-route-hint", hint));
+    const actions = nodeElement("div", "compact-route-buttons");
+    actions.append(actionButton(label, action, {
+      disabled: busy || (!localNode() && action !== refresh)
+    }));
+    actions.append(actionButton("Refresh checks", refresh,
+      { secondary: true, disabled: busy }));
+    if (ready && label !== "Run Document Demo") {
+      actions.append(actionButton("Run Demo", () =>
+        onRunBackendDemo(backend.key, selectedHost)));
+    }
+    main.append(actions);
+    section.append(main);
+
+    const information = nodeElement("details", "compact-route-details");
+    information.append(nodeElement("summary", "",
+      "Installation output and operation history"));
+    const items = nodeElement("ol", "compact-route-history");
+    for (const entry of activity.slice(0, 8)) {
+      items.append(nodeElement("li", "",
+        entry.at + " · " + entry.message + (entry.detail ? " — " + entry.detail : "")));
+    }
+    information.append(items);
+    const relevant = [focusedTool, host?.prerequisite, backend.prerequisite].filter(Boolean);
+    for (const key of new Set(relevant)) {
+      const result = statuses[key];
+      if (!result?.lastOutput) continue;
+      information.append(nodeElement("strong", "", key + " installer output"));
+      information.append(nodeElement("pre", "compact-route-output", result.lastOutput));
+      if (result.logPath) information.append(nodeElement("p", "wizard-note",
+        "Full log: " + result.logPath));
+    }
+    section.append(information);
+    if (lastError) section.append(nodeElement("p", "wizard-error", lastError));
+    root.append(section);
+  }
+
   function render() {
     root.replaceChildren();
+    if (compact) { renderCompactSetup(); return; }
     renderQuickStart();
     const header = nodeElement("div", "wizard-heading");
     const copy = nodeElement("div");
@@ -884,6 +1043,7 @@ export function createSetupWizard({
   return {
     refresh, render, currentStep: () => phase,
     selection: () => ({ host: selectedHost, backend: selectedBackend }),
+    setCompact: (value) => { compact = Boolean(value); render(); },
     storageMode: () => storage?.mode ?? "unknown",
     selectTarget: ({ host, backend } = {}) => {
       if (host !== undefined) {
