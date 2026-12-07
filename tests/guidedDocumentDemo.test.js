@@ -172,7 +172,7 @@ test("guided demo controls remain compact and do not inherit generic full-width 
   assert.match(source, /\.guided-demo-mount \.guided-demo-journey/);
   assert.match(ui, /guided-demo-result-explanation/);
   assert.match(ui, /Selected host: /);
-  assert.match(ui, /Automated API caller: Central Admin/);
+  assert.match(ui, /HTTP API readback/);
   assert.match(ui, /This does not prove that extraction completed/);
 });
 
@@ -181,11 +181,11 @@ test("result panel labels selected host, actual API caller and verified backend"
   const source = await readFile(new URL("../apps/hosts/admin/public/guidedDocumentDemo.js", import.meta.url), "utf8");
   const styles = await readFile(new URL("../apps/hosts/admin/public/styles.css", import.meta.url), "utf8");
   assert.match(source, /SELECTED HOST/);
-  assert.match(source, /API CALLER/);
-  assert.match(source, /BACKEND VERIFIED/);
-  assert.match(source, /Central Admin/);
+  assert.match(source, /TEST METHOD/);
+  assert.match(source, /BACKEND TESTED/);
+  assert.match(source, /HTTP API readback/);
   assert.match(source, /evidence.backendName \+ " · " \+ evidence.backendUrl/);
-  assert.match(source, /do not prove native host UI interaction/);
+  assert.match(source, /native UI was not exercised/);
   assert.match(styles, /\.guided-demo-observed-route/);
 });
 
@@ -204,4 +204,18 @@ test("Paper 5 published viewer links a clean-VM installation guide and Node-vers
   assert.match(install, /dotnet workload install maui/);
   assert.match(install, /No separate SQLite database server|do \*\*not\*\* install a SQLite database server/);
   assert.match(workflow, /cp docs\/source-viewer\/compare.html/);
+});
+
+test("article capture layout fits seven stages at desktop width and scrolls only when narrow", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../apps/hosts/admin/public/styles.css", import.meta.url), "utf8");
+  const demo = await readFile(new URL("../apps/hosts/admin/public/guidedDocumentDemo.js", import.meta.url), "utf8");
+  assert.match(source, /\.guided-demo-dialog \.guided-journey-track \{[\s\S]*?grid-template-columns:repeat\(7,minmax\(0,1fr\)\)/);
+  assert.match(source, /\.guided-demo-dialog \.guided-demo-journey \{[\s\S]*?overflow-x:visible/);
+  assert.match(source, /@media\(max-width:750px\) \{\s*\.guided-demo-dialog \.guided-demo-journey \{ overflow-x:auto;/);
+  assert.match(demo, /guided-demo-heading-compact/);
+  assert.doesNotMatch(demo, /"Automatic Document Demo"/);
+  assert.match(demo, /"TEST METHOD"/);
+  assert.match(demo, /"BACKEND TESTED"/);
+  assert.match(demo, /its native UI was not exercised/);
 });
