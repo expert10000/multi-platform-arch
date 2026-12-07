@@ -2909,3 +2909,113 @@ body { line-height: 1.45; }
   .guided-demo-observed-route { display:grid; grid-template-columns:1fr; gap:5px; }
   .guided-demo-route-evidence-separator { display:none; }
 }
+
+/* Paper 5 capture layout: compact vertical rhythm and complete seven-stage row.
+   Scope all overrides to the Document Demo only; retain scrolling on narrow screens. */
+.guided-demo-dialog { width:min(1160px,calc(100vw - 20px)); max-width:1160px; }
+.guided-demo-dialog .architecture-setup-header { padding:13px 22px; align-items:center; }
+.guided-demo-dialog .architecture-setup-header .eyebrow { font-size:10px; margin-bottom:3px; }
+.guided-demo-dialog .architecture-setup-header h2 { font-size:23px; margin:0 0 2px; }
+.guided-demo-dialog .architecture-setup-header p:last-child { font-size:12px; }
+.guided-demo-dialog .guided-demo-mount {
+  padding:13px 20px 19px;
+  gap:11px;
+}
+.guided-demo-dialog .guided-demo-heading-compact { gap:8px; min-height:27px; }
+.guided-demo-dialog .guided-demo-heading-label {
+  color:#536e76; text-transform:uppercase; font-weight:800;
+  letter-spacing:.075em; font-size:11px;
+}
+.guided-demo-dialog .guided-demo-runtime-status { padding:5px 10px; font-size:11px; }
+.guided-demo-dialog .guided-demo-route {
+  gap:14px; padding:9px; border-radius:11px;
+}
+.guided-demo-dialog .guided-demo-route-card {
+  padding:9px 11px; gap:3px; border-radius:8px;
+}
+.guided-demo-dialog .guided-demo-route-card strong { font-size:15px; }
+.guided-demo-dialog .guided-demo-route-card small { font-size:10px; }
+.guided-demo-dialog .guided-demo-route-card:not(:last-child)::after {
+  right:-15px; font-size:19px;
+}
+.guided-demo-dialog .guided-demo-modes { gap:7px; }
+.guided-demo-dialog .guided-demo-modes legend {
+  margin-bottom:4px; font-size:13px;
+}
+.guided-demo-dialog .guided-demo-mode {
+  min-height:45px; flex-basis:185px; padding:7px 10px;
+}
+.guided-demo-dialog .guided-demo-mode strong { font-size:12px; }
+.guided-demo-dialog .guided-demo-mode small { font-size:10px; }
+.guided-demo-dialog .guided-demo-journey {
+  padding:13px 15px 11px; margin:0;
+  overflow-x:visible;
+}
+.guided-demo-dialog .guided-demo-progress-heading { gap:8px; }
+.guided-demo-dialog .guided-demo-progress-heading h4 { font-size:17px; }
+.guided-demo-dialog .guided-journey-track {
+  display:grid;
+  grid-template-columns:repeat(7,minmax(0,1fr));
+  min-width:0;
+  width:100%;
+  gap:0;
+  padding:0;
+  margin:12px 0 4px;
+}
+.guided-demo-dialog .guided-journey-stage {
+  min-width:0; gap:6px; font-size:12px; line-height:1.2;
+}
+.guided-demo-dialog .guided-journey-stage > strong {
+  max-width:100%;
+  font-size:12px;
+  white-space:normal;
+  overflow-wrap:normal;
+  text-align:center;
+}
+.guided-demo-dialog .guided-journey-stage .guided-stage-number {
+  width:40px; height:40px; font-size:17px; border-width:2px;
+}
+.guided-demo-dialog .guided-journey-stage:not(:last-child)::after {
+  top:12px;
+  left:calc(50% + 24px);
+  width:calc(100% - 48px);
+  height:16px;
+  min-width:0;
+  clip-path:polygon(0 26%,calc(100% - 11px) 26%,
+    calc(100% - 11px) 0,100% 50%,
+    calc(100% - 11px) 100%,calc(100% - 11px) 74%,0 74%);
+}
+.guided-demo-dialog .guided-demo-actions { gap:10px; }
+.guided-demo-dialog .guided-demo-actions button {
+  min-width:145px; padding:9px 15px; font-size:14px;
+}
+.guided-demo-dialog .guided-demo-result { padding:13px 16px; }
+.guided-demo-dialog .guided-demo-result-head { margin-bottom:10px; gap:11px; }
+.guided-demo-dialog .guided-demo-result-head strong { font-size:18px; }
+.guided-demo-dialog .guided-demo-result-head p { font-size:12px; margin-top:3px; }
+.guided-demo-dialog .guided-demo-result-icon {
+  width:39px; height:39px; font-size:20px;
+}
+.guided-demo-dialog .guided-demo-observed-route {
+  margin:0 0 8px; padding:9px 11px; gap:7px;
+}
+.guided-demo-dialog .guided-demo-observed-note { margin:0 0 11px; font-size:11px; }
+.guided-demo-dialog .guided-demo-result-grid { gap:7px; }
+.guided-demo-dialog .guided-demo-fact {
+  gap:4px; padding:9px 11px; border-radius:8px;
+}
+.guided-demo-dialog .guided-demo-result-explanation {
+  margin-top:9px; padding:11px 8px 0;
+}
+.guided-demo-dialog .guided-demo-verification-list { gap:5px; font-size:12px; }
+@media(max-width:750px) {
+  .guided-demo-dialog .guided-demo-journey { overflow-x:auto; }
+  .guided-demo-dialog .guided-journey-track { width:760px; min-width:760px; }
+  .guided-demo-dialog .guided-demo-route-card::after { display:none; }
+}
+@media(max-width:600px) {
+  .guided-demo-dialog .guided-demo-mount { padding:11px; }
+  .guided-demo-dialog .guided-demo-route { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .guided-demo-dialog .guided-demo-modes { flex-direction:column; }
+  .guided-demo-dialog .guided-demo-mode { flex:0 0 auto; width:100%; }
+}
