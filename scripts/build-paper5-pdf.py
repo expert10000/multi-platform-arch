@@ -32,6 +32,8 @@ def font_setup():
     for candidate in locations:
         if candidate.exists():
             pdfmetrics.registerFont(TTFont("Body", str(candidate)))
+            pdfmetrics.registerFontFamily("Body", normal="Body", bold="Body",
+                                          italic="Body", boldItalic="Body")
             return "Body"
     return "Helvetica"
 
