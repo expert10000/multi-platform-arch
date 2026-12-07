@@ -267,6 +267,23 @@ export function createGuidedDocumentDemo({
       summaryHead.append(resultIcon, resultCopy);
       summary.append(summaryHead);
 
+      const actualHost = ({ web: "Web Host", electron: "Electron Desktop",
+        maui: ".NET MAUI Host" })[evidence.host] || "Unknown host";
+      const routeResult = el("div", "guided-demo-observed-route");
+      routeResult.append(el("span", "guided-demo-route-evidence-label",
+        "SELECTED HOST"),
+        el("strong", "", actualHost),
+        el("span", "guided-demo-route-evidence-separator", "→"),
+        el("span", "guided-demo-route-evidence-label", "API CALLER"),
+        el("strong", "", "Central Admin"),
+        el("span", "guided-demo-route-evidence-separator", "→"),
+        el("span", "guided-demo-route-evidence-label", "BACKEND VERIFIED"),
+        el("strong", "", evidence.backendName + " · " + evidence.backendUrl));
+      summary.append(routeResult);
+      summary.append(el("p", "guided-demo-observed-note",
+        "The host is the selected application context. The API checks below were executed " +
+        "by Central Admin against the named backend; they do not prove native host UI interaction."));
+
       const facts = el("div", "guided-demo-result-grid");
       for (const [label, value, detail] of [
         ["DOCUMENT", evidence.documentTitle || "Not prepared", evidence.documentAction || "No document created"],

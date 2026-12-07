@@ -40,6 +40,7 @@ jobs:
           mkdir -p _site/source-viewer
           cp docs/index.html _site/index.html
           cp docs/source-viewer/index.html _site/source-viewer/index.html
+          cp docs/source-viewer/compare.html _site/source-viewer/compare.html
           python scripts/build-paper5-pdf.py docs/paper5-paper.md _site/Paper5-Repository-Manuscript.pdf
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

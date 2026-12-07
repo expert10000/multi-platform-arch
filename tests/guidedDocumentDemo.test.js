@@ -175,3 +175,33 @@ test("guided demo controls remain compact and do not inherit generic full-width 
   assert.match(ui, /Automated API caller: Central Admin/);
   assert.match(ui, /This does not prove that extraction completed/);
 });
+
+test("result panel labels selected host, actual API caller and verified backend", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../apps/hosts/admin/public/guidedDocumentDemo.js", import.meta.url), "utf8");
+  const styles = await readFile(new URL("../apps/hosts/admin/public/styles.css", import.meta.url), "utf8");
+  assert.match(source, /SELECTED HOST/);
+  assert.match(source, /API CALLER/);
+  assert.match(source, /BACKEND VERIFIED/);
+  assert.match(source, /Central Admin/);
+  assert.match(source, /evidence.backendName \+ " · " \+ evidence.backendUrl/);
+  assert.match(source, /do not prove native host UI interaction/);
+  assert.match(styles, /\.guided-demo-observed-route/);
+});
+
+test("Paper 5 published viewer links a clean-VM installation guide and Node-versus-Spring comparison", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const root = new URL("../docs/", import.meta.url);
+  const viewer = await readFile(new URL("source-viewer/index.html", root), "utf8");
+  const compare = await readFile(new URL("source-viewer/compare.html", root), "utf8");
+  const install = await readFile(new URL("paper5-clean-windows-install.md", root), "utf8");
+  const workflow = await readFile(new URL("../.github/workflows/publish-paper5-pages.yml", root), "utf8");
+  assert.match(viewer, /compare.html/);
+  assert.match(compare, /Node.js · shared JavaScript service/);
+  assert.match(compare, /Spring Boot · language-local service/);
+  assert.match(compare, /updateDocument/);
+  assert.match(install, /mvn -B -f apps\/backends\/spring\/pom.xml clean package/);
+  assert.match(install, /dotnet workload install maui/);
+  assert.match(install, /No separate SQLite database server|do \*\*not\*\* install a SQLite database server/);
+  assert.match(workflow, /cp docs\/source-viewer\/compare.html/);
+});
