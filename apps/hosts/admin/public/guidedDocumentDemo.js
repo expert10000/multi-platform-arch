@@ -154,13 +154,11 @@ export function createGuidedDocumentDemo({
     root.replaceChildren();
     const hostName = ({ web: "Web Host", electron: "Electron Desktop", maui: ".NET MAUI Host" })[host];
 
-    const heading = el("div", "guided-demo-heading");
-    const title = el("div");
-    title.append(el("p", "eyebrow", "Selected document workflow"),
-      el("h3", "", "Automatic Document Demo"),
-      el("p", "guided-demo-subtitle", "Selected host: " + hostName + " · Backend: " + backend.name + " (" + backend.baseUrl + ")"));
-    heading.append(title, el("span", "guided-demo-runtime-status",
-      running ? "RUNNING" : evidence ? evidence.outcome.toUpperCase() : "READY"));
+    // The modal already owns the "Document Demo" title. Keep this line compact.
+    const heading = el("div", "guided-demo-heading guided-demo-heading-compact");
+    heading.append(el("span", "guided-demo-heading-label", "Selected workflow"),
+      el("span", "guided-demo-runtime-status",
+        running ? "RUNNING" : evidence ? evidence.outcome.toUpperCase() : "READY"));
     root.append(heading);
 
     const route = el("div", "guided-demo-route");
@@ -170,7 +168,7 @@ export function createGuidedDocumentDemo({
       ["BACKEND", backend.name, backend.baseUrl, "backend"],
       ["STORAGE", storageMode === "shared" ? "Shared SQLite" :
         storageMode === "independent" ? "Isolated test data" : "Not checked",
-        storageMode === "shared" ? "Reported by Central Admin" :
+        storageMode === "shared" ? "Selected local storage mode" :
           storageMode === "independent" ? "Cross-backend sharing is disabled" :
           "Refresh setup to inspect storage", "data"]
     ]) {
@@ -180,9 +178,7 @@ export function createGuidedDocumentDemo({
       route.append(card);
     }
     root.append(route);
-    root.append(el("p", "guided-demo-route-note",
-      "Host selection identifies the application to inspect. Automated document operations run from Central Admin against " +
-      backend.name + " at " + backend.baseUrl + "; native host clicks are not simulated."));
+    // Detailed test-method limitations appear near the evidence, not twice above the controls.
 
     const options = el("fieldset", "guided-demo-modes");
     options.append(el("legend", "", "Document behavior"));
@@ -271,18 +267,18 @@ export function createGuidedDocumentDemo({
         maui: ".NET MAUI Host" })[evidence.host] || "Unknown host";
       const routeResult = el("div", "guided-demo-observed-route");
       routeResult.append(el("span", "guided-demo-route-evidence-label",
-        "SELECTED HOST"),
+        "HOST SELECTED"),
         el("strong", "", actualHost),
         el("span", "guided-demo-route-evidence-separator", "→"),
-        el("span", "guided-demo-route-evidence-label", "API CALLER"),
-        el("strong", "", "Central Admin"),
+        el("span", "guided-demo-route-evidence-label", "TEST METHOD"),
+        el("strong", "", "HTTP API readback"),
         el("span", "guided-demo-route-evidence-separator", "→"),
-        el("span", "guided-demo-route-evidence-label", "BACKEND VERIFIED"),
+        el("span", "guided-demo-route-evidence-label", "BACKEND TESTED"),
         el("strong", "", evidence.backendName + " · " + evidence.backendUrl));
       summary.append(routeResult);
       summary.append(el("p", "guided-demo-observed-note",
-        "The host is the selected application context. The API checks below were executed " +
-        "by Central Admin against the named backend; they do not prove native host UI interaction."));
+        "Verified by automated HTTP requests from the local demo console, including a second API client. " +
+        "The selected host is configuration context; its native UI was not exercised."));
 
       const facts = el("div", "guided-demo-result-grid");
       for (const [label, value, detail] of [
@@ -356,8 +352,8 @@ export function createGuidedDocumentDemo({
       root.append(details);
     }
     root.append(el("p", "guided-demo-boundary",
-      "Selected host: " + hostName + ". Automated API caller: Central Admin. Verified backend endpoint: " +
-      backend.baseUrl + ". A successful HTTP demo is not evidence that the Web, Electron or MAUI UI performed these actions."));
+      "Test scope: backend HTTP contract and independent API readback. " +
+      "The Web, Electron or MAUI interface must be verified separately."));
   }
 
   async function run() {
