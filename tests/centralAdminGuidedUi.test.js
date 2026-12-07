@@ -248,7 +248,7 @@ test("diagram overlay is a compact host/backend gate; full setup stays available
 
 test("Paper 5 docs are public-source-only and static viewer links real source", async () => {
   const { readFile } = await import("node:fs/promises");
-  const docs = new URL("../../../docs/", base);
+  const docs = new URL("../../../../docs/", base);
   const viewer = await readFile(new URL("source-viewer/index.html", docs), "utf8");
   const manuscript = await readFile(new URL("paper5-paper.md", docs), "utf8");
   assert.match(viewer, /DocumentService\.java/);
