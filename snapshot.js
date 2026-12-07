@@ -13,21 +13,21 @@ export default {
       "example": "The demo creates a draft document and then updates it to review. Invalid states are rejected.",
       "flow": "update",
       "shared": [
-        "domainContract"
+        "openapiContract"
       ],
       "source": {
         "node": [
-          "statusNode",
-          "validateNode"
+          "domainNode",
+          "nodeService"
         ],
         "spring": [
-          "statusSpring"
+          "springServiceCurrent"
         ],
         "aspnet": [
-          "statusAspnet"
+          "aspnetServiceCurrent"
         ],
         "python": [
-          "statusPython"
+          "pythonServiceCurrent"
         ]
       }
     },
@@ -40,24 +40,25 @@ export default {
       "detail": "DocumentService owns create, update, read, delete and job-request use cases. It validates inputs, preserves document identity and delegates persistence to a repository port. Node reuses the JavaScript service; Java, C# and Python independently implement equivalent services.",
       "example": "PUT /documents/{id} invokes updateDocument: load, validate, update and persist the record.",
       "flow": "create",
-      "shared": [],
+      "shared": [
+        "labCurrent"
+      ],
       "source": {
         "node": [
-          "serviceCreate",
-          "serviceProcess",
-          "composition"
+          "nodeService",
+          "nodeComposition"
         ],
         "spring": [
-          "springCreate",
-          "springProcess"
+          "springServiceCurrent",
+          "springHttpCurrent"
         ],
         "aspnet": [
-          "aspnetCreate",
-          "aspnetProcess"
+          "aspnetServiceCurrent",
+          "aspnetHttpCurrent"
         ],
         "python": [
-          "pythonCreate",
-          "pythonProcess"
+          "pythonServiceCurrent",
+          "pythonHttpCurrent"
         ]
       }
     },
@@ -71,21 +72,21 @@ export default {
       "example": "POST /documents returns HTTP 201 and a document; PUT updates its status; GET verifies readback.",
       "flow": "create",
       "shared": [
-        "contractCreate",
-        "clientCreate"
+        "openapiContract",
+        "clientApi"
       ],
       "source": {
         "node": [
-          "nodeCreate"
+          "nodeHttp"
         ],
         "spring": [
-          "springHttp"
+          "springHttpCurrent"
         ],
         "aspnet": [
-          "aspnetHttp"
+          "aspnetHttpCurrent"
         ],
         "python": [
-          "pythonHttp"
+          "pythonHttpCurrent"
         ]
       }
     },
@@ -98,25 +99,22 @@ export default {
       "detail": "Services depend on repository interfaces rather than database-specific SQL. Node composes repositories for workspaces, documents and jobs. Java, C# and Python expose comparable repository contracts and their own adapters.",
       "example": "Node uses documents.update(updated); Spring uses repository.saveDocument(updated). Both preserve identity.",
       "flow": "read",
-      "shared": [],
+      "shared": [
+        "nodeComposition"
+      ],
       "source": {
         "node": [
-          "ports",
-          "sqliteRead",
-          "sqliteCreate",
-          "memoryCreate",
-          "composition"
+          "nodeSqlite"
         ],
         "spring": [
-          "springRead",
-          "statusSpring"
+          "springRepository",
+          "springSqlite"
         ],
         "aspnet": [
-          "aspnetRead",
-          "statusAspnet"
+          "aspnetSqlite"
         ],
         "python": [
-          "pythonRead"
+          "pythonSqlite"
         ]
       }
     },
@@ -129,21 +127,20 @@ export default {
       "example": "Create/update through Spring, read the same document ID from Node or Python. Workers are paused in shared mode until cross-process job claims are safe.",
       "flow": "read",
       "shared": [
-        "nodeStart",
-        "sqliteRead"
+        "nodeRuntime"
       ],
       "source": {
         "node": [
-          "sqliteRead"
+          "nodeSqlite"
         ],
         "spring": [
-          "springRead"
+          "springSqlite"
         ],
         "aspnet": [
-          "aspnetRead"
+          "aspnetSqlite"
         ],
         "python": [
-          "pythonRead"
+          "pythonSqlite"
         ]
       }
     }
@@ -174,26 +171,21 @@ export default {
         "repozytoria"
       ],
       "shared": [
-        "contractCreate",
-        "labCreate"
+        "openapiContract",
+        "labCurrent"
       ],
       "source": {
         "node": [
-          "nodeCreate",
-          "serviceCreate",
-          "sqliteCreate"
+          "nodeService"
         ],
         "spring": [
-          "springHttp",
-          "springCreate"
+          "springHttpCurrent"
         ],
         "aspnet": [
-          "aspnetHttp",
-          "aspnetCreate"
+          "aspnetHttpCurrent"
         ],
         "python": [
-          "pythonHttp",
-          "pythonCreate"
+          "pythonHttpCurrent"
         ]
       }
     },
@@ -221,26 +213,21 @@ export default {
         "repozytoria"
       ],
       "shared": [
-        "contractUpdate",
-        "labUpdate"
+        "openapiContract",
+        "labCurrent"
       ],
       "source": {
         "node": [
-          "nodeUpdate",
-          "serviceUpdate",
-          "validateNode"
+          "nodeService"
         ],
         "spring": [
-          "springHttp",
-          "springUpdate"
+          "springServiceCurrent"
         ],
         "aspnet": [
-          "aspnetHttp",
-          "aspnetUpdate"
+          "aspnetServiceCurrent"
         ],
         "python": [
-          "pythonDocHttp",
-          "pythonUpdate"
+          "pythonServiceCurrent"
         ]
       }
     },
@@ -259,26 +246,21 @@ export default {
         "repozytoria"
       ],
       "shared": [
-        "contractRead",
-        "labRead"
+        "openapiContract",
+        "labCurrent"
       ],
       "source": {
         "node": [
-          "nodeRead",
-          "serviceRead",
-          "sqliteRead"
+          "clientApi"
         ],
         "spring": [
-          "springHttp",
-          "springRead"
+          "springHttpCurrent"
         ],
         "aspnet": [
-          "aspnetHttp",
-          "aspnetRead"
+          "aspnetHttpCurrent"
         ],
         "python": [
-          "pythonDocHttp",
-          "pythonRead"
+          "pythonHttpCurrent"
         ]
       }
     },
@@ -301,26 +283,21 @@ export default {
         "repozytoria"
       ],
       "shared": [
-        "contractProcess",
-        "labProcess"
+        "openapiContract",
+        "labCurrent"
       ],
       "source": {
         "node": [
-          "nodeProcess",
-          "serviceProcess",
-          "worker"
+          "demoCurrent"
         ],
         "spring": [
-          "springJobHttp",
-          "springProcess"
+          "springHttpCurrent"
         ],
         "aspnet": [
-          "aspnetJobHttp",
-          "aspnetProcess"
+          "aspnetHttpCurrent"
         ],
         "python": [
-          "pythonJobHttp",
-          "pythonProcess"
+          "pythonHttpCurrent"
         ]
       }
     },
@@ -339,26 +316,21 @@ export default {
         "repozytoria"
       ],
       "shared": [
-        "contractVerify",
-        "labVerify"
+        "openapiContract",
+        "labCurrent"
       ],
       "source": {
         "node": [
-          "nodeVerify",
-          "serviceVerify",
-          "worker"
+          "labCurrent"
         ],
         "spring": [
-          "springJobHttp",
-          "springVerify"
+          "springHttpCurrent"
         ],
         "aspnet": [
-          "aspnetJobHttp",
-          "aspnetVerify"
+          "aspnetHttpCurrent"
         ],
         "python": [
-          "pythonVerifyHttp",
-          "pythonVerify"
+          "pythonHttpCurrent"
         ]
       }
     },
@@ -377,25 +349,21 @@ export default {
         "repozytoria"
       ],
       "shared": [
-        "contractDelete",
-        "labDelete"
+        "openapiContract",
+        "labCurrent"
       ],
       "source": {
         "node": [
-          "nodeDelete",
-          "serviceDelete"
+          "labCurrent"
         ],
         "spring": [
-          "springHttp",
-          "springDelete"
+          "springHttpCurrent"
         ],
         "aspnet": [
-          "aspnetHttp",
-          "aspnetDelete"
+          "aspnetHttpCurrent"
         ],
         "python": [
-          "pythonDocHttp",
-          "pythonDelete"
+          "pythonHttpCurrent"
         ]
       }
     }
@@ -416,9 +384,10 @@ export default {
       "verified": true,
       "test": "tests/runtimeExperiment.test.js",
       "source": [
-        "nodeStart",
-        "composition",
-        "nodeCreate"
+        "nodeRuntime",
+        "nodeComposition",
+        "nodeService",
+        "nodeSqlite"
       ]
     },
     {
@@ -436,9 +405,9 @@ export default {
       "verified": true,
       "test": "tests/springBackend.test.js",
       "source": [
-        "springHttp",
-        "springCreate",
-        "statusSpring"
+        "springHttpCurrent",
+        "springServiceCurrent",
+        "springSqlite"
       ]
     },
     {
@@ -456,9 +425,9 @@ export default {
       "verified": true,
       "test": "tests/aspNetCoreBackend.test.js",
       "source": [
-        "aspnetHttp",
-        "aspnetCreate",
-        "statusAspnet"
+        "aspnetHttpCurrent",
+        "aspnetServiceCurrent",
+        "aspnetSqlite"
       ]
     },
     {
@@ -476,9 +445,9 @@ export default {
       "verified": true,
       "test": "tests/runtimeExperimentPython.test.js",
       "source": [
-        "pythonHttp",
-        "pythonCreate",
-        "labTargets"
+        "pythonHttpCurrent",
+        "pythonServiceCurrent",
+        "pythonSqlite"
       ]
     }
   ],
@@ -1049,6 +1018,41 @@ export default {
       "start": 121,
       "end": 149,
       "code": "            raise ApiError(404, f\"Document '{document_id}' was not found.\")\n        return document\n\n    def update_document(self, document_id: str, payload: dict) -> dict:\n        existing = dict(self.get_document(document_id))\n        status = payload.get(\"status\", existing[\"status\"])\n        validate_status(status)\n        if \"title\" in payload:\n            existing[\"title\"] = require_text(payload[\"title\"], \"Document title\")\n        if \"tags\" in payload:\n            existing[\"tags\"] = normalize_tags(payload[\"tags\"])\n        existing[\"status\"] = status\n        existing[\"updatedAt\"] = next_timestamp_after(existing[\"updatedAt\"])\n        return self.repository.save_document(existing)\n\n    def delete_document(self, document_id: str) -> None:\n        self.get_document(document_id)\n        self.repository.delete_document(document_id)\n\n    def attach_file(self, document_id: str, file_name: str, mime_type: str, content: bytes) -> dict:\n        if not content:\n            raise ApiError(400, \"File content is required.\")\n        existing = dict(self.get_document(document_id))\n        document_dir = self.file_root / safe_segment(document_id)\n        document_dir.mkdir(parents=True, exist_ok=True)\n        (document_dir / safe_file_name(file_name)).write_bytes(content)\n        existing.update({\n            \"fileName\": require_text(file_name, \"File name\"),\n            \"mimeType\": require_text(mime_type, \"MIME type\"),"
+    },
+    "pythonSqlite": {
+      "title": "Python shared SQLite adapter",
+      "path": "apps/backends/python/sqlite_repository.py",
+      "start": 1,
+      "end": 55,
+      "code": "\"\"\"SQLite storage adapter sharing Node's existing schema.\n\nUse DZONE_STORAGE_MODE=shared and DZONE_SHARED_SQLITE_PATH to opt in.\nEach operation opens a short-lived connection; requests can originate from\nmultiple localhost backend processes. This is not a network filesystem store.\n\"\"\"\nfrom __future__ import annotations\n\nimport json\nimport sqlite3\nfrom pathlib import Path\n\n\nclass SqlitePlatformRepository:\n    def __init__(self, path: str | Path):\n        self.path = Path(path).resolve()\n        self.path.parent.mkdir(parents=True, exist_ok=True)\n        with self._connect() as db:\n            db.executescript(\"\"\"\n                CREATE TABLE IF NOT EXISTS workspaces (\n                  id TEXT PRIMARY KEY, name TEXT NOT NULL,\n                  description TEXT, created_at TEXT NOT NULL\n                );\n                CREATE TABLE IF NOT EXISTS documents (\n                  id TEXT PRIMARY KEY,\n                  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,\n                  title TEXT NOT NULL, status TEXT NOT NULL, tags TEXT NOT NULL,\n                  created_at TEXT NOT NULL, updated_at TEXT NOT NULL,\n                  file_name TEXT, mime_type TEXT, size INTEGER, file_stored_at TEXT\n                );\n                CREATE INDEX IF NOT EXISTS idx_documents_workspace ON documents(workspace_id);\n                CREATE TABLE IF NOT EXISTS jobs (\n                  id TEXT PRIMARY KEY,\n                  document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,\n                  type TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL\n                );\n                CREATE INDEX IF NOT EXISTS idx_jobs_document ON jobs(document_id);\n            \"\"\")\n\n    def _connect(self):\n        db = sqlite3.connect(self.path, timeout=10)\n        db.row_factory = sqlite3.Row\n        db.execute(\"PRAGMA busy_timeout=10000\")\n        db.execute(\"PRAGMA foreign_keys=ON\")\n        return db\n\n    @staticmethod\n    def _document(row):\n        if row is None:\n            return None\n        obj = dict(row)\n        obj[\"tags\"] = json.loads(obj[\"tags\"])\n        for src, dst in [\n            (\"workspace_id\", \"workspaceId\"), (\"created_at\", \"createdAt\"),\n            (\"updated_at\", \"updatedAt\"), (\"file_name\", \"fileName\"),"
+    },
+    "setupCurrent": {
+      "title": "Wizard prerequisites and backend registry",
+      "path": "apps/hosts/admin/public/setupWizard.js",
+      "start": 1,
+      "end": 54,
+      "code": "// First-run guidance for the local Node Central Admin.\n// This is an opt-in interface to the existing allowlisted runtime operations,\n// not a generic command runner or an installer hosted on a public website.\n\nexport const SETUP_TOOLS = Object.freeze([\n  {\n    key: \"python\", name: \"Python 3.11\", optional: true,\n    description: \"Python backend and document workers.\",\n    check: \"getPythonToolingStatus\", install: \"setupPythonTooling\",\n    fields: [\"python\"], command: \"winget install Python.Python.3.11\"\n  },\n  {\n    key: \"dotnet\", name: \".NET SDK 10\", optional: true,\n    description: \"ASP.NET Core and Windows desktop hosts.\",\n    check: \"getDotnetToolingStatus\", install: \"setupDotnetTooling\",\n    fields: [\"dotnet\"], command: \"winget install Microsoft.DotNet.SDK.10\"\n  },\n  {\n    key: \"spring\", name: \"Java 17 + Maven\", optional: true,\n    description: \"Spring Boot backend (Java and Maven are both required).\",\n    check: \"getSpringSetupStatus\", install: \"setupSpringBackend\",\n    fields: [\"java\", \"maven\"], command: \"winget: Microsoft.OpenJDK.17 + Apache.Maven\"\n  },\n  {\n    key: \"electron\", name: \"Electron dependencies\", optional: true,\n    description: \"Desktop host dependencies; install after cloning the repository.\",\n    check: \"getElectronDependenciesStatus\", install: \"setupElectronDependencies\",\n    fields: [\"electronDependencies\"], command: \"npm --prefix apps/hosts/electron install\"\n  },\n  {\n    key: \"maui\", name: \".NET MAUI workload\", optional: true,\n    description: \"Optional Windows native host; requires .NET first.\",\n    check: \"getMauiSetupStatus\", install: \"setupMauiHost\",\n    fields: [], command: \"dotnet workload install maui\", prerequisite: \"dotnet\"\n  }\n]);\n\nexport const RUNTIME_CHOICES = Object.freeze([\n  { key: \"node\", name: \"Node backend\", runtime: \"node\", port: 3400 },\n  { key: \"python\", name: \"Python\", runtime: \"python\", port: 3100,\n    launch: \"launchPythonBackend\", close: \"closePythonBackend\", prerequisite: \"python\" },\n  { key: \"spring\", name: \"Spring Boot\", runtime: \"spring-boot\", port: 3200,\n    launch: \"launchSpringBackend\", close: \"closeSpringBackend\", prerequisite: \"spring\" },\n  { key: \"aspnet\", name: \"ASP.NET Core\", runtime: \"aspnet-core\", port: 3300,\n    launch: \"launchAspNetCoreBackend\", close: \"closeAspNetCoreBackend\", prerequisite: \"dotnet\" },\n  { key: \"electron\", name: \"Electron host\", launch: \"launchElectronHost\", prerequisite: \"electron\" },\n  { key: \"maui\", name: \".NET MAUI host\", launch: \"launchMauiHost\", prerequisite: \"maui\" }\n]);\n\nconst PHASES = [\n  [\"1\", \"Start\", \"Confirm the local Node runtime\"],\n  [\"2\", \"Tools\", \"Check or install optional prerequisites\"],\n  [\"3\", \"Data\", \"Confirm the shared document database\"],\n  [\"4\", \"Launch\", \"Start the backend processes from Central Admin\"],"
+    },
+    "demoCurrent": {
+      "title": "Selected backend and two-client document demo",
+      "path": "apps/hosts/admin/public/guidedDocumentDemo.js",
+      "start": 12,
+      "end": 111,
+      "code": "export async function executeGuidedDocumentDemo({\n  backend, mode, host = \"web\", createApi, runId = crypto.randomUUID(),\n  clock = () => performance.now(), onStep = () => {}\n}) {\n  const selectedBackend = EXPERIMENT_BACKENDS.find(item => item.key === backend?.key);\n  if (!selectedBackend) throw new Error(\"Unsupported backend selection.\");\n  if (![\"web\", \"electron\", \"maui\"].includes(host)) throw new Error(\"Unsupported host selection.\");\n  if (!FLOW_MODES.some(item => item.value === mode)) {\n    throw new Error(\"Unsupported demo document mode.\");\n  }\n  if (typeof createApi !== \"function\") throw new Error(\"API client factory is required.\");\n  // Never trust a caller-provided base URL: resolve to a fixed local backend.\n  const api = createApi({ baseUrl: selectedBackend.baseUrl });\n  const reader = createApi({ baseUrl: selectedBackend.baseUrl });\n  const evidence = {\n    schema: \"dzone-guided-document-demo/v1\", backend: selectedBackend.key,\n    backendName: selectedBackend.name, backendUrl: selectedBackend.baseUrl, host, mode,\n    startedAt: new Date().toISOString(), finishedAt: null, totalMs: 0,\n    documentId: null, workspaceId: null, jobId: null, jobStatus: null,\n    documentAction: null, documentTitle: null, documentStatus: null,\n    readbackVerified: false, processingAccepted: false, verified: false,\n    steps: [], cleanup: \"not-applicable\", outcome: \"running\"\n  };\n  let prepared = null;\n  let updated = null;\n  let failure = false;\n  const started = clock();\n\n  async function step(index, operation, action) {\n    onStep({ index, state: \"running\", operation });\n    const tick = clock();\n    try {\n      const result = await action();\n      const entry = { index, operation, outcome: \"pass\",\n        durationMs: Math.max(0, Math.round(clock() - tick)) };\n      evidence.steps.push(entry);\n      onStep({ ...entry, state: \"passed\" });\n      return result;\n    } catch (error) {\n      failure = true;\n      const entry = { index, operation, outcome: \"fail\",\n        detail: String(error?.message ?? error).slice(0, 300),\n        durationMs: Math.max(0, Math.round(clock() - tick)) };\n      evidence.steps.push(entry);\n      onStep({ ...entry, state: \"failed\" });\n      throw error;\n    }\n  }\n\n  try {\n    await step(0, \"GET /health\", async () => {\n      const health = await api.getHealth();\n      if (health?.ok !== true || health.runtime !== selectedBackend.runtime) {\n        throw new Error(\"Selected backend connection or runtime identity mismatch.\");\n      }\n    });\n    prepared = await step(1, \"Prepare demo document\", async () =>\n      prepareDemoDocument({ api, mode, runId, host }));\n    evidence.documentId = prepared.document.id;\n    evidence.workspaceId = prepared.workspace.id;\n    evidence.documentAction = prepared.reused ? \"Reused existing demo document\" : \"Created new demo document\";\n    updated = await step(2, \"PUT /documents/{id}\", async () =>\n      updateDemoDocument({ api, mode, runId, document: prepared.document, host }));\n    evidence.documentTitle = updated.title;\n    evidence.documentStatus = updated.status;\n    await step(3, \"GET /documents/{id}\", async () => {\n      const read = await reader.getDocument(updated.id);\n      if (read?.id !== updated.id || read.title !== updated.title ||\n          read.status !== updated.status) throw new Error(\"Document readback mismatch.\");\n      evidence.readbackVerified = true;\n    });\n    const job = await step(4, \"POST /documents/{id}/process\", async () => {\n      const value = await api.processDocument(updated.id, { type: \"extract-text\" });\n      if (!value?.id || value.documentId !== updated.id) {\n        throw new Error(\"Processing job is not linked to the document.\");\n      }\n      return value;\n    });\n    evidence.jobId = job.id;\n    evidence.processingAccepted = true;\n    await step(5, \"GET /documents + GET /jobs/{id}\", async () => {\n      const [documents, readJob] = await Promise.all([\n        reader.listDocuments(prepared.workspace.id), reader.getJob(job.id)\n      ]);\n      const visible = documents.find(item => item.id === updated.id);\n      if (!visible || visible.title !== updated.title || visible.status !== updated.status) {\n        throw new Error(\"Independent API client cannot see the updated document.\");\n      }\n      if (readJob?.id !== job.id || readJob.documentId !== updated.id) {\n        throw new Error(\"Processing job verification failed.\");\n      }\n      evidence.jobStatus = readJob.status || \"accepted\";\n      evidence.verified = true;\n    });\n  } catch {\n    // The failed operation remains in the evidence and cleanup is attempted\n    // for a newly created temporary fixture only.\n  } finally {\n    if (mode === \"temporary\" && prepared) {\n      try {"
+    },
+    "labCurrent": {
+      "title": "Experiment Lab request and verification steps",
+      "path": "apps/hosts/admin/public/runtimeExperimentCore.js",
+      "start": 143,
+      "end": 222,
+      "code": "    evidence.workspaceId = workspace.id;\n\n    const tag = safeRunId(newId());\n    const title = `Runtime Lab ${tag}`;\n    const updatedTitle = `Runtime Lab verified ${tag}`;\n    const created = await step(\"Create document\", \"POST /documents\", async () => {\n      const result = await api.createDocument({\n        workspaceId: workspace.id, title, status: \"draft\", tags: [\"runtime-lab\", \"contract-test\"]\n      });\n      requireCondition(typeof result?.id === \"string\" && result.workspaceId === workspace.id,\n        \"Created document ID/workspace mismatch.\");\n      requireCondition(result.title === title && result.status === \"draft\",\n        \"Created document differs from the request.\");\n      return result;\n    });\n    documentId = created.id;\n    evidence.documentId = documentId;\n\n    await step(\"Update document\", `PUT /documents/${documentId}`, async () => {\n      const updated = await api.updateDocument(documentId, {\n        title: updatedTitle, status: \"review\", tags: [\"runtime-lab\", \"verified\"]\n      });\n      requireCondition(updated?.id === documentId && updated.title === updatedTitle &&\n        updated.status === \"review\", \"Document update contract mismatch.\");\n      return \"Title and review status returned correctly\";\n    });\n\n    await step(\"Read persisted document\", `GET /documents/${documentId}`, async () => {\n      const stored = await api.getDocument(documentId);\n      requireCondition(stored?.id === documentId && stored.title === updatedTitle &&\n        stored.status === \"review\", \"Document readback mismatch.\");\n      requireCondition(Array.isArray(stored.tags) && stored.tags.includes(\"verified\"),\n        \"Updated tags not visible.\");\n      return \"Updated title, status and tags read back\";\n    });\n\n    await step(\"Read through second API client\", \"GET /documents?workspaceId=…\", async () => {\n      const listed = await secondClient.listDocuments(workspace.id);\n      requireCondition(Array.isArray(listed), \"Expected a document collection.\");\n      const observed = listed.find((item) => item.id === documentId);\n      requireCondition(observed?.title === updatedTitle && observed.status === \"review\",\n        \"Second client does not see the update.\");\n      return \"Second API client observes the same document\";\n    });\n\n    const job = await step(\"Queue processing job\", `POST /documents/${documentId}/process`, async () => {\n      const queued = await api.processDocument(documentId, { type: \"extract-text\" });\n      requireCondition(typeof queued?.id === \"string\" && queued.documentId === documentId,\n        \"Job is not linked to the document.\");\n      requireCondition(queued.type === \"extract-text\", \"Job type does not match.\");\n      return queued;\n    });\n    evidence.jobId = job.id;\n\n    await step(\"Read processing job\", `GET /jobs/${job.id}`, async () => {\n      const observed = await api.getJob(job.id);\n      requireCondition(observed?.id === job.id && observed.documentId === documentId,\n        \"Job readback mismatch.\");\n      requireCondition(typeof observed.status === \"string\", \"Job status is missing.\");\n      return `Job accepted; observed status: ${observed.status} (completion not required)`;\n    });\n  } catch {\n    // Some non-HTTP invariants are checked between steps. They must still\n    // fail the overall experiment even if no individual HTTP operation failed.\n    failed = true;\n  } finally {\n    if (documentId) {\n      try {\n        await step(\"Delete experiment document\", `DELETE /documents/${documentId}`, async () => {\n          await api.deleteDocument(documentId);\n          return \"Document deletion requested\";\n        });\n        await step(\"Verify document deleted\", \"GET /documents?workspaceId=…\", async () => {\n          const remaining = await api.listDocuments(evidence.workspaceId);\n          requireCondition(Array.isArray(remaining) && !remaining.some((item) => item.id === documentId),\n            \"Document still exists after deletion.\");\n          return \"Experiment document no longer listed\";\n        });\n        evidence.cleanup = \"passed\";\n      } catch {"
+    },
+    "springRepository": {
+      "title": "Spring repository boundary",
+      "path": "apps/backends/spring/src/main/java/com/dzone/platform/PlatformRepository.java",
+      "start": 1,
+      "end": 70,
+      "code": "package com.dzone.platform;\n\nimport com.dzone.platform.PlatformModels.Document;\nimport com.dzone.platform.PlatformModels.ProcessingJob;\nimport com.dzone.platform.PlatformModels.Workspace;\nimport java.util.List;\n\n/**\n * Storage port: business validation belongs to DocumentService, not adapters.\n * The current Spring implementation injects PlatformStore (in-memory adapter).\n */\npublic interface PlatformRepository {\n  List<Workspace> listWorkspaces();\n  Workspace findWorkspace(String id);\n  Workspace saveWorkspace(Workspace workspace);\n\n  List<Document> listDocuments(String workspaceId);\n  Document findDocument(String id);\n  Document saveDocument(Document document);\n  void deleteDocument(String id);\n\n  List<ProcessingJob> listJobs(String documentId);\n  ProcessingJob findJob(String id);\n  ProcessingJob saveJob(ProcessingJob job);\n  ProcessingJob nextQueuedJob();\n  void updateJobStatus(String id, String status);\n}"
     }
   },
   "context": [
