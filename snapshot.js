@@ -1,16 +1,16 @@
 export default {
-  "commit": "6800d32efb35bc9176c25cdcd270aeaf5b82083d",
+  "commit": "7d6aeda7f97aa8be84a40f62175b675861a571f3",
   "root": "https://github.com/expert10000/multi-platform-arch",
   "ref": "MULTI-PLATFORM-ARCH",
   "layers": [
     {
       "key": "domena",
       "icon": "◇",
-      "title": "Model domeny",
+      "title": "Domain model",
       "file": "domain.js",
-      "short": "Pojęcia i reguły dokumentu",
-      "detail": "Dokument należy do workspace i ma status, tagi oraz znaczniki czasu. W Node.js plik domain.js definiuje dozwolone wartości i pomocnicze funkcje, a DocumentService odrzuca błędny status i normalizuje tagi.",
-      "example": "Scenariusz tworzy szkic ze statusem draft i później ustawia review. Oba stany należą do zbioru wartości domenowych.",
+      "short": "Document states and invariants",
+      "detail": "A document belongs to a workspace and carries a title, lifecycle status, tags and timestamps. The JavaScript domain module enumerates valid statuses; each DocumentService validates changes at the service boundary.",
+      "example": "The demo creates a draft document and then updates it to review. Invalid states are rejected.",
       "flow": "update",
       "shared": [
         "domainContract"
@@ -34,11 +34,11 @@ export default {
     {
       "key": "serwis",
       "icon": "▤",
-      "title": "Usługa aplikacyjna",
+      "title": "Application service",
       "file": "DocumentService",
-      "short": "Przypadki użycia i orkiestracja",
-      "detail": "DocumentService sprawdza workspace i tytuł, tworzy identyfikator dokumentu, ustawia domyślny status draft i przekazuje gotowy rekord do portu zapisu. Przy przetwarzaniu zapisuje zadanie i przekazuje je do kolejki.",
-      "example": "POST /documents uruchamia przypadek użycia utworzenia dokumentu. Sposób zapisu jest wybierany przy składaniu aplikacji.",
+      "short": "Document use cases and validation",
+      "detail": "DocumentService owns create, update, read, delete and job-request use cases. It validates inputs, preserves document identity and delegates persistence to a repository port. Node reuses the JavaScript service; Java, C# and Python independently implement equivalent services.",
+      "example": "PUT /documents/{id} invokes updateDocument: load, validate, update and persist the record.",
       "flow": "create",
       "shared": [],
       "source": {
@@ -64,11 +64,11 @@ export default {
     {
       "key": "kontrakt",
       "icon": "↔",
-      "title": "Kontrakt HTTP",
+      "title": "HTTP contract",
       "file": "OpenAPI 3.1",
-      "short": "Wspólny interfejs dla hostów",
-      "detail": "OpenAPI opisuje operacje HTTP, struktury JSON i kody odpowiedzi. Web i Central Admin korzystają z apiClient.js, który udostępnia metody odpowiadające operacjom specyfikacji.",
-      "example": "createDocument to POST /documents. Udane wywołanie zwraca HTTP 201 i obiekt zgodny ze schematem Document.",
+      "short": "One versioned API across runtimes",
+      "detail": "OpenAPI 3.1 defines routes, JSON shapes, status codes and common document operations. The shared client constructs the same HTTP requests for Node, Spring Boot, ASP.NET Core or Python. Central Admin installation endpoints are outside this application contract.",
+      "example": "POST /documents returns HTTP 201 and a document; PUT updates its status; GET verifies readback.",
       "flow": "create",
       "shared": [
         "contractCreate",
@@ -92,11 +92,11 @@ export default {
     {
       "key": "repozytoria",
       "icon": "▱",
-      "title": "Porty repozytoriów",
+      "title": "Repository ports",
       "file": "Repository",
-      "short": "Dostęp do danych przez porty",
-      "detail": "Komentarz w contracts.js opisuje porty WorkspaceRepository, DocumentRepository i JobRepository. Node.js wstrzykuje do usługi adaptery in-memory albo SQLite. Pozostałe backendy przechowują metadane w swoich lokalnych strukturach pamięci.",
-      "example": "GET /documents/{id} odczytuje ten sam identyfikator i status review, które zapisał wcześniejszy PUT. W domyślnym uruchomieniu Node odczyt trafia do SQLite.",
+      "short": "Storage behind service boundaries",
+      "detail": "Services depend on repository interfaces rather than database-specific SQL. Node composes repositories for workspaces, documents and jobs. Java, C# and Python expose comparable repository contracts and their own adapters.",
+      "example": "Node uses documents.update(updated); Spring uses repository.saveDocument(updated). Both preserve identity.",
       "flow": "read",
       "shared": [],
       "source": {
@@ -119,18 +119,45 @@ export default {
           "pythonRead"
         ]
       }
+    },
+    {
+      "key": "storage",
+      "icon": "▣",
+      "title": "Shared SQLite metadata",
+      "short": "One file, four language-local adapters",
+      "detail": "The default same-machine configuration uses data/platform.sqlite. Node, Spring Boot, ASP.NET Core and Python each access that file through their own SQLite adapters, sharing committed document metadata without sharing JavaScript service code across runtimes.",
+      "example": "Create/update through Spring, read the same document ID from Node or Python. Workers are paused in shared mode until cross-process job claims are safe.",
+      "flow": "read",
+      "shared": [
+        "nodeStart",
+        "sqliteRead"
+      ],
+      "source": {
+        "node": [
+          "sqliteRead"
+        ],
+        "spring": [
+          "springRead"
+        ],
+        "aspnet": [
+          "aspnetRead"
+        ],
+        "python": [
+          "pythonRead"
+        ]
+      }
     }
   ],
   "flows": [
     {
       "key": "create",
-      "title": "Utwórz",
+      "title": "Create",
       "symbol": "＋",
       "method": "POST",
       "path": "/documents",
       "status": "201 Created",
-      "detail": "Lab najpierw sprawdza GET /health i znajduje lub tworzy workspace. Następnie tworzy tymczasowy dokument draft i zapamiętuje zwrócony identyfikator.",
-      "check": "Zgodność identyfikatora workspace, tytułu i statusu draft.",
+      "detail": "Verify runtime identity and find or create an experiment workspace. Create a draft document, retaining the returned ID.",
+      "check": "Document ID, workspace ID, title and draft status match the request.",
       "sample": {
         "workspaceId": "workspace_demo",
         "title": "Runtime Lab demo",
@@ -172,13 +199,13 @@ export default {
     },
     {
       "key": "update",
-      "title": "Zaktualizuj",
+      "title": "Update",
       "symbol": "≋",
       "method": "PUT",
       "path": "/documents/{id}",
       "status": "200 OK",
-      "detail": "Klient zmienia tytuł, status na review i tagi. Implementacja waliduje wartość statusu i zapisuje zaktualizowany rekord pod tym samym ID.",
-      "check": "Ten sam identyfikator, nowy tytuł i status review. Tagi są potwierdzane przy odczycie.",
+      "detail": "Send updated title, review status and tags to the selected backend. Its DocumentService validates the update and retains the document ID.",
+      "check": "Same ID, new title, review status and corresponding tags.",
       "sample": {
         "title": "Runtime Lab verified demo",
         "status": "review",
@@ -219,13 +246,13 @@ export default {
     },
     {
       "key": "read",
-      "title": "Odczytaj",
+      "title": "Read back",
       "symbol": "⌕",
       "method": "GET",
       "path": "/documents/{id}",
       "status": "200 OK",
-      "detail": "Pierwszy klient odczytuje dokument po ID. Drugi wywołuje GET /documents?workspaceId=… na tym samym backendzie i szuka zaktualizowanego rekordu na liście.",
-      "check": "Zmieniony dokument jest widoczny dla obu klientów HTTP tej samej instancji.",
+      "detail": "Read the document by ID, then create a second HTTP API client and query the workspace documents on the same backend.",
+      "check": "The selected backend returns matching title and status to both clients. This is HTTP readback, not native UI verification.",
       "layers": [
         "kontrakt",
         "serwis",
@@ -257,13 +284,13 @@ export default {
     },
     {
       "key": "process",
-      "title": "Zleć",
+      "title": "Queue job",
       "symbol": "▷",
       "method": "POST",
       "path": "/documents/{id}/process",
       "status": "202 Accepted",
-      "detail": "Żądanie extract-text tworzy zadanie dla dokumentu. Backend zwraca rekord zadania, a Lab zapamiętuje jego identyfikator.",
-      "check": "Zadanie ma identyfikator, odpowiedni typ i documentId. W Node domyślny handler extract-text ma puste ciało.",
+      "detail": "POST /documents/{id}/process requests an extract-text job. The backend returns a record linked to the document.",
+      "check": "Job accepted with an ID, type and correct document ID; queued does not mean text extraction completed.",
       "sample": {
         "type": "extract-text"
       },
@@ -299,13 +326,13 @@ export default {
     },
     {
       "key": "verify",
-      "title": "Sprawdź",
+      "title": "Verify job",
       "symbol": "✓",
       "method": "GET",
       "path": "/jobs/{id}",
       "status": "200 OK",
-      "detail": "Klient odczytuje rekord zadania i sprawdza jego powiązanie z dokumentem. Status zadania jest częścią wyniku.",
-      "check": "PASS wymaga przyjęcia i odczytu zadania. Ukończenie pracy i wynik ekstrakcji są poza kryteriami tego kroku.",
+      "detail": "GET /jobs/{id} retrieves the accepted job record and status.",
+      "check": "Matching job and document identities; worker execution is not proven.",
       "layers": [
         "kontrakt",
         "serwis",
@@ -337,13 +364,13 @@ export default {
     },
     {
       "key": "cleanup",
-      "title": "Posprzątaj",
+      "title": "Cleanup",
       "symbol": "×",
       "method": "DELETE",
       "path": "/documents/{id}",
       "status": "204 No Content",
-      "detail": "Lab usuwa tymczasowy dokument i ponownie odczytuje listę. Blok finally podejmuje próbę sprzątania również po wcześniejszym błędzie, jeśli ma identyfikator dokumentu.",
-      "check": "Dokument znika z listy. Workspace testowy jest używany ponownie, a dalszy los rekordu zadania zależy od implementacji.",
+      "detail": "For temporary mode, delete the document and confirm it is absent from a later read; cleanup is attempted after earlier errors.",
+      "check": "The document is absent on readback. Workspace and job history may remain.",
       "layers": [
         "kontrakt",
         "serwis",
@@ -378,14 +405,14 @@ export default {
       "key": "node",
       "name": "Node.js",
       "cue": "JavaScript",
-      "port": 3000,
-      "model": "DocumentService",
+      "port": 3400,
+      "model": "DocumentService (shared JS)",
       "transport": "node:http",
-      "storage": "SQLite domyślnie, adapter in-memory dostępny",
-      "shared": "Bezpośrednio składa pakiet platform (domena, usługa, porty, worker).",
+      "storage": "SQLite: data/platform.sqlite (default shared mode)",
+      "shared": "Reuses the JavaScript platform package directly: domain, service, repository ports and queue.",
       "files": "data/files",
       "start": "npm run start:backend:node",
-      "proof": "PASS · pełny scenariusz HTTP",
+      "proof": "CI and HTTP checks; clean VM separate",
       "verified": true,
       "test": "tests/runtimeExperiment.test.js",
       "source": [
@@ -399,14 +426,14 @@ export default {
       "name": "Spring Boot",
       "cue": "Java",
       "port": 3200,
-      "model": "PlatformStore",
+      "model": "DocumentService.java",
       "transport": "Spring MVC",
-      "storage": "Metadane w ConcurrentHashMap",
-      "shared": "Niezależna implementacja Java zgodna z kontraktem HTTP dla pokazanego scenariusza w kodzie.",
+      "storage": "SQLite adapter to same file (default shared mode)",
+      "shared": "Java-local Spring controller, DocumentService and SQLite repository; compatible HTTP behavior without importing JavaScript source.",
       "files": "data/spring-files",
       "start": "npm run start:backend:spring",
-      "proof": "Kod i test w repo · pominięty lokalnie",
-      "verified": false,
+      "proof": "CI and backend checks; VM validation separate",
+      "verified": true,
       "test": "tests/springBackend.test.js",
       "source": [
         "springHttp",
@@ -419,14 +446,14 @@ export default {
       "name": "ASP.NET Core",
       "cue": "C#",
       "port": 3300,
-      "model": "PlatformStore",
+      "model": "DocumentService.cs",
       "transport": "ASP.NET Minimal API",
-      "storage": "Metadane w ConcurrentDictionary",
-      "shared": "Niezależna implementacja C# z własnym modelem i magazynem.",
+      "storage": "SQLite adapter to same file (default shared mode)",
+      "shared": "C# Minimal API, DocumentService and IPlatformRepository. Shared contract, independent service implementation.",
       "files": "data/aspnet-files",
       "start": "npm run start:backend:aspnet",
-      "proof": "Kod i test w repo · pominięty lokalnie",
-      "verified": false,
+      "proof": "CI and backend checks; native host separate",
+      "verified": true,
       "test": "tests/aspNetCoreBackend.test.js",
       "source": [
         "aspnetHttp",
@@ -439,13 +466,13 @@ export default {
       "name": "Python",
       "cue": "Python",
       "port": 3100,
-      "model": "Store",
+      "model": "document_service.py",
       "transport": "http.server (biblioteka standardowa)",
-      "storage": "Metadane w słownikach dict",
-      "shared": "Niezależna implementacja Python z własnym modelem i magazynem.",
+      "storage": "SQLite adapter to same file (default shared mode)",
+      "shared": "Python service uses a standard-library HTTP adapter and a language-local SQLite repository.",
       "files": "data/python-files",
       "start": "npm run start:backend:python",
-      "proof": "PASS · pełny scenariusz HTTP",
+      "proof": "CI and backend checks; VM validation separate",
       "verified": true,
       "test": "tests/runtimeExperimentPython.test.js",
       "source": [
@@ -916,16 +943,16 @@ export default {
     {
       "key": "wizard",
       "name": "First-Run Setup Wizard",
-      "doc": "docs/first-run-setup-wizard.md",
+      "doc": "docs/paper5-clean-windows-install.md",
       "code": "apps/hosts/admin/public/setupWizard.js",
-      "lines": "L48-L53"
+      "lines": "L1-L53"
     },
     {
       "key": "lab",
       "name": "Runtime Experiment Lab",
       "doc": "docs/runtime-experiment-lab.md",
       "code": "apps/hosts/admin/public/runtimeExperimentCore.js",
-      "lines": "L145-L203"
+      "lines": "L145-L218"
     }
   ]
 };
