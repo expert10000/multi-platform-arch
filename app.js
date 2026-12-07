@@ -202,6 +202,36 @@ function runtimeComparison({ runtime }) {
   </section>`;
 }
 
+function renderImplementationIndex() {
+  const componentLinks = [
+    { title: "HTTP contract", detail: "OpenAPI schemas, routes and the shared browser client",
+      source: "contracts/openapi.yaml", code: "apps/hosts/shared/public/apiClient.js", key: "kontrakt" },
+    { title: "Domain rules", detail: "Document status transitions, tags and job types",
+      source: "packages/platform/src/domain.js", code: "packages/platform/src/services/documentService.js", key: "domena" },
+    { title: "DocumentService", detail: "Business logic: JavaScript service versus Java, C# and Python",
+      source: "packages/platform/src/services/documentService.js", code: "apps/backends/spring/src/main/java/com/dzone/platform/DocumentService.java", key: "serwis" },
+    { title: "Repository adapters", detail: "Injected repository ports and language-local SQLite implementations",
+      source: "packages/platform/src/createPlatform.js", code: "apps/backends/spring/src/main/java/com/dzone/platform/SqlitePlatformRepository.java", key: "repozytoria" },
+    { title: "Shared metadata", detail: "SQLite schema and one same-machine database file, not distributed replication",
+      source: "packages/platform/src/repositories/sqliteRepositories.js", code: "apps/backends/python/sqlite_repository.py", key: "storage" },
+    { title: "Guided document demo", detail: "Selected backend, independent readback client, jobs and cleanup",
+      source: "apps/hosts/admin/public/guidedDocumentDemo.js", code: "apps/hosts/admin/public/runtimeExperimentCore.js", key: "serwis" },
+    { title: "Setup and launch", detail: "Allowlisted prerequisites, confirmed installation and runtime status",
+      source: "apps/hosts/admin/public/setupWizard.js", code: "scripts/start-central-admin.js", key: "kontrakt" },
+    { title: "Reproducibility", detail: "Clean Windows VM installation and two-command Spring build/start",
+      source: "docs/paper5-clean-windows-install.md", code: "docs/paper5-paper.md", key: "kontrakt" }
+  ];
+  document.querySelector("#implementation-links").innerHTML =
+    componentLinks.map((item) => `<article class="implementation-card">
+      <h3>${esc(item.title)}</h3><p>${esc(item.detail)}</p>
+      <div class="implementation-actions">
+        ${routeLink("mapa", item.key, "node", "Inspect in Explorer", "text-link")}
+        ${external(blob(item.source), "Source file")}
+        ${external(blob(item.code), "Related code")}
+      </div>
+    </article>`).join("");
+}
+
 function renderContext() {
   const [wizard, lab] = context;
   document.querySelector("#context").innerHTML = `
@@ -251,12 +281,13 @@ function render() {
 }
 
 document.querySelector("#repo-link").href = root;
-document.querySelector("#local-explorer").href = blob("docs/shared-platform-explorer.md");
+document.querySelector("#local-explorer").href = blob("docs/paper5-paper.md");
 document.querySelector("#provenance").innerHTML = `<span class="provenance-label">IMPLEMENTATION SOURCE</span>
   <strong>expert10000/multi-platform-arch</strong><div><span>${ref}</span>${external(root + "/commit/" + commit, commit.slice(0, 8), "commit-link")}</div>`;
 
 nav.innerHTML = views.map(([key, title, icon]) => `<a data-view="${key}" href="#${key}"><span aria-hidden="true">${icon}</span>${title}</a>`).join("");
 renderContext();
+renderImplementationIndex();
 render();
 window.addEventListener("hashchange", render);
 
