@@ -1,24 +1,29 @@
 <!doctype html>
-<html lang="pl">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Eksplorator Shared Platform do Paper 5. Diagramy, kod źródłowy, przepływ dokumentu i cztery runtime’y.">
+  <meta name="description" content="Shared Platform Explorer for Paper 5. Architecture diagrams, real source code, document workflows and four backends.">
   <meta name="theme-color" content="#111827">
   <title>Shared Platform Explorer · Paper 5</title>
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
-  <a class="skip" href="#explorer">Przejdź do eksploratora</a>
+  <a class="skip" href="#explorer">Skip to Explorer</a>
   <header class="topbar">
     <div class="container topbar-inner">
-      <a class="brand" href="#mapa/domena/node" aria-label="Shared Platform Explorer, mapa architektury">
+      <a class="brand" href="#mapa/domena/node" aria-label="Shared Platform Explorer, architecture map">
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         <span>Shared Platform <span class="brand-sub">Explorer</span></span>
       </a>
       <span class="paper">DZONE <span aria-hidden="true">/</span> PAPER 5</span>
-      <a class="repo-link" id="repo-link" href="https://github.com/expert10000/multi-platform-arch">Repozytorium na GitHubie</a>
+      <nav class="site-resource-nav" aria-label="Resources">
+        <a href="./source-viewer/">Source code viewer</a>
+        <a href="./source-viewer/compare.html">Node / Spring comparison</a>
+        <a href="https://github.com/expert10000/multi-platform-arch/blob/MULTI-PLATFORM-ARCH/docs/paper5-clean-windows-install.md" target="_blank" rel="noopener noreferrer">Windows setup</a>
+      </nav>
+      <a class="repo-link" id="repo-link" href="https://github.com/expert10000/multi-platform-arch">View repository</a>
     </div>
   </header>
   <main class="container">
@@ -26,7 +31,7 @@
       <div>
         <p class="eyebrow">Building a Runtime-Independent Enterprise Platform</p>
         <h1 id="title">Shared Platform</h1>
-        <p class="intro-copy">Jak ten sam przepływ dokumentu działa w czterech backendach. Przejdź od granic platformy do konkretnego kodu w repozytorium.</p>
+        <p class="intro-copy">Explore how one document workflow is implemented across Node.js, Spring Boot, ASP.NET Core and Python. Select a component to inspect real code, API behavior, persistence and verification evidence.</p><div class="intro-links"><a href="./source-viewer/">Browse code excerpts</a><a href="./source-viewer/compare.html">Compare Node &amp; Spring implementations</a><a href="https://github.com/expert10000/multi-platform-arch/blob/MULTI-PLATFORM-ARCH/docs/paper5-paper.md" target="_blank" rel="noopener noreferrer">Read Paper 5 manuscript</a></div>
       </div>
       <div id="provenance" class="provenance"></div>
     </section>
@@ -34,15 +39,20 @@
       <nav class="tabs" id="views" aria-label="Widoki eksploratora"></nav>
       <div id="view"></div>
     </div>
+    <section class="implementation-index" aria-labelledby="implementation-heading">
+      <div class="context-heading"><h2 id="implementation-heading">Implementation source map</h2>
+      <span>Contract → Service → Repository → Evidence</span></div>
+      <div id="implementation-links" class="implementation-grid"></div>
+    </section>
     <section class="context" aria-labelledby="context-heading">
       <div class="context-heading">
-        <h2 id="context-heading">Uruchomienie lokalnego demo</h2>
-        <span>Central Admin · 127.0.0.1:3000</span>
+        <h2 id="context-heading">Run the local demonstration</h2>
+        <span>Central Admin · 127.0.0.1:3400</span>
       </div>
       <div class="context-grid" id="context"></div>
     </section>
   </main>
-  <footer class="container footer"><span>Shared Platform Explorer · Paper 5</span><a id="local-explorer" href="https://github.com/expert10000/multi-platform-arch">Eksplorator w repozytorium</a></footer>
-  <noscript><p class="container">Włącz JavaScript, aby przeglądać diagramy i przykłady.</p></noscript>
+  <footer class="container footer"><span>Shared Platform Explorer · Paper 5</span><a id="local-explorer" href="https://github.com/expert10000/multi-platform-arch">Implementation and documentation</a></footer>
+  <noscript><p class="container">Enable JavaScript to explore the architecture and code examples.</p></noscript>
 </body>
 </html>
