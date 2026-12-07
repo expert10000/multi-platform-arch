@@ -1,0 +1,79 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Node vs Spring | Paper 5 Source Comparison</title>
+<meta name="description" content="Compare DocumentService.updateDocument from the real Node and Spring Boot implementations in the shared platform."/>
+<style>
+:root{--ink:#173a4a;--sub:#58737d;--line:#d5e5e3;--accent:#147c68}*{box-sizing:border-box}
+body{margin:0;background:#f4f8f8;color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:#122f3a;color:#fff;padding:33px clamp(18px,4vw,70px)}
+header h1{font-size:clamp(24px,3vw,36px);line-height:1.2;margin:5px 0 12px}
+header p{max-width:780px;color:#c5d9db;margin:0 0 16px}
+nav{display:flex;flex-wrap:wrap;gap:12px}nav a{color:#a7e8d6}
+main{max-width:1450px;margin:0 auto;padding:24px}
+.intro{background:#fff;border:1px solid var(--line);border-radius:13px;padding:20px;margin-bottom:20px}
+.intro h2{margin:0 0 8px;font-size:20px}.intro p{margin:0;color:var(--sub)}
+.compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.panel{min-width:0;background:#fff;border:1px solid var(--line);border-radius:13px;overflow:hidden}
+.panel-head{padding:18px;border-bottom:1px solid var(--line)}
+.panel-head p{margin:5px 0;color:var(--sub);font-size:12px}
+.panel-head h2{margin:0;font-size:21px}
+.panel-head a{color:#087262;font-weight:700;font-size:12px}
+.code{overflow:auto;max-height:62vh;background:#172e3a;color:#e3f3ef}
+pre{margin:0;padding:16px;min-width:max-content;white-space:pre;font:12px/1.75 ui-monospace,Consolas,monospace}
+.explain{padding:14px 18px;font-size:13px;line-height:1.55;color:#476570;background:#f7fbfa}
+.explain strong{color:#1a6759}
+.checks{margin-top:20px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
+.check{border:1px solid #b7d9cd;border-radius:10px;padding:14px;background:#edf8f3}
+.check strong{display:block;color:#126a59;font-size:13px}
+.check span{display:block;color:#4e706b;font-size:12px;margin-top:5px}
+.note{padding:15px;margin-top:20px;color:#4f6970;background:#fff;border:1px solid var(--line);border-radius:11px}
+@media(max-width:850px){.compare{grid-template-columns:1fr}.checks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.checks{grid-template-columns:1fr}main{padding:12px}}
+</style></head>
+<body><header><nav><a href="./">← All source files</a><a href="../">Paper 5</a><a href="https://github.com/expert10000/multi-platform-arch">GitHub repository</a></nav>
+<h1>One operation. Two language implementations.</h1>
+<p>Both implementations update a document under the same API contract. Compare where validation, immutable IDs, status transitions and repository calls occur.</p></header>
+<main><section class="intro"><h2>PUT /documents/{id}</h2><p>The API controller delegates to DocumentService, which loads the current record, validates the requested state, preserves the document identity and writes through a repository. The Java service is not running the Node library; it implements compatible behavior independently.</p></section>
+<div class="compare">
+<section class="panel"><div class="panel-head"><h2>Node.js · shared JavaScript service</h2><p>packages/platform/src/services/documentService.js</p><a href="https://github.com/expert10000/multi-platform-arch/blob/MULTI-PLATFORM-ARCH/packages/platform/src/services/documentService.js#L73-L91" target="_blank" rel="noopener noreferrer">Full implementation ↗</a></div>
+<div class="code"><pre>  }
+
+  async updateDocument(id, input) {
+    const existing = await this.getDocument(id);
+    const nextStatus = input.status ?? existing.status;
+    validateDocumentStatus(nextStatus);
+
+    const updatedAt = nextTimestampAfter(existing.updatedAt);
+    const updated = {
+      ...existing,
+      title:
+        input.title === undefined
+          ? existing.title
+          : requireText(input.title, "Document title"),
+      status: nextStatus,
+      tags: input.tags === undefined ? existing.tags : normalizeTags(input.tags),
+      updatedAt
+    };
+</pre></div><div class="explain"><strong>Important:</strong> The Node runtime composes this service with repositories through createPlatform.js. The update finishes at <code>this.documents.update(updated)</code>.</div></section>
+<section class="panel"><div class="panel-head"><h2>Spring Boot · language-local service</h2><p>apps/backends/spring/.../DocumentService.java</p><a href="https://github.com/expert10000/multi-platform-arch/blob/MULTI-PLATFORM-ARCH/apps/backends/spring/src/main/java/com/dzone/platform/DocumentService.java#L75-L89" target="_blank" rel="noopener noreferrer">Full implementation ↗</a></div>
+<div class="code"><pre>  public Document updateDocument(String id, UpdateDocumentInput input) {
+    Document existing = getDocument(id);
+    UpdateDocumentInput update = input == null ? new UpdateDocumentInput(null, null, null) : input;
+    String status = update.status() == null ? existing.status() : update.status();
+    validateStatus(status);
+    Document updated = new Document(
+      existing.id(), existing.workspaceId(),
+      update.title() == null ? existing.title() : requireText(update.title(), "Document title"),
+      status, update.tags() == null ? existing.tags() : normalizeTags(update.tags()),
+      existing.createdAt(), Instant.now(), existing.fileName(), existing.mimeType(),
+      existing.size(), existing.fileStoredAt()
+    );
+    return repository.saveDocument(updated);
+  }
+</pre></div><div class="explain"><strong>Important:</strong> Spring's controller invokes <code>service.updateDocument(id,input)</code>. The Java service persists through <code>repository.saveDocument(updated)</code>.</div></section>
+</div>
+<section class="checks"><div class="check"><strong>Same external route</strong><span>OpenAPI 3.1 governs the document operation</span></div>
+<div class="check"><strong>Status validation</strong><span>Both check the allowed document statuses</span></div>
+<div class="check"><strong>Identity preserved</strong><span>Document ID and workspace ID remain stable</span></div>
+<div class="check"><strong>Repository boundary</strong><span>Separate adapters persist equivalent metadata</span></div></section>
+<p class="note">These are curated excerpts of the public repository, not a runtime trace. Verify behavioral equivalence with the automated tests and real API readback. The selected Web/Electron/MAUI host is a separate application concern.</p>
+</main></body></html>
