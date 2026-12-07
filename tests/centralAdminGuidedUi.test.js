@@ -225,3 +225,36 @@ test("operation log appears directly after next action and before setup details"
   const cards = wizard.indexOf("// Check the selected host first, then the backend.");
   assert.ok(next >= 0 && log > next && cards > log);
 });
+
+test("diagram overlay is a compact host/backend gate; full setup stays available elsewhere", async () => {
+  const wizard = await readFile(new URL("setupWizard.js", base), "utf8");
+  const script = await readFile(new URL("app.js", base), "utf8");
+  const css = await readFile(new URL("styles.css", base), "utf8");
+  assert.match(wizard, /function renderCompactSetup\(\)/);
+  assert.match(wizard, /if \(compact\) \{ renderCompactSetup\(\); return; \}/);
+  assert.match(wizard, /setCompact: \(value\) =>/);
+  assert.match(wizard, /"HOST"/);
+  assert.match(wizard, /"BACKEND"/);
+  assert.match(wizard, /"Run Document Demo"/);
+  assert.match(wizard, /onRunBackendDemo\(backend.key, selectedHost\)/);
+  assert.match(wizard, /install\(nextTool\)/);
+  assert.match(wizard, /launch\(host\)/);
+  assert.match(wizard, /confirm/);
+  assert.match(script, /setupWizard\.setCompact\(true\)/);
+  assert.match(script, /setupWizard\.setCompact\(false\)/);
+  assert.match(css, /\.compact-route-setup/);
+  assert.match(css, /font-size:17px/);
+});
+
+test("Paper 5 docs are public-source-only and static viewer links real source", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const docs = new URL("../../../docs/", base);
+  const viewer = await readFile(new URL("source-viewer/index.html", docs), "utf8");
+  const manuscript = await readFile(new URL("paper5-paper.md", docs), "utf8");
+  assert.match(viewer, /DocumentService\.java/);
+  assert.match(viewer, /createPlatform\.js/);
+  assert.match(viewer, /github\.com\/expert10000\/multi-platform-arch/);
+  assert.match(viewer, /Public-code viewer only/);
+  assert.match(manuscript, /Spring Boot/);
+  assert.match(manuscript, /Shared Platform/);
+});
