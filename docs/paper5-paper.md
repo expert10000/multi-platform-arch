@@ -19,6 +19,10 @@ The image distinguishes three selectable application hosts from the client contr
 
 The article now follows **one document update** instead of repeating the conceptual layers from Paper 1. The source files are public and each code segment can be inspected in the [full implementation walkthrough](./paper5-code-walkthrough.md) or the [side-by-side Node/Spring viewer](./source-viewer/compare.html).
 
+![Figure 2 — Node and Spring implementation boundaries](./figures/paper5-node-spring-update.svg)
+
+*Figure 2 — One versioned HTTP operation, two language-specific service implementations, and a shared local metadata file. This is a source-backed architecture figure, not a measured runtime trace.*
+
 ### The external contract is the stable boundary
 
 The public [OpenAPI 3.1 contract](../contracts/openapi.yaml) defines `PUT /documents/{id}`; the [shared API client](../apps/hosts/shared/public/apiClient.js#L103-L108) builds an equivalent request regardless of the runtime:
