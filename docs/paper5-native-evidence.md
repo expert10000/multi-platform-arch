@@ -79,6 +79,21 @@ The JSON contains: source commit SHA when available, OS/Node version, selected U
 - The shared-mode worker is paused, so accepting an `extract-text` job is not extraction completion.
 - A fresh Windows VM and native MAUI document readback must be recorded separately to complete those gates.
 
+## Recorded CI execution — 8 December 2026
+
+The dedicated [Paper 5 Spring-to-Node execution workflow](https://github.com/expert10000/multi-platform-arch/actions/runs/48066573514) executed the same scenario with **real Spring Boot and Node.js processes** against a temporary shared SQLite file on two GitHub-hosted runners.
+
+| Environment | CI outcome | Document scenario | Evidence artifact |
+|---|---|---|---|
+| Ubuntu latest | PASS | All 11 recorded operations succeeded | `paper5-evidence-ubuntu-latest` (artifact ID `16170536644`) |
+| Windows 2025 | PASS | All 11 recorded operations succeeded | `paper5-evidence-windows-2025` (artifact ID `16168974180`) |
+
+The job logs explicitly report PASS for: runtime identities, Node shared mode, Spring workspace creation, Spring draft creation, Node draft readback, Spring update to `review`, independent Node readback, Spring job acceptance, Node job inspection, Spring deletion, and Node confirmation of absence.
+
+**Evidence provenance:** [run #48066573514](https://github.com/expert10000/multi-platform-arch/actions/runs/48066573514), source commit `00d86f76987eefed018f81377cdfe8cb8bac2be1`, both platform jobs successful. GitHub artifacts have finite retention (initial expiry 7 January 2027); preserve copies before they expire if they are needed for peer review.
+
+This is **CI runner evidence**, not a clean, manually provisioned Windows VM result or a native Web/MAUI UI interaction. The job reports confirm HTTP operation results; do not invent individual elapsed times or document IDs without opening the JSON artifacts.
+
 ## Capture proof for Figure 4
 
 Create a publication evidence directory, save the JSON report and the Node/Spring terminal logs, and capture a screenshot from **Architecture Explorer → Web + Spring Boot → Document Demo**. In the screenshot show the selected backend URL, seven stages, document ID, `review` status and readback result.
