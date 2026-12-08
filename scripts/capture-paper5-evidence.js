@@ -12,6 +12,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { platform, arch } from "node:os";
 import { createPlatformApi } from "../apps/hosts/shared/public/apiClient.js";
 
 const TARGETS = Object.freeze({
@@ -237,6 +239,14 @@ async function main() {
           " · " + step.durationMs + " ms");
     }
   });
+  report.runner = { node: process.version, os: platform(), architecture: arch() };
+  try {
+    report.gitCommit = execFileSync("git", ["rev-parse", "HEAD"], {
+      encoding: "utf8", timeout: 5000
+    }).trim();
+  } catch {
+    report.gitCommit = "not-available";
+  }
   await mkdir(dirname(output), { recursive: true });
   await writeFile(output, JSON.stringify(report, null, 2) + "\n", "utf8");
   console.log("Evidence: " + output);
