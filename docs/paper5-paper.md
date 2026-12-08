@@ -163,6 +163,18 @@ A successful run establishes the selected backend's **HTTP contract behavior** a
 
 The advanced Runtime Experiment Lab can run the shared-database scenario with all four services present. In that case the user can observe a document created by Node, updated by Spring, read by ASP.NET Core, and a job accepted through Python, followed by verification and cleanup. All processes must be using the same intended SQLite path; otherwise the experiment should fail rather than claim sharing.
 
+## Native Spring-to-Node execution evidence
+
+The repository distinguishes two complementary experiments. The **Guided Document Demo** exercises the selected backend's HTTP operations with two independent API clients. A separate [Spring-to-Node evidence capture](./paper5-native-evidence.md) verifies that a document created and updated in Spring can be read through Node when both backends use the same local `platform.sqlite` file.
+
+The capture script is a real executable test, not a visual simulation. It checks both runtime identities, creates a uniquely named fixture, updates a draft to `review`, confirms the status from Node, queues a job, verifies job visibility and deletes the temporary document. It records individual results and timings to JSON. It requires two running processes and explicit `--execute` approval:
+
+```powershell
+npm run evidence:paper5 -- --execute --output data/runtime/paper5-spring-node-evidence.json
+```
+
+The existing full Windows/Linux four-runtime CI checks passed for the implementation milestone. A **clean Windows VM** run of this new evidence procedure and a separate native MAUI UI readback remain outstanding; do not describe them as completed.
+
 ## Reproduction and publication evidence
 
 For publication, preserve a clean Windows 11 VM baseline, prerequisite versions, exact build/start commands, Maven and .NET output, observed installer/launch logs, the selected backend URL, document IDs, operation statuses, and a final cleanup result.
