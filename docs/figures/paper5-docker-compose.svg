@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="640" viewBox="0 0 1360 640" role="img" aria-labelledby="title description">
+<title id="title">Paper 5 Docker experiment — two runtime images sharing one local SQLite named volume</title>
+<desc id="description">Node.js and Spring Boot run in separate unprivileged containers. Both use the same local Docker named volume at /data/platform.sqlite. API ports are mapped to host loopback only; management actions remain restricted.</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M1 1L9 5L1 9" fill="none" stroke="#32638c" stroke-width="2"/></marker></defs>
+<rect width="1360" height="640" fill="#F7F9FC"/>
+<text x="54" y="58" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="800" letter-spacing="3" fill="#157B65">PAPER 5  /  OPTIONAL DOCKER EXPERIMENT</text>
+<text x="54" y="103" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="33" font-weight="800" fill="#172744">Same contract. Separate containers. One local metadata file.</text>
+<text x="54" y="135" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="18" fill="#5B6E80">Ports are available on host loopback only; the Web/Electron/MAUI UI is not part of this test.</text>
+<rect x="395" y="166" width="570" height="68" rx="14" fill="#F2EDFC" stroke="#B8AAE5" stroke-width="2"/>
+<text x="680" y="193" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-weight="800" font-size="18" fill="#5642A2">OpenAPI 3.1 · same document operations</text>
+<text x="680" y="219" text-anchor="middle" font-family="Consolas,monospace" font-size="16" fill="#5642A2">Create → Update → Read → Queue → Delete</text>
+<path d="M680 234V252H350V273" fill="none" stroke="#32638c" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M680 252H1010V273" fill="none" stroke="#32638c" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="57" y="279" width="590" height="209" rx="17" fill="#E8F3FF" stroke="#93BBDC" stroke-width="2"/>
+<rect x="714" y="279" width="590" height="209" rx="17" fill="#E5F5EF" stroke="#94CDB8" stroke-width="2"/>
+<text x="85" y="321" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="25" font-weight="800" fill="#173B63">Node.js container</text>
+<text x="743" y="321" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="25" font-weight="800" fill="#165745">Spring Boot container</text>
+<text x="85" y="352" font-family="Consolas,monospace" font-size="16" fill="#3E6286">127.0.0.1:13400 → container :3400</text>
+<text x="743" y="352" font-family="Consolas,monospace" font-size="16" fill="#3E7268">127.0.0.1:13200 → container :3200</text>
+<rect x="82" y="371" width="535" height="93" rx="11" fill="white" stroke="#C3D7E8"/>
+<text x="99" y="402" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="17" font-weight="800" fill="#21496B">JavaScript DocumentService + SQLite adapter</text>
+<text x="99" y="430" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" fill="#42657A">Non-root user · shared-mode workers paused</text>
+<text x="99" y="451" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" fill="#567380">Privileged installer API denied over Docker bridge</text>
+<rect x="738" y="371" width="536" height="93" rx="11" fill="white" stroke="#C2DFD3"/>
+<text x="756" y="402" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="17" font-weight="800" fill="#235C50">Java DocumentService + JDBC SQLite adapter</text>
+<text x="756" y="430" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" fill="#426D62">Non-root user · shared-mode workers paused</text>
+<text x="756" y="451" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" fill="#567D70">Independent backend implementation</text>
+<path d="M350 488V518H680V538" fill="none" stroke="#32638c" stroke-width="2.6" marker-end="url(#arrow)"/>
+<path d="M1010 488V518H680" fill="none" stroke="#32638c" stroke-width="2.6"/>
+<rect x="345" y="539" width="670" height="76" rx="15" fill="#FFF6E6" stroke="#D3B978" stroke-width="2"/>
+<text x="680" y="568" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="22" font-weight="800" fill="#69521E">Local Docker named volume</text>
+<text x="680" y="596" text-anchor="middle" font-family="Consolas,monospace" font-size="17" fill="#746541">/data/platform.sqlite · same engine · one file</text>
+</svg>
