@@ -516,6 +516,10 @@ export function createSetupWizard({
     const backend = RUNTIME_CHOICES.find(item => item.key === selectedBackend);
     const host = selectedHost === "web" ? null :
       RUNTIME_CHOICES.find(item => item.key === selectedHost);
+    // An observed connected backend is already usable, even if the Admin process
+    // has an outdated PATH and cannot detect a tool installed in a new terminal.
+    const backendRunning = backend.key === "node" ? localNode() :
+      backendStatusChecked && backendStates.get(backend.key)?.state === "running";
     // Each install is explicitly confirmed and may still be running after the
     // launcher API returns. Never chain another action until status is observed.
     const prerequisites = [host?.prerequisite === "maui" ? "dotnet" : null,
