@@ -29,16 +29,22 @@ const trimmedError = error => String(error instanceof Error ? error.message : er
 
 export async function capturePaper5Evidence({
   createApi = createPlatformApi,
+  targets = TARGETS,
   uid = randomUUID,
   clock = () => performance.now(),
   timestamp = () => new Date().toISOString(),
   onStep = () => {}
 } = {}) {
+  assert(targets?.spring?.url && targets?.node?.url &&
+    targets.spring.runtime === "spring-boot" && targets.node.runtime === "node",
+    "Expected a Spring/Node local test topology.");
+  // Override targets are for the isolated integration harness only;
+  // the user-facing CLI keeps the fixed localhost ports.
   const started = clock();
   const runId = uid();
-  const spring = createApi({ baseUrl: TARGETS.spring.url });
-  const node = createApi({ baseUrl: TARGETS.node.url });
-  const nodeReader = createApi({ baseUrl: TARGETS.node.url });
+  const spring = createApi({ baseUrl: targets.spring.url });
+  const node = createApi({ baseUrl: targets.node.url });
+  const nodeReader = createApi({ baseUrl: targets.node.url });
   const report = {
     schema: "dzone-paper5-spring-node-evidence/v1",
     runId,
@@ -47,7 +53,7 @@ export async function capturePaper5Evidence({
     elapsedMs: null,
     mode: "API-only cross-runtime verification",
     hostUiVerified: false,
-    backendUrls: { spring: TARGETS.spring.url, node: TARGETS.node.url },
+    backendUrls: { spring: targets.spring.url, node: targets.node.url },
     runtimeIdentity: {},
     workspaceId: null,
     documentId: null,
@@ -96,11 +102,11 @@ export async function capturePaper5Evidence({
         spring.getHealth(), node.getHealth()
       ]);
       assert(springHealth?.ok === true &&
-        springHealth.runtime === TARGETS.spring.runtime,
-        "Expected Spring Boot at " + TARGETS.spring.url);
+        springHealth.runtime === targets.spring.runtime,
+        "Expected Spring Boot at " + targets.spring.url);
       assert(nodeHealth?.ok === true &&
-        nodeHealth.runtime === TARGETS.node.runtime,
-        "Expected Node.js at " + TARGETS.node.url);
+        nodeHealth.runtime === targets.node.runtime,
+        "Expected Node.js at " + targets.node.url);
       report.runtimeIdentity.spring = springHealth.runtime;
       report.runtimeIdentity.node = nodeHealth.runtime;
     });
