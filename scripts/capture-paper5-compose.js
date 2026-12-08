@@ -20,6 +20,7 @@ async function main(args) {
   }
   const report = await capturePaper5Evidence({
     targets: TARGETS,
+    verifyStorageMode: false,
     onStep: step => {
       if (step.state !== "running")
         console.log(step.outcome + " · " + step.actor + " · " + step.name +
