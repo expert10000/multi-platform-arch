@@ -15,35 +15,94 @@ The shared elements are a versioned **OpenAPI 3.1** contract, domain behavior, d
 
 The image distinguishes three selectable application hosts from the client contract, four HTTP/service/repository adapters, and shared local storage. Clicking a rectangle in the local Architecture Explorer selects a route and opens the Guided Setup overlay.
 
-## Read the code before running the demo
+## Follow a real request through the platform
 
-The [interactive public source viewer](./source-viewer/index.html) links curated excerpts to each source file. Start with:
+The article now follows **one document update** instead of repeating the conceptual layers from Paper 1. The source files are public and each code segment can be inspected in the [full implementation walkthrough](./paper5-code-walkthrough.md) or the [side-by-side Node/Spring viewer](./source-viewer/compare.html).
 
-| Boundary | Code | Role |
+### The external contract is the stable boundary
+
+The public [OpenAPI 3.1 contract](../contracts/openapi.yaml) defines `PUT /documents/{id}`; the [shared API client](../apps/hosts/shared/public/apiClient.js#L103-L108) builds an equivalent request regardless of the runtime:
+
+```javascript
+updateDocument(id, input) {
+  return request(baseUrl, `/documents/${encodeId(id)}`, {
+    method: "PUT",
+    body: input
+  });
+},
+```
+
+The client only needs the selected base URL. A Web host points to the chosen document API; the separately managed installation/launch endpoints are not part of this business contract.
+
+### Node.js: compose a reusable service, then delegate storage
+
+The [Node service](../packages/platform/src/services/documentService.js#L75-L94) loads an existing document, validates its status, builds a new value with the same identity and writes through a repository:
+
+```javascript
+async updateDocument(id, input) {
+  const existing = await this.getDocument(id);
+  const nextStatus = input.status ?? existing.status;
+  validateDocumentStatus(nextStatus);
+
+  const updatedAt = nextTimestampAfter(existing.updatedAt);
+  const updated = {
+    ...existing,
+    title:
+      input.title === undefined
+        ? existing.title
+        : requireText(input.title, "Document title"),
+    status: nextStatus,
+    tags: input.tags === undefined ? existing.tags : normalizeTags(input.tags),
+    updatedAt
+  };
+
+  return this.documents.update(updated);
+}
+```
+
+The service is storage-agnostic: `this.documents.update` is a repository operation, not a SQLite statement. The [`createSqlitePlatform` factory](../packages/platform/src/createPlatform.js#L39-L69) constructs database adapters and injects them into `DocumentService`. The [Node startup](../apps/backends/node/src/index.js#L8-L28) selects `data/platform.sqlite` when `DZONE_STORAGE_MODE=shared`, which is its default. This is actual dependency composition, not a diagram-only abstraction.
+
+### Spring Boot: identical HTTP operation, language-local implementation
+
+Spring's [HTTP controller](../apps/backends/spring/src/main/java/com/dzone/platform/PlatformController.java#L81-L84) delegates to its own Java service:
+
+```java
+@PutMapping("/documents/{id}")
+Document updateDocument(@PathVariable String id, @RequestBody UpdateDocumentInput input) {
+  return service.updateDocument(id, input);
+}
+```
+
+The Java [`DocumentService.updateDocument`](../apps/backends/spring/src/main/java/com/dzone/platform/DocumentService.java#L75-L88) retrieves the current document, validates the requested status, preserves the ID and saves the updated record through `PlatformRepository`. Its final operation is:
+
+```java
+return repository.saveDocument(updated);
+```
+
+This is not reuse of the Node JavaScript binary. Spring has a language-local service and storage adapter. Both services preserve identity and implement the same tested contract, but there are internal differences: Node calculates a timestamp strictly after the prior timestamp while Spring uses `Instant.now()`. Therefore the defensible claim is **behavioral parity for the verified API scenario**, not identical internals.
+
+### The repository is where the data becomes shared
+
+In shared mode, [Spring's `SqlitePlatformRepository`](../apps/backends/spring/src/main/java/com/dzone/platform/SqlitePlatformRepository.java#L24-L49) is selected by `dzone.storage.mode` and writes the same local `platform.sqlite` schema. Its [`saveDocument`](../apps/backends/spring/src/main/java/com/dzone/platform/SqlitePlatformRepository.java#L156-L169) uses `INSERT ... ON CONFLICT(id) DO UPDATE`. The other languages use their own adapters:
+
+| Runtime | Business implementation | SQLite adapter |
 |---|---|---|
-| External contract | [`contracts/openapi.yaml`](../contracts/openapi.yaml) | Common document and job routes and DTO behavior |
-| Client API | [`apps/hosts/shared/public/apiClient.js`](../apps/hosts/shared/public/apiClient.js) | Same request construction regardless of backend |
-| Node composition | [`packages/platform/src/createPlatform.js`](../packages/platform/src/createPlatform.js) | Injects repositories and queue into `DocumentService` |
-| Node business logic | [`packages/platform/src/services/documentService.js`](../packages/platform/src/services/documentService.js) | Validates and updates document state |
-| Node persistence | [`packages/platform/src/repositories/sqliteRepositories.js`](../packages/platform/src/repositories/sqliteRepositories.js) | Stores metadata in SQLite |
-| Spring adapter | [`PlatformController.java`](../apps/backends/spring/src/main/java/com/dzone/platform/PlatformController.java) | Maps HTTP operations to the Java service |
-| Spring business logic | [`DocumentService.java`](../apps/backends/spring/src/main/java/com/dzone/platform/DocumentService.java) | Implements equivalent update behavior |
-| Experiment | [`guidedDocumentDemo.js`](../apps/hosts/admin/public/guidedDocumentDemo.js) | Selected-backend HTTP verification and evidence |
-| Setup | [`setupWizard.js`](../apps/hosts/admin/public/setupWizard.js) | Prerequisite checking, confirmed install and launch |
+| Node.js | [`DocumentService.js`](../packages/platform/src/services/documentService.js) | [`sqliteRepositories.js`](../packages/platform/src/repositories/sqliteRepositories.js) |
+| Spring Boot | [`DocumentService.java`](../apps/backends/spring/src/main/java/com/dzone/platform/DocumentService.java) | [`SqlitePlatformRepository.java`](../apps/backends/spring/src/main/java/com/dzone/platform/SqlitePlatformRepository.java) |
+| ASP.NET Core | [`DocumentService.cs`](../apps/backends/aspnet-core/DocumentService.cs) | [`SqlitePlatformRepository.cs`](../apps/backends/aspnet-core/SqlitePlatformRepository.cs) |
+| Python | [`document_service.py`](../apps/backends/python/document_service.py) | [`sqlite_repository.py`](../apps/backends/python/sqlite_repository.py) |
 
-### A concrete example: updating one document
+The sharing mechanism is **one same-machine SQLite metadata file**, not a common in-process service or distributed database. The applications need to resolve the same physical path. File payloads are not necessarily shared; shared-mode processing workers remain paused pending safe cross-process job claims.
 
-The user's action becomes `PUT /documents/{id}`. The [Node service](../packages/platform/src/services/documentService.js) loads the existing document, checks that the new status is allowed, computes an updated timestamp, merges the supplied values and calls `documents.update(updated)`.
+### Verify the integration with a real multi-process test
 
-In [Spring Boot](../apps/backends/spring/src/main/java/com/dzone/platform/PlatformController.java), the HTTP controller delegates directly to `service.updateDocument(id, input)`. The Java [DocumentService](../apps/backends/spring/src/main/java/com/dzone/platform/DocumentService.java) independently checks the status and saves the document through its `PlatformRepository`.
+Rather than merely compare class names, [`tests/sharedSqliteModes.test.js`](../tests/sharedSqliteModes.test.js#L143-L192) starts separate runtime processes against a temporary shared SQLite file. In its four-runtime configuration (`DZONE_INTEROP_ALL=1`), it creates through Node, updates through Spring, reads through ASP.NET Core, queues through Python, checks the job from Node and verifies deletion via Python. It asserts the same document ID, `review` status and updated title/tags across boundaries.
 
-Both approaches preserve the document ID. They are **behaviorally comparable**, not source-code-identical. The repo's explicit contract and runtime tests, rather than similarly named classes, are the evidence for parity.
+This is stronger than observing that four `/health` endpoints respond. Its ordinary default configuration checks Node and Python; the four-runtime path depends on the explicit flag and installed tools. The paper must cite the **actual recorded CI or VM result** when claiming a particular environment has passed.
 
-### Why SQLite matters
+The local seven-stage Document Demo adds a second HTTP-client readback of the **selected backend**. The host label identifies Web/Electron/MAUI configuration; it does not mean the corresponding native UI performed those API operations. For that, a real host-window acceptance test is separate.
 
-The Node runtime's [composition](../apps/backends/node/src/index.js) defaults to `DZONE_STORAGE_MODE=shared` and uses `data/platform.sqlite`, unless `DZONE_SHARED_SQLITE_PATH` specifies another location. Each runtime has a language-local repository adapter for the same metadata schema.
-
-Shared SQLite here means **one same-machine data file**. A document written through one backend becomes visible through another backend on a subsequent read; no distributed replication or cross-language in-process service is implied. File payloads are not necessarily in the same store. Shared-mode processing workers are paused pending stronger cross-process job-claim semantics.
+**Implementation source guide:** [open the detailed Node/Spring walkthrough](./paper5-code-walkthrough.md), with repository boundaries, cross-runtime assertions and exact source links.
 
 ## Reproduce the smallest working example first
 
