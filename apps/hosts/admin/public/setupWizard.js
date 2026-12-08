@@ -519,7 +519,7 @@ export function createSetupWizard({
     // Each install is explicitly confirmed and may still be running after the
     // launcher API returns. Never chain another action until status is observed.
     const prerequisites = [host?.prerequisite === "maui" ? "dotnet" : null,
-      host?.prerequisite, backend.prerequisite].filter(Boolean);
+      host?.prerequisite, backendRunning ? null : backend.prerequisite].filter(Boolean);
     for (const key of new Set(prerequisites)) {
       const tool = SETUP_TOOLS.find(item => item.key === key);
       const status = evaluateTool(tool, statuses[key]);
@@ -635,7 +635,7 @@ export function createSetupWizard({
       title: "Storage restart in progress", detail: "Refresh connection checks after the restart completes.", action: "Refresh"
     } : (() => {
       const required = [host?.prerequisite === "maui" ? "dotnet" : null,
-        host?.prerequisite, backend.prerequisite].filter(Boolean);
+        host?.prerequisite, backendRunning ? null : backend.prerequisite].filter(Boolean);
       for (const key of new Set(required)) {
         const tool = SETUP_TOOLS.find(item => item.key === key);
         const state = evaluateTool(tool, statuses[key]);
@@ -762,7 +762,7 @@ export function createSetupWizard({
 
     const backendCard = nodeElement("div", "guided-check");
     backendCard.append(nodeElement("strong", "", "4. Prepare document backend"));
-    if (!backendReady && backend.prerequisite) {
+    if (!backendRunning && !backendReady && backend.prerequisite) {
       const tool = SETUP_TOOLS.find(item => item.key === backend.prerequisite);
       backendCard.append(nodeElement("p", "wizard-note", "Required: " + tool.name));
       backendCard.append(actionButton("Install " + tool.name, () => install(tool), {
@@ -914,7 +914,7 @@ export function createSetupWizard({
     let hint = "Central Admin is not responding. Check the local Node service.";
     if (localNode() && !storage?.restarting) {
       const requirements = [host?.prerequisite === "maui" ? "dotnet" : null,
-        host?.prerequisite, backend.prerequisite].filter(Boolean);
+        host?.prerequisite, backendRunning ? null : backend.prerequisite].filter(Boolean);
       let nextTool = null;
       let installing = null;
       for (const key of new Set(requirements)) {
