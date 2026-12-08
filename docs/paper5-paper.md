@@ -175,6 +175,12 @@ npm run evidence:paper5 -- --execute --output data/runtime/paper5-spring-node-ev
 
 The existing full Windows/Linux four-runtime CI checks passed for the implementation milestone. A **clean Windows VM** run of this new evidence procedure and a separate native MAUI UI readback remain outstanding; do not describe them as completed.
 
+### Actual Windows and Linux execution evidence
+
+The [dedicated Spring-to-Node CI run of 8 December 2026](https://github.com/expert10000/multi-platform-arch/actions/runs/48066573514) passed on both Windows 2025 and Ubuntu runners. With separate processes using a temporary shared SQLite file, **all 11 recorded steps** passed: Spring created and updated the document; Node independently read the draft, updated record and queued job; Spring deleted the document and Node verified its absence. The run uploaded platform-specific JSON evidence artifacts. See the [runbook and evidence provenance](./paper5-native-evidence.md#recorded-ci-execution--8-december-2026).
+
+This result establishes the actual **native-process API and same-file persistence integration in CI**. It does not prove installation from a pristine Windows image, execution inside the Web/Electron/MAUI UI, or completion of the queued extract-text job.
+
 ## Reproduction and publication evidence
 
 For publication, preserve a clean Windows 11 VM baseline, prerequisite versions, exact build/start commands, Maven and .NET output, observed installer/launch logs, the selected backend URL, document IDs, operation statuses, and a final cleanup result.
