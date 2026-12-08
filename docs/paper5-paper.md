@@ -181,6 +181,14 @@ The [dedicated Spring-to-Node CI run of 8 December 2026](https://github.com/expe
 
 This result establishes the actual **native-process API and same-file persistence integration in CI**. It does not prove installation from a pristine Windows image, execution inside the Web/Electron/MAUI UI, or completion of the queued extract-text job.
 
+### Web + Spring Boot — captured local Document Demo (8 December 2026)
+
+A local Windows screenshot records the **Web Host → OpenAPI 3.1 → Spring Boot (`http://127.0.0.1:3200`) → Shared SQLite** route. The user-selected **Reuse / overwrite** mode completed its six API checks, with **7/7 stages resolved** (the last stage retained the document rather than deleting it). The UI displayed **540 ms** for the measured guided workflow, the document title *Project Plan - Updated*, stored status `review`, and a second-client API readback confirmation. An `extract-text` processing job was **accepted and queued**, not shown as completed.
+
+This screenshot is direct **local demo UI evidence**, not a controlled benchmark and not a native Web-browser click-through of the whole lifecycle: the HTTP calls were run by the demo console. It also must not be conflated with the separate **Spring → Node cross-runtime test**, which directly verified sharing between two runtime implementations.
+
+For a publication image, show the selected backend, seven-stage route, status, result summary and abbreviated human-facing identifiers; keep the exact generated document and job IDs in the expandable technical evidence or JSON report, not as the main visual focus.
+
 ## Reproduction and publication evidence
 
 For publication, preserve a clean Windows 11 VM baseline, prerequisite versions, exact build/start commands, Maven and .NET output, observed installer/launch logs, the selected backend URL, document IDs, operation statuses, and a final cleanup result.
