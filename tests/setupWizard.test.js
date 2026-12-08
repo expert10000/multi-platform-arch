@@ -183,3 +183,53 @@ test("Document Flow radio styles override global full-width text inputs", async 
   assert.match(css, /min-height:\s*18px/);
   assert.match(css, /\.flow-mode-option\s*\{[^}]*text-transform:\s*none/s);
 });
+
+test("compact route offers demo rather than reinstalling Maven when Spring is connected", async () => {
+  const priorDocument = globalThis.document;
+  const priorWindow = globalThis.window;
+  const priorNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  let installs = 0;
+  let demos = 0;
+  try {
+    globalThis.document = { createElement: name => new FakeElement(name) };
+    globalThis.window = { confirm: () => true };
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true, value: { platform: "Win32" }
+    });
+    const root = new FakeElement("section");
+    const api = {
+      getHealth: async () => ({ ok: true, runtime: "node" }),
+      getStorageMode: async () => ({ mode: "shared", managed: true }),
+      getPythonToolingStatus: async () => ({ python: "installed" }),
+      getDotnetToolingStatus: async () => ({ dotnet: "installed" }),
+      getSpringSetupStatus: async () => ({ status: "idle", java: "installed", maven: "missing" }),
+      setupSpringBackend: async () => { installs++; return { status: "starting" }; },
+      getElectronDependenciesStatus: async () => ({ electronDependencies: "installed" }),
+      getMauiSetupStatus: async () => ({ status: "idle" }),
+      getManagedBackendStatus: async () => ({ backends: [
+        { key: "spring", state: "running", managed: false, canStop: false }
+      ] })
+    };
+    const wizard = createSetupWizard({
+      root, api, createApi: () => api,
+      onRunBackendDemo: () => { demos++; }
+    });
+    wizard.selectTarget({ host: "web", backend: "spring" });
+    wizard.setCompact(true);
+    await wizard.refresh();
+    const run = root.find(node => node.tagName === "button" &&
+      node.textContent === "Run Document Demo");
+    assert.ok(run && !run.disabled, "connected Spring route must offer the demo");
+    const install = root.find(node => node.tagName === "button" &&
+      node.textContent.includes("Install Java 17 + Maven"));
+    assert.equal(install, null, "must not prompt for tools when the backend is already connected");
+    await run.click();
+    assert.equal(demos, 1);
+    assert.equal(installs, 0);
+  } finally {
+    globalThis.document = priorDocument;
+    globalThis.window = priorWindow;
+    if (priorNavigator) Object.defineProperty(globalThis, "navigator", priorNavigator);
+    else delete globalThis.navigator;
+  }
+});
