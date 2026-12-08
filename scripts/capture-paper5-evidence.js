@@ -30,6 +30,7 @@ const trimmedError = error => String(error instanceof Error ? error.message : er
 export async function capturePaper5Evidence({
   createApi = createPlatformApi,
   targets = TARGETS,
+  verifyStorageMode = true,
   uid = randomUUID,
   clock = () => performance.now(),
   timestamp = () => new Date().toISOString(),
@@ -111,15 +112,21 @@ export async function capturePaper5Evidence({
       report.runtimeIdentity.node = nodeHealth.runtime;
     });
 
-    await step("Confirm Node shared storage mode", "Node", async () => {
-      const mode = await node.getStorageMode();
-      assert(mode?.mode === "shared",
-        "Node must use shared SQLite mode, not independent mode.");
-      report.nodeStorageMode = mode.mode;
-      // Do not publish host-machine database paths automatically.
-      assert(mode?.workers === "paused" || mode?.workers === undefined,
-        "Shared-mode worker status differs from the accepted baseline.");
-    });
+    if (verifyStorageMode) {
+      await step("Confirm Node shared storage mode", "Node", async () => {
+        const mode = await node.getStorageMode();
+        assert(mode?.mode === "shared",
+          "Node must use shared SQLite mode, not independent mode.");
+        report.nodeStorageMode = mode.mode;
+        // Do not publish host-machine database paths automatically.
+        assert(mode?.workers === "paused" || mode?.workers === undefined,
+          "Shared-mode worker status differs from the accepted baseline.");
+      });
+    } else {
+      // Docker bridge peers cannot access privileged loopback-only admin URLs.
+      // Shared metadata is proven by Spring writes + independent Node reads.
+      report.nodeStorageMode = "not-queried-admin-restricted";
+    }
 
     const workspace = await step("Create isolated test workspace", "Spring", async () => {
       const value = await spring.createWorkspace({

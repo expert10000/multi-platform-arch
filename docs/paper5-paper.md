@@ -189,6 +189,22 @@ This screenshot is direct **local demo UI evidence**, not a controlled benchmark
 
 For a publication image, show the selected backend, seven-stage route, status, result summary and abbreviated human-facing identifiers; keep the exact generated document and job IDs in the expandable technical evidence or JSON report, not as the main visual focus.
 
+## Docker Compose: deployment changes, document behavior remains
+
+The native Windows and Linux integration tests establish cross-runtime HTTP behavior from separately launched processes. To test a **different deployment mechanism**, we built two containers from the same repository: Node.js and Spring Boot, each retaining its own language-local `DocumentService` and SQLite adapter. The experiment shares **one Docker named volume** at `/data/platform.sqlite`, with both backends running as non-root UID 1000. Their API ports are published only on the Docker host's loopback interface.
+
+![Figure 6 — Docker Compose experiment](./figures/paper5-docker-compose.svg)
+
+*Figure 6 — Same OpenAPI operations, separate Node and Spring images, shared metadata on one local Docker engine. This architecture is not a distributed/cluster SQLite deployment.*
+
+The reproducible implementation consists of [the Compose file](../deploy/docker/compose.yaml), [Node Dockerfile](../deploy/docker/node.Dockerfile), [Spring Dockerfile](../deploy/docker/spring.Dockerfile), [capture runner](../scripts/capture-paper5-compose.js), and [restart verification](../scripts/check-paper5-compose-restart.js). The full commands and safety constraints are documented in the [Docker experiment guide](./paper5-docker-experiment.md).
+
+### Observed container result: 8 December 2026
+
+The [Docker experiment CI run](https://github.com/expert10000/multi-platform-arch/actions/runs/48135031665) built both images, started both actual services and completed the **10-step** cross-container scenario. Spring created and updated a document, while Node independently read the draft, updated record and queued job; Spring deleted the document and Node verified its absence. Both runtimes then restarted, and each read the retained test workspace from the same SQLite volume. The test also verified that Node's privileged installer-session endpoint was rejected over the Docker bridge. The run uploaded a JSON report, `paper5-docker-evidence` (artifact ID `16201187386`).
+
+The result is a **successful GitHub-hosted Ubuntu Docker Compose experiment**. It is not proof of Docker Desktop installation on an unprepared Windows VM, nor of native Web/Electron/MAUI UI interaction. The job was accepted and queued, not processed to completion. Published operation durations must not be used as a like-for-like latency benchmark against a different Windows computer without controlled, repeated measurements.
+
 ## Reproduction and publication evidence
 
 For publication, preserve a clean Windows 11 VM baseline, prerequisite versions, exact build/start commands, Maven and .NET output, observed installer/launch logs, the selected backend URL, document IDs, operation statuses, and a final cleanup result.

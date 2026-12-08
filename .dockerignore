@@ -1,0 +1,12 @@
+/.git
+/.github
+/node_modules
+/**/node_modules
+/data
+/.env
+/.env.*
+/_workpaper
+/*.pdf
+/docs
+/tests
+/*.log
