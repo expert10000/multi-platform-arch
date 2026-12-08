@@ -7,7 +7,8 @@ import java.util.List;
 
 /**
  * Storage port: business validation belongs to DocumentService, not adapters.
- * The current Spring implementation injects PlatformStore (in-memory adapter).
+ * Spring injects a language-local adapter chosen by storage mode:
+ * SqlitePlatformRepository for shared metadata or PlatformStore for independent mode.
  */
 public interface PlatformRepository {
   List<Workspace> listWorkspaces();

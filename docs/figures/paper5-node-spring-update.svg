@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="760" viewBox="0 0 1360 760" role="img" aria-labelledby="title description">
+<title id="title">Paper 5 — One document update in Node.js and Spring Boot</title>
+<desc id="description">A common OpenAPI document update is implemented independently by the Node.js JavaScript service and Spring Boot Java service. Each uses its language-local SQLite adapter against one same-machine metadata database.</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M1 1L9 5L1 9" fill="none" stroke="#32638c" stroke-width="1.8"/></marker></defs>
+<rect width="1360" height="760" fill="#F7F9FC"/>
+<text x="54" y="58" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="800" letter-spacing="3" fill="#157B65">PAPER 5  /  IMPLEMENTATION WALKTHROUGH</text>
+<text x="54" y="104" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="34" font-weight="800" fill="#172744">One document update. Two independent services.</text>
+<text x="54" y="138" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="18" fill="#5B6E80">Contract parity and shared metadata do not imply shared compiled business-service source.</text>
+<rect x="398" y="168" rx="14" width="564" height="82" fill="#F2EDFC" stroke="#B8AAE5" stroke-width="2"/>
+<text x="680" y="197" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="800" fill="#5642A2">ONE EXTERNAL CONTRACT · OpenAPI 3.1</text>
+<text x="680" y="226" text-anchor="middle" font-family="Consolas,monospace" font-size="18" fill="#253F63">PUT /documents/{id}</text>
+<path d="M680 250V278H355V307" fill="none" stroke="#32638c" stroke-width="2.6" marker-end="url(#arrow)"/>
+<path d="M680 278H1005V307" fill="none" stroke="#32638c" stroke-width="2.6" marker-end="url(#arrow)"/>
+<rect x="55" y="313" rx="16" width="601" height="268" fill="#E8F3FF" stroke="#93BBDC" stroke-width="2"/>
+<text x="81" y="352" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="24" font-weight="800" fill="#173B63">Node.js · shared JavaScript module</text>
+<text x="82" y="382" font-family="Consolas,monospace" font-size="15" fill="#4B6D8F">packages/platform/src/services/documentService.js</text>
+<rect x="80" y="407" rx="10" width="550" height="61" fill="white" stroke="#C3D7E8"/>
+<text x="98" y="432" font-family="Consolas,monospace" font-size="15" fill="#294965">getDocument → validateDocumentStatus</text>
+<text x="98" y="452" font-family="Consolas,monospace" font-size="15" fill="#294965">preserve ID → nextTimestampAfter</text>
+<rect x="80" y="482" rx="10" width="550" height="70" fill="white" stroke="#C3D7E8"/>
+<text x="98" y="508" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="18" font-weight="750" fill="#21496B">Repository operation</text>
+<text x="98" y="533" font-family="Consolas,monospace" font-size="15" fill="#2C5673">this.documents.update(updated)</text>
+<rect x="704" y="313" rx="16" width="601" height="268" fill="#E5F5EF" stroke="#94CDB8" stroke-width="2"/>
+<text x="731" y="352" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="24" font-weight="800" fill="#165745">Spring Boot · language-local Java service</text>
+<text x="731" y="382" font-family="Consolas,monospace" font-size="15" fill="#4B7569">.../com/dzone/platform/DocumentService.java</text>
+<rect x="728" y="407" rx="10" width="550" height="61" fill="white" stroke="#C2DFD3"/>
+<text x="746" y="432" font-family="Consolas,monospace" font-size="15" fill="#255E52">getDocument → validateStatus</text>
+<text x="746" y="452" font-family="Consolas,monospace" font-size="15" fill="#255E52">preserve ID → Instant.now</text>
+<rect x="728" y="482" rx="10" width="550" height="70" fill="white" stroke="#C2DFD3"/>
+<text x="746" y="508" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="18" font-weight="750" fill="#235C50">Repository operation</text>
+<text x="746" y="533" font-family="Consolas,monospace" font-size="15" fill="#255E52">repository.saveDocument(updated)</text>
+<path d="M355 581V610H680V640" fill="none" stroke="#32638c" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M1005 581V610H680" fill="none" stroke="#32638c" stroke-width="2.5"/>
+<rect x="326" y="643" rx="13" width="708" height="76" fill="#FFF6E6" stroke="#D3B978" stroke-width="2"/>
+<text x="680" y="674" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="22" font-weight="800" fill="#69521E">Shared SQLite metadata</text>
+<text x="680" y="702" text-anchor="middle" font-family="Consolas,monospace" font-size="17" fill="#746541">data/platform.sqlite · one same-machine file</text>
+<text x="54" y="743" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" fill="#637687">Workers paused in shared mode. Metadata persistence ≠ distributed replication or verified native UI interaction.</text>
+</svg>
