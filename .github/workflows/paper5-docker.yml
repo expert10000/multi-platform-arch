@@ -1,0 +1,67 @@
+name: Paper 5 Docker comparison
+
+on:
+  pull_request:
+    paths:
+      - "deploy/docker/**"
+      - ".dockerignore"
+      - "scripts/capture-paper5-evidence.js"
+      - "scripts/capture-paper5-compose.js"
+      - "scripts/check-paper5-compose-restart.js"
+      - ".github/workflows/paper5-docker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compose-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Show Docker versions
+        run: |
+          docker version
+          docker compose version
+      - name: Build and launch isolated Node and Spring images
+        run: |
+          docker compose -f deploy/docker/compose.yaml build
+          docker compose -f deploy/docker/compose.yaml up -d
+          docker compose -f deploy/docker/compose.yaml ps
+      - name: Wait for backend health
+        run: |
+          node --input-type=module -e '
+            const sites = [["Node", "http://127.0.0.1:13400", "node"],["Spring", "http://127.0.0.1:13200", "spring-boot"]];
+            for (const [name,url,runtime] of sites) {
+              let ok = false;
+              for (let n=0;n<150;n++) {
+                try { const r=await fetch(url+"/health"); const v=await r.json(); if(r.ok && v.ok && v.runtime===runtime){ok=true;break;} } catch {}
+                await new Promise(resolve=>setTimeout(resolve,1000));
+              }
+              if(!ok) throw new Error(name+" not healthy at "+url);
+              console.log(name+": PASS");
+            }'
+      - name: Capture actual cross-container workflow evidence
+        run: node scripts/capture-paper5-compose.js --execute
+      - name: Restart containers and verify persistent metadata and safety
+        run: |
+          docker compose -f deploy/docker/compose.yaml restart node spring
+          node scripts/check-paper5-compose-restart.js
+      - name: Upload observed JSON evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paper5-docker-evidence
+          path: data/runtime/paper5-docker-evidence.json
+          retention-days: 30
+          if-no-files-found: warn
+      - name: Save diagnostic container logs on failure
+        if: failure()
+        run: docker compose -f deploy/docker/compose.yaml logs --tail=100
+      - name: Stop Compose services without deleting metadata volume
+        if: always()
+        run: docker compose -f deploy/docker/compose.yaml down
