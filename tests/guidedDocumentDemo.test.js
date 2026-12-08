@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { executeGuidedDocumentDemo, GUIDED_DEMO_STEPS } from "../apps/hosts/admin/public/guidedDocumentDemo.js";
+import { executeGuidedDocumentDemo, GUIDED_DEMO_STEPS, shortDemoReference } from "../apps/hosts/admin/public/guidedDocumentDemo.js";
 
 function fixture() {
   const state = { workspaces: [], documents: [], jobs: [], next: 0, calls: [] };
@@ -220,4 +220,31 @@ test("article capture layout fits seven stages at desktop width and scrolls only
   assert.match(demo, /its native UI was not exercised/);
   assert.match(demo, /el\("details", "guided-demo-result-explanation"\)/);
   assert.match(demo, /Full verification notes/);
+});
+
+test("short demo references show recognisable segments while full IDs remain accessible", async () => {
+  assert.equal(
+    shortDemoReference("document_44b2de86-00ad-4af5-960e-ba0fdf59c330", "Document"),
+    "Document · 44b2de86…c330"
+  );
+  assert.equal(
+    shortDemoReference("job_03076c89-f82b-4cdf-a950-57afcea4681d", "Job"),
+    "Job · 03076c89…681d"
+  );
+  assert.equal(
+    shortDemoReference("workspace_894443ff-6974-45e0-a812-234320098736", "Workspace"),
+    "Workspace · 894443ff…8736"
+  );
+  assert.equal(shortDemoReference("", "Document"), "Not available");
+  assert.equal(shortDemoReference("document_abc", "Document"), "Document · abc");
+  const source = await readFile(new URL("../apps/hosts/admin/public/guidedDocumentDemo.js", import.meta.url), "utf8");
+  const css = await readFile(new URL("../apps/hosts/admin/public/styles.css", import.meta.url), "utf8");
+  assert.match(source, /"DOCUMENT REF", shortDemoReference\(evidence\.documentId/);
+  assert.match(source, /"PROCESSING JOB", shortDemoReference\(evidence\.jobId/);
+  assert.match(source, /el\("details", "guided-demo-full-references"\)/);
+  assert.match(source, /await navigator\.clipboard\.writeText\(value\)/);
+  assert.match(source, /el\("code", "guided-demo-reference-value", value\)/);
+  assert.match(css, /\.guided-demo-dialog \.guided-demo-reference-line/);
+  assert.match(source, /evidence\.documentId/);
+  assert.match(source, /evidence\.jobId/);
 });

@@ -3028,3 +3028,60 @@ body { line-height: 1.45; }
 }
 .guided-demo-dialog .guided-demo-result-explanation[open] > summary { margin-bottom:9px; }
 .guided-demo-dialog .guided-demo-result-explanation:not([open]) .guided-demo-verification-list { display:none; }
+
+/* Human-facing resource references stay compact; exact IDs are disclosed on demand. */
+.guided-demo-dialog .guided-demo-full-references {
+  margin:9px 0 2px;
+  padding:0 3px;
+  border-top:1px solid #d5e4df;
+}
+.guided-demo-dialog .guided-demo-full-references > summary {
+  cursor:pointer;
+  padding:10px 0 5px;
+  font-size:12px;
+  font-weight:750;
+  color:#215f53;
+}
+.guided-demo-dialog .guided-demo-reference-list {
+  display:grid;
+  gap:6px;
+  margin:6px 0 8px;
+}
+.guided-demo-dialog .guided-demo-reference-line {
+  display:grid;
+  grid-template-columns:125px minmax(0,1fr) auto;
+  align-items:center;
+  gap:9px;
+  padding:7px 9px;
+  background:#fff;
+  border:1px solid #d4e4df;
+  border-radius:8px;
+}
+.guided-demo-dialog .guided-demo-reference-name {
+  font-size:11px;
+  color:#516f77;
+  font-weight:750;
+}
+.guided-demo-dialog .guided-demo-reference-value {
+  min-width:0;
+  overflow-wrap:anywhere;
+  font-size:11px;
+  color:#17394a;
+}
+.guided-demo-dialog .guided-demo-reference-copy {
+  font-size:11px;
+  padding:6px 10px;
+  border:1px solid #bfd9d1;
+  background:#e9f6f1;
+  border-radius:7px;
+  color:#195e50;
+  cursor:pointer;
+  width:auto;
+  min-width:82px;
+}
+@media (max-width:620px) {
+  .guided-demo-dialog .guided-demo-reference-line {
+    grid-template-columns:minmax(0,1fr) auto;
+  }
+  .guided-demo-dialog .guided-demo-reference-name { grid-column:1/-1; }
+}
