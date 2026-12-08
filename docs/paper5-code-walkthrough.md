@@ -4,6 +4,10 @@
 
 This chapter is the executable counterpart to the first Shared Multiplatform Architecture article. It does not redefine architectural layers. Instead, it follows a specific `PUT /documents/{id}` call through the current implementation and explains what a cross-runtime read actually proves.
 
+![Figure 2 — A document update through Node and Spring](./figures/paper5-node-spring-update.svg)
+
+*Source-backed architecture comparison. The code examples below show the actual methods behind these boxes.*
+
 ## 1. Start at the external contract, not the framework
 
 The [OpenAPI 3.1 file](../contracts/openapi.yaml) defines the document HTTP boundary. The application-specific client code in [`apiClient.js`](../apps/hosts/shared/public/apiClient.js#L99-L108) encodes the document ID, sets `PUT`, and serializes the payload. This client can target Node at port 3400, Spring at 3200, ASP.NET Core at 3300, or Python at 3100. No backend is selected by changing the document object's business rules.
