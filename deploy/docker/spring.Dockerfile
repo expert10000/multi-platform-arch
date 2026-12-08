@@ -8,6 +8,6 @@ FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app
 COPY --from=build /work/apps/backends/spring/target/dzone-spring-backend-0.1.0.jar /app/spring.jar
 ENV SERVER_PORT=3200 DZONE_STORAGE_MODE=shared DZONE_SHARED_SQLITE_PATH=/data/platform.sqlite
-USER 10001:10001
+USER 1000:1000
 EXPOSE 3200
 ENTRYPOINT ["java", "-jar", "/app/spring.jar"]
