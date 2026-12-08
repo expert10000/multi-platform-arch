@@ -1,0 +1,46 @@
+name: Paper 5 Spring-to-Node execution evidence
+
+on:
+  pull_request:
+    paths:
+      - "scripts/capture-paper5-evidence.js"
+      - "tests/paper5EvidenceCapture.test.js"
+      - "tests/paper5NativeEvidence.integration.mjs"
+      - "tests/helpers/backendLaunch.js"
+      - ".github/workflows/paper5-execution-evidence.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-evidence:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Validate report logic and no-execute guard
+        run: node --test tests/paper5EvidenceCapture.test.js
+      - name: Build Spring Boot
+        run: mvn -B -f apps/backends/spring/pom.xml -DskipTests package
+      - name: Execute Spring-to-Node shared SQLite scenario
+        run: node --test tests/paper5NativeEvidence.integration.mjs
+      - name: Upload observed evidence JSON
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paper5-evidence-${{ matrix.os }}
+          path: data/runtime/paper5-ci-evidence.json
+          if-no-files-found: warn
+          retention-days: 30
