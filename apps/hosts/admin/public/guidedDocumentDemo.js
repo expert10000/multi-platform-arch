@@ -129,6 +129,16 @@ export async function executeGuidedDocumentDemo({
   return evidence;
 }
 
+// Keep machine identifiers intact in evidence; abbreviate them only in the UI.
+export function shortDemoReference(identifier, kind = "Resource") {
+  if (!identifier) return "Not available";
+  const raw = String(identifier);
+  const withoutPrefix = raw.replace(/^(document|workspace|job)_/i, "");
+  const compact = withoutPrefix.replace(/[^a-zA-Z0-9]/g, "");
+  if (compact.length <= 16) return kind + " · " + compact;
+  return kind + " · " + compact.slice(0, 8) + "…" + compact.slice(-4);
+}
+
 function el(tag, className = "", value) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -283,11 +293,14 @@ export function createGuidedDocumentDemo({
       const facts = el("div", "guided-demo-result-grid");
       for (const [label, value, detail] of [
         ["DOCUMENT", evidence.documentTitle || "Not prepared", evidence.documentAction || "No document created"],
-        ["RESOURCE ID", evidence.documentId || "—", "Workspace: " + (evidence.workspaceId || "—")],
+        ["DOCUMENT REF", shortDemoReference(evidence.documentId, "Document"),
+          shortDemoReference(evidence.workspaceId, "Workspace")],
         ["STORED STATUS", evidence.documentStatus || "—",
           evidence.readbackVerified ? "Second API client readback verified" : "Readback not confirmed"],
-        ["PROCESSING JOB", evidence.jobId || "—",
-          evidence.processingAccepted ? "Accepted · " + (evidence.jobStatus || "status unconfirmed") : "Not queued"],
+        ["PROCESSING JOB", shortDemoReference(evidence.jobId, "Job"),
+          evidence.processingAccepted
+            ? "Accepted · " + (evidence.jobStatus || "status unconfirmed") + " (not completed)"
+            : "Not queued"],
         ["PERSISTENCE", evidence.cleanup === "passed" ? "Deleted and checked" :
           evidence.cleanup === "retained" ? "Document retained" : "Cleanup " + evidence.cleanup,
           mode === "reuse" ? "Reuse same demo ID" : mode === "new" ?
@@ -299,6 +312,39 @@ export function createGuidedDocumentDemo({
         facts.append(card);
       }
       summary.append(facts);
+
+      // Technical diagnostics retain all exact IDs with a deliberate copy action.
+      // Never replace persisted IDs or truncate machine-readable evidence.
+      const references = el("details", "guided-demo-full-references");
+      references.append(el("summary", "", "Full document, workspace and job IDs · Copy"));
+      const refList = el("div", "guided-demo-reference-list");
+      for (const [label, value] of [
+        ["Document ID", evidence.documentId],
+        ["Workspace ID", evidence.workspaceId],
+        ["Processing job ID", evidence.jobId]
+      ]) {
+        if (!value) continue;
+        const line = el("div", "guided-demo-reference-line");
+        const name = el("span", "guided-demo-reference-name", label);
+        const exact = el("code", "guided-demo-reference-value", value);
+        const copy = el("button", "guided-demo-reference-copy", "Copy");
+        copy.type = "button";
+        copy.setAttribute("aria-label", "Copy " + label);
+        copy.addEventListener("click", async () => {
+          try {
+            if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+            await navigator.clipboard.writeText(value);
+            copy.textContent = "Copied";
+          } catch {
+            copy.textContent = "Select ID to copy";
+          }
+        });
+        line.append(name, exact, copy);
+        refList.append(line);
+      }
+      references.append(refList);
+      summary.append(references);
+
       const explanation = el("details", "guided-demo-result-explanation");
       explanation.append(el("summary", "", "What this run demonstrated · Full verification notes"));
       const detailsList = el("ul", "guided-demo-verification-list");
