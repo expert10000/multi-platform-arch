@@ -205,6 +205,37 @@ The [Docker experiment CI run](https://github.com/expert10000/multi-platform-arc
 
 The result is a **successful GitHub-hosted Ubuntu Docker Compose experiment**. It is not proof of Docker Desktop installation on an unprepared Windows VM, nor of native Web/Electron/MAUI UI interaction. The job was accepted and queued, not processed to completion. Published operation durations must not be used as a like-for-like latency benchmark against a different Windows computer without controlled, repeated measurements.
 
+### Local Windows qualification — 9 December 2026
+
+On the user's Windows workstation (`D:\\multi-platform-arch-latest`), the native Spring Boot + Node.js test completed **11/11 recorded steps** with shared SQLite and verified document cleanup. The separate Docker Desktop Compose run completed **10/10 recorded steps**, including Spring creation/update, Node readback, accepted queued job and deletion. Following `docker compose -f deploy/docker/compose.yaml restart node spring`, the restart checker reported:
+
+```text
+PASS · Node · workspace persists after container restart
+PASS · Spring · workspace persists after container restart
+PASS · Node installer API restricted from Docker bridge
+```
+
+These are user-provided **local console observations**, distinct from GitHub CI evidence. The exact full JSON report files remain on that Windows workstation (`data/runtime/paper5-spring-node-evidence.json` and `data/runtime/paper5-docker-evidence.json`); they have not yet been committed or independently reviewed here.
+
+| Operation | Native Windows (ms) | Docker Desktop (ms) |
+|---|---:|---:|
+| Verify backend identities | 34 | 227 |
+| Confirm Node shared storage mode | 2 | Not queried (Docker admin restriction) |
+| Create isolated test workspace | 96 | 64 |
+| Create draft document | 40 | 106 |
+| Read Spring draft through Node | 20 | 5 |
+| Update document status and title | 17 | 24 |
+| Independently verify updated document | 16 | 9 |
+| Queue processing job | 30 | 22 |
+| Inspect job from another runtime | 12 | 5 |
+| Delete test document | 28 | 22 |
+| Verify deletion through Node | 17 | 16 |
+| **Sum of listed operation durations** | **312** | **500** |
+
+The ten common operations sum to **310 ms native** and **500 ms Docker**. These are *one observed run per environment*, are sensitive to first-request startup effects and machine conditions, and are **not a controlled comparative benchmark**. Do not report a Docker performance penalty from these values. The application job remained *accepted/queued*, not proven processed.
+
+**Publication requirements still open:** record exact Docker/Desktop versions and Git SHA; preserve raw report JSON and build/start logs; perform a final screenshot/layout check of the source-controlled PDF with the native/Docker comparison integrated. A native MAUI click-through remains outside this API-only test's scope.
+
 ## Reproduction and publication evidence
 
 For publication, preserve a clean Windows 11 VM baseline, prerequisite versions, exact build/start commands, Maven and .NET output, observed installer/launch logs, the selected backend URL, document IDs, operation statuses, and a final cleanup result.
