@@ -1,0 +1,8 @@
+FROM mcr.microsoft.com/dotnet/sdk:10.0-noble
+RUN apt-get update && apt-get install -y --no-install-recommends python3 libgtk-4-dev gir1.2-gtk-4.0 gobject-introspection libgirepository1.0-dev pkg-config libx11-6 libxext6 libxi6 libxrender1 libxrandr2 libgl1 libfontconfig1 libice6 libsm6 libxkbcommon0 xvfb x11vnc novnc websockify openbox xauth fonts-liberation && rm -rf /var/lib/apt/lists/*
+RUN dotnet workload install wasm-tools --skip-manifest-update && useradd -m -u 10001 experiment && mkdir -p /work && chown experiment:experiment /work
+WORKDIR /work
+COPY --chown=experiment:experiment deploy/docker/desktop-probes/ /work/probes/
+USER experiment
+ENV DISPLAY=:99 DOTNET_CLI_HOME=/home/experiment
+ENTRYPOINT ["sh", "/work/probes/run.sh"]
