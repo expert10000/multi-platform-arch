@@ -5,6 +5,7 @@ COPY --chown=node:node apps/hosts/electron/ ./apps/hosts/electron/
 COPY --chown=node:node apps/hosts/shared/ ./apps/hosts/shared/
 COPY --chown=node:node packages/ ./packages/
 COPY --chown=node:node deploy/docker/start-electron-display.sh /usr/local/bin/start-electron-display
+RUN sed -i 's/\r$//' /usr/local/bin/start-electron-display && sh -n /usr/local/bin/start-electron-display
 USER node
 RUN cd apps/hosts/electron && npm install --no-audit --no-fund
 ENV DISPLAY=:99
