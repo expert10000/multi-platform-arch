@@ -2,6 +2,10 @@ using Microsoft.Maui.Controls;
 using System.Net.Http;
 using System.Text.Json;
 namespace DesktopProbe;
+public sealed class ProbeApp : Application {
+ protected override Window CreateWindow(IActivationState? activationState) =>
+  new Window(new ContentPage { Content = new MauiProbe() }) { Title = "DZONE MAUI GTK4" };
+}
 public sealed class MauiProbe : VerticalStackLayout {
  public MauiProbe() {
   Padding=24; Spacing=12;
