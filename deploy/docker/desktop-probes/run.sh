@@ -1,6 +1,8 @@
 #!/bin/sh
 set -eu
 cd /work
+# Generated files belong only to this disposable prototype.
+rm -rf /work/generated /work/publish
 case "$HOST_KIND" in
  maui)
   dotnet new install Microsoft.Maui.Platforms.Linux.Gtk4.Templates --prerelease
@@ -18,7 +20,6 @@ case "$HOST_KIND" in
   cp /work/probes/UnoProbe.cs "$(dirname "$project")/"
   python3 /work/probes/patch.py uno /work/generated
   if [ "$HOST_KIND" = wasm ]; then
-    dotnet workload install wasm-tools --skip-manifest-update
     dotnet publish "$project" -f net10.0-browserwasm -c Release -o /work/publish
     exec python3 /work/probes/serve.py /work/publish/wwwroot
   fi
