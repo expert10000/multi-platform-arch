@@ -20,3 +20,28 @@ Independent Skia Desktop prototype targeting net10.0-desktop with X11. Scaffold 
 
 ## Acceptance
 For each host: build, non-root startup, visible window, actual GUI connects to Node and Spring, matching document ID/status across APIs, restart recovery, screenshot and logs. A build or HTTP-only check is not a GUI pass. MAUI and Uno are not yet implemented containers.
+
+## EXP-01–08 execution matrix (prototypes committed, runtime results pending)
+
+| ID | Action | Required evidence |
+|---|---|---|
+| EXP-01 | Launch electron profile and open port 16081/vnc.html | Actual Electron window |
+| EXP-02 | Connect Electron to http://node:3400 and http://spring:3200 | Both runtime indicators and document data |
+| EXP-03 | Launch maui profile, open 16082/vnc.html | GTK4 probe page (not full native MAUI page) |
+| EXP-04 | Click Node and Spring in MAUI probe | Both health responses and matching document IDs |
+| EXP-05 | Launch uno profile, open 16084/vnc.html | Skia desktop probe window |
+| EXP-06 | Click Node and Spring in Uno probe | Both health responses and matching document IDs |
+| EXP-07 | Create a uniquely titled synthetic document in Electron, update to review, then compare full ID and status in MAUI and Uno (and API) | Screenshots plus API readback |
+| EXP-08 | Launch uno-wasm profile, open 16083/ | Actual WebAssembly probe and same readback |
+
+Run from repo root in PowerShell:
+```powershell
+$compose = @("-f","deploy/docker/compose.yaml","-f","deploy/docker/desktop.compose.yaml")
+docker compose @compose --profile electron up --build -d
+docker compose @compose --profile maui up --build -d
+docker compose @compose --profile uno up --build -d
+docker compose @compose --profile uno-wasm up --build -d
+docker compose @compose --profile "*" ps
+docker compose @compose --profile "*" logs --no-color > desktop-experiment.log
+```
+All .NET profiles are template-generated at container startup, with a fail-closed page patch. Template versions are not pinned yet; record actual resolved versions. The MAUI prototype uses MAUI controls and the existing contract but does not port the entire Windows host. Uno desktop and WASM share the same probe source. WASM uses a read-only same-origin proxy for three API paths; no management endpoints are exposed. These are development containers, not production deployments. No experiment is marked PASS until real GUI evidence is recorded.
