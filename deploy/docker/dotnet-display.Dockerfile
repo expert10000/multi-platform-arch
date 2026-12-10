@@ -4,6 +4,7 @@ RUN dotnet workload install wasm-tools --skip-manifest-update && useradd -m -u 1
 WORKDIR /work
 COPY --chown=experiment:experiment deploy/docker/desktop-probes/ /work/probes/
 RUN sed -i 's/\r$//' /work/probes/run.sh && sh -n /work/probes/run.sh
+RUN install -d -o root -g root -m 1777 /tmp/.X11-unix
 USER experiment
 ENV DISPLAY=:99 DOTNET_CLI_HOME=/home/experiment
 ENTRYPOINT ["sh", "/work/probes/run.sh"]
