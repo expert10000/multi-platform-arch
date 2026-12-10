@@ -25,6 +25,7 @@ services:
       args:
         SDK_IMAGE: mcr.microsoft.com/dotnet/sdk:11.0
         INSTALL_WASM: "false"
+        HOST_KIND: maui
     environment:
       HOST_KIND: maui
       DISPLAY: ":99"
@@ -40,6 +41,9 @@ services:
     build:
       context: ../..
       dockerfile: deploy/docker/dotnet-display.Dockerfile
+      args:
+        HOST_KIND: uno
+        INSTALL_WASM: "false"
     environment:
       HOST_KIND: uno
       DISPLAY: ":99"
@@ -55,6 +59,9 @@ services:
     build:
       context: ../..
       dockerfile: deploy/docker/dotnet-display.Dockerfile
+      args:
+        HOST_KIND: wasm
+        INSTALL_WASM: "true"
     environment:
       HOST_KIND: wasm
       DISPLAY: ":99"
