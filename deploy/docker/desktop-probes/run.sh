@@ -8,7 +8,7 @@ case "$HOST_KIND" in
   dotnet new install Microsoft.Maui.Platforms.Linux.Gtk4.Templates@0.1.0-preview.16.26607.2
   dotnet new maui-linux-gtk4 -n DzoneMauiLinux -o /work/generated
   project=$(find /work/generated -name '*.csproj' | head -1)
-  cp /work/probes/MauiProbe.cs "$(dirname "$project")/"
+  cp /work/probes/MauiProbe.cs /work/probes/PlatformClient.cs "$(dirname "$project")/"
   # Keep the template entry point and register our code-only Application.
   python3 /work/probes/patch.py maui /work/generated
   set -- dotnet run --project "$project"
@@ -17,13 +17,13 @@ case "$HOST_KIND" in
   dotnet new install Uno.Templates
   dotnet new unoapp -n DzoneUno -o /work/generated -platforms desktop wasm
   project=$(find /work/generated -name 'DzoneUno.csproj' | head -1)
-  cp /work/probes/UnoProbe.cs "$(dirname "$project")/"
+  cp /work/probes/UnoProbe.cs /work/probes/PlatformClient.cs "$(dirname "$project")/"
   python3 /work/probes/patch.py uno /work/generated
   if [ "$HOST_KIND" = wasm ]; then
     dotnet publish "$project" -f net10.0-browserwasm -c Release -o /work/publish
     exec python3 /work/probes/serve.py /work/publish/wwwroot
   fi
-  set -- dotnet run --project "$project" -f net10.0-desktop
+  set -- dotnet run --project "$project" -f net10.0-desktop -c Release --no-launch-profile
   ;;
  *) exit 2;;
 esac
