@@ -15,3 +15,48 @@ services:
     depends_on:
       - node
       - spring
+  maui:
+    profiles: ["maui"]
+    build:
+      context: ../..
+      dockerfile: deploy/docker/dotnet-display.Dockerfile
+    environment:
+      HOST_KIND: maui
+      DISPLAY: ":99"
+    ports:
+      - "127.0.0.1:16082:6080"
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      - node
+      - spring
+  uno:
+    profiles: ["uno"]
+    build:
+      context: ../..
+      dockerfile: deploy/docker/dotnet-display.Dockerfile
+    environment:
+      HOST_KIND: uno
+      DISPLAY: ":99"
+    ports:
+      - "127.0.0.1:16084:6080"
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      - node
+      - spring
+  uno-wasm:
+    profiles: ["uno-wasm"]
+    build:
+      context: ../..
+      dockerfile: deploy/docker/dotnet-display.Dockerfile
+    environment:
+      HOST_KIND: wasm
+      DISPLAY: ":99"
+    ports:
+      - "127.0.0.1:16083:6080"
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      - node
+      - spring
