@@ -22,6 +22,9 @@ services:
     build:
       context: ../..
       dockerfile: deploy/docker/dotnet-display.Dockerfile
+      args:
+        SDK_IMAGE: mcr.microsoft.com/dotnet/sdk:11.0
+        INSTALL_WASM: "false"
     environment:
       HOST_KIND: maui
       DISPLAY: ":99"
