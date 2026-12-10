@@ -12,5 +12,10 @@ openbox & wm_pid=$!
 x11vnc -display "$DISPLAY" -localhost -nopw -forever -shared -rfbport 5900 & vnc_pid=$!
 websockify --web=/usr/share/novnc 6080 127.0.0.1:5900 & web_pid=$!
 cd /app/apps/hosts/electron
-# Chromium sandbox must remain enabled; if unavailable, record failure instead of silently disabling it.
-./node_modules/.bin/electron .
+# no-new-privileges prevents the setuid helper from elevating.
+# Require the unprivileged user namespace sandbox instead; never use --no-sandbox.
+if ! unshare --user --map-root-user true; then
+  echo "ERROR: Docker kernel/seccomp does not permit unprivileged user namespaces; Chromium sandbox cannot start." >&2
+  exit 78
+fi
+./node_modules/.bin/electron --disable-setuid-sandbox .
