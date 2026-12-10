@@ -10,8 +10,10 @@ services:
     ports:
       - "127.0.0.1:16081:6080"
     shm_size: 256mb
+    init: true
     security_opt:
       - no-new-privileges:true
+      - seccomp:./deploy/docker/electron-seccomp.json
     depends_on:
       - node
       - spring
