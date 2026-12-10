@@ -3,6 +3,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 libgtk-
 RUN dotnet workload install wasm-tools --skip-manifest-update && useradd -m -u 10001 experiment && mkdir -p /work && chown experiment:experiment /work
 WORKDIR /work
 COPY --chown=experiment:experiment deploy/docker/desktop-probes/ /work/probes/
+RUN sed -i 's/\r$//' /work/probes/run.sh && sh -n /work/probes/run.sh
 USER experiment
 ENV DISPLAY=:99 DOTNET_CLI_HOME=/home/experiment
 ENTRYPOINT ["sh", "/work/probes/run.sh"]
