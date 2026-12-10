@@ -12,7 +12,7 @@ Open http://127.0.0.1:16081/vnc.html and connect. Verify actual renderer, Node h
 Stop using the same two Compose files and profile with down (never down -v for retained data).
 
 ## MAUI GTK4
-Independent prototype on .NET 10 with GTK >=4.12 (Ubuntu 24.04 or compatible). Scaffold with `dotnet new install Microsoft.Maui.Platforms.Linux.Gtk4.Templates --prerelease` then `dotnet new maui-linux-gtk4 -n DzoneMauiLinux`. Reuse MainPage XAML and HTTP client behavior from existing MAUI host only after handler compatibility check. Pin resolved prerelease package versions. Do not alter native MAUI targets.
+Independent prototype on .NET 10 with GTK >=4.12 (Ubuntu 24.04 or compatible). Scaffold with `dotnet new install Microsoft.Maui.Platforms.Linux.Gtk4.Templates::0.1.0-preview.16.26607.2` then `dotnet new maui-linux-gtk4 -n DzoneMauiLinux`. Reuse MainPage XAML and HTTP client behavior from existing MAUI host only after handler compatibility check. Pin resolved prerelease package versions. Do not alter native MAUI targets.
 Reference: https://learn.microsoft.com/en-us/dotnet/maui/developer-tools/platform-backends/linux-gtk4
 
 ## Uno
