@@ -13,7 +13,7 @@ services:
     init: true
     security_opt:
       - no-new-privileges:true
-      - seccomp:./deploy/docker/electron-seccomp.json
+      - seccomp:./electron-seccomp.json
     depends_on:
       - node
       - spring
