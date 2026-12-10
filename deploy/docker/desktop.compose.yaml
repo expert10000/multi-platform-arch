@@ -1,0 +1,17 @@
+services:
+  electron:
+    profiles: ["electron"]
+    build:
+      context: ../..
+      dockerfile: deploy/docker/electron.Dockerfile
+    environment:
+      DZONE_BACKEND_URL: http://node:3400
+      DISPLAY: ":99"
+    ports:
+      - "127.0.0.1:16081:6080"
+    shm_size: 256mb
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      - node
+      - spring
