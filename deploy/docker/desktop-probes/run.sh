@@ -5,11 +5,11 @@ cd /work
 rm -rf /work/generated /work/publish
 case "$HOST_KIND" in
  maui)
-  dotnet new install Microsoft.Maui.Platforms.Linux.Gtk4.Templates::0.1.0-preview.16.26607.2
+  dotnet new install Microsoft.Maui.Platforms.Linux.Gtk4.Templates@0.1.0-preview.16.26607.2
   dotnet new maui-linux-gtk4 -n DzoneMauiLinux -o /work/generated
   project=$(find /work/generated -name '*.csproj' | head -1)
   cp /work/probes/MauiProbe.cs "$(dirname "$project")/"
-  # Keep the template entry point/hosting; substitute the application page.
+  # Keep the template entry point and register our code-only Application.
   python3 /work/probes/patch.py maui /work/generated
   set -- dotnet run --project "$project"
   ;;
