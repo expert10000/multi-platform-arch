@@ -34,6 +34,7 @@ else
 fi
 if [ "$HOST_KIND" = wasm ]; then
  test -f /work/publish/wwwroot/index.html
+ : > /work/entry-dll
 else
  dll=$(find /work/publish -maxdepth 1 -name '*.runtimeconfig.json' | head -1)
  test -n "$dll"
