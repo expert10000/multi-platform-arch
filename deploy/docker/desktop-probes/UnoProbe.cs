@@ -16,7 +16,7 @@ public sealed class UnoProbe : StackPanel {
  readonly TextBox title=new(){PlaceholderText="Document title"};
  readonly TextBox tags=new(){PlaceholderText="Tags, comma separated"};
  readonly StackPanel rows=new(){Spacing=8};
- Snapshot? data; bool busy;
+ Snapshot? data; bool busy; bool connected; bool loaded;
  public UnoProbe(){
   Background=Brush(241,245,248);
   var body=new StackPanel{Spacing=14,Margin=new Thickness(24)};
@@ -27,6 +27,7 @@ public sealed class UnoProbe : StackPanel {
   actions.Children.Add(Action("Node.js",async()=>{api.BaseUrl=OperatingSystem.IsBrowser()?"http://127.0.0.1:16083/api/node":"http://node:3400";await Load();}));
   actions.Children.Add(Action("Spring Boot",async()=>{api.BaseUrl=OperatingSystem.IsBrowser()?"http://127.0.0.1:16083/api/spring":"http://spring:3200";await Load();}));
   actions.Children.Add(Action("Refresh",Load));
+  actions.Children.Add(Action("New document",()=>{documents.SelectedIndex=-1;title.Text="";tags.Text="";status.SelectedIndex=0;health.Text="New document · select Create document";return Task.CompletedTask;}));
   if(OperatingSystem.IsBrowser())api.BaseUrl="http://127.0.0.1:16083/api/node";
   body.Children.Add(Panel(actions,health,metrics));
   body.Children.Add(Panel(Heading("01 / Workspace"),workspaces,name,Action("Create workspace",async()=>{var w=await api.CreateWorkspace(Required(name.Text));name.Text="";await Load(w.Id);})));
@@ -34,6 +35,10 @@ public sealed class UnoProbe : StackPanel {
   Children.Add(new ScrollViewer{Content=body});
   workspaces.SelectionChanged+=async(_,_)=>{if(!busy&&workspaces.SelectedIndex>=0)await Run(()=>Load(SelectedWorkspace().Id));};
   documents.SelectionChanged+=(_,_)=>{if(documents.SelectedIndex>=0&&data!=null&&documents.SelectedIndex<data.Documents.Length){var d=SelectedDoc();title.Text=d.Title;tags.Text=string.Join(", ",d.Tags??Array.Empty<string>());status.SelectedItem=d.Status;}};
+
+  var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(4)};
+  timer.Tick+=async(_,_)=>{if(!busy&&connected&&documents.SelectedIndex<0&&string.IsNullOrEmpty(title.Text)&&string.IsNullOrEmpty(name.Text)&&string.IsNullOrEmpty(tags.Text))await Run(Load);};
+  Loaded+=async(_,_)=>{timer.Start();if(loaded)return;loaded=true;await Run(Load);};Unloaded+=(_,_)=>{timer.Stop();loaded=false;};
  }
  static SolidColorBrush Brush(byte r,byte g,byte b)=>new(Windows.UI.Color.FromArgb(255,r,g,b));
  static TextBlock Heading(string s)=>new(){Text=s,FontSize=18,Foreground=Brush(22,43,66)};
@@ -45,12 +50,12 @@ public sealed class UnoProbe : StackPanel {
  Doc SelectedDoc()=>data!=null&&documents.SelectedIndex>=0?data.Documents[documents.SelectedIndex]:throw new InvalidOperationException("Select document");
  Task Load()=>Load(data!=null&&workspaces.SelectedIndex>=0?SelectedWorkspace().Id:null);
  async Task Load(string? workspaceId,string? docId=null){
-  var next=await api.Read(workspaceId);data=next;
+  var next=await api.Read(workspaceId);data=next;connected=true;
   workspaces.ItemsSource=next.Workspaces.Select(w=>w.Name).ToArray();workspaces.SelectedIndex=Array.FindIndex(next.Workspaces,w=>w.Id==workspaceId);if(workspaces.SelectedIndex<0&&next.Workspaces.Length>0)workspaces.SelectedIndex=0;
   documents.ItemsSource=next.Documents.Select(d=>d.Title+" · "+d.Status).ToArray();documents.SelectedIndex=Array.FindIndex(next.Documents,d=>d.Id==docId);
-  rows.Children.Clear();foreach(var d in next.Documents)rows.Children.Add(new TextBlock{Text=d.Title+"   ·   "+d.Status+"\n"+d.Id,TextWrapping=TextWrapping.Wrap,Foreground=Brush(22,43,66)});
+  rows.Children.Clear();foreach(var d in next.Documents)rows.Children.Add(Panel(new TextBlock{Text=d.Title,FontSize=16,Foreground=Brush(22,43,66),TextWrapping=TextWrapping.Wrap},new TextBlock{Text=d.Status.ToUpperInvariant()+" · "+d.Id,FontSize=12,Foreground=Brush(20,121,111),TextWrapping=TextWrapping.Wrap}));
   if(next.Documents.Length==0)rows.Children.Add(new TextBlock{Text="No documents in this workspace",Foreground=Brush(82,100,119)});
   metrics.Text=$"{next.Workspaces.Length} workspaces    /    {next.Documents.Length} documents    /    {next.Jobs} jobs";metrics.Foreground=Brush(22,43,66);
-  health.Text="ONLINE · "+next.Runtime+" · "+api.BaseUrl;health.Foreground=Brush(20,121,111);
+  health.Text="ONLINE · "+next.Runtime+" · "+api.BaseUrl+" · "+DateTime.Now.ToString("HH:mm:ss");health.Foreground=Brush(20,121,111);
  }
 }
