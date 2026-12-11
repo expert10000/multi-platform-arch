@@ -11,4 +11,5 @@ USER node
 RUN cd apps/hosts/electron && npm install --no-audit --no-fund
 ENV DISPLAY=:99
 EXPOSE 6080
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 CMD node -e "fetch('http://127.0.0.1:6080/vnc.html',{signal:AbortSignal.timeout(3000)}).then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
 ENTRYPOINT ["sh", "/usr/local/bin/start-electron-display"]
