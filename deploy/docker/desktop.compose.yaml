@@ -24,6 +24,7 @@ services:
       dockerfile: deploy/docker/dotnet-display.Dockerfile
       args:
         SDK_IMAGE: mcr.microsoft.com/dotnet/sdk:11.0
+        RUNTIME_IMAGE: mcr.microsoft.com/dotnet/runtime:11.0
         INSTALL_WASM: "false"
         HOST_KIND: maui
     environment:
@@ -31,6 +32,7 @@ services:
       DISPLAY: ":99"
     ports:
       - "127.0.0.1:16082:6080"
+    init: true
     security_opt:
       - no-new-privileges:true
     depends_on:
@@ -49,6 +51,7 @@ services:
       DISPLAY: ":99"
     ports:
       - "127.0.0.1:16084:6080"
+    init: true
     security_opt:
       - no-new-privileges:true
     depends_on:
@@ -67,6 +70,7 @@ services:
       DISPLAY: ":99"
     ports:
       - "127.0.0.1:16083:6080"
+    init: true
     security_opt:
       - no-new-privileges:true
     depends_on:
