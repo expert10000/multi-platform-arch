@@ -13,7 +13,7 @@ case "$HOST_KIND" in
  uno|wasm)
   dotnet new install Uno.Templates@7.0.22
   if [ "$HOST_KIND" = uno ]; then platform=desktop; framework=net10.0-desktop; else platform=wasm; framework=net10.0-browserwasm; fi
-  dotnet new unoapp -n DzoneUno -o /work/generated -platforms "$platform" --no-restore
+  dotnet new unoapp -n DzoneUno -o /work/generated --no-restore -platforms "$platform"
   project=$(find /work/generated -name 'DzoneUno.csproj' | head -1)
   cp /work/probes/UnoProbe.cs /work/probes/PlatformClient.cs "$(dirname "$project")/"
   python3 /work/probes/patch.py uno /work/generated
