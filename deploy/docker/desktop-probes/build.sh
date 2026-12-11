@@ -4,7 +4,7 @@ cd /work
 case "$HOST_KIND" in
  maui)
   dotnet new install Microsoft.Maui.Platforms.Linux.Gtk4.Templates@0.1.0-preview.16.26607.2
-  dotnet new maui-linux-gtk4 -n DzoneMauiLinux -o /work/generated --no-restore
+  dotnet new maui-linux-gtk4 -n DzoneMauiLinux -o /work/generated
   project=$(find /work/generated -name '*.csproj' | head -1)
   cp /work/probes/MauiProbe.cs /work/probes/PlatformClient.cs "$(dirname "$project")/"
   python3 /work/probes/patch.py maui /work/generated
@@ -13,7 +13,7 @@ case "$HOST_KIND" in
  uno|wasm)
   dotnet new install Uno.Templates@7.0.22
   if [ "$HOST_KIND" = uno ]; then platform=desktop; framework=net10.0-desktop; else platform=wasm; framework=net10.0-browserwasm; fi
-  dotnet new unoapp -n DzoneUno -o /work/generated --no-restore -platforms "$platform"
+  dotnet new unoapp -n DzoneUno -o /work/generated -platforms "$platform"
   project=$(find /work/generated -name 'DzoneUno.csproj' | head -1)
   cp /work/probes/UnoProbe.cs /work/probes/PlatformClient.cs "$(dirname "$project")/"
   python3 /work/probes/patch.py uno /work/generated
