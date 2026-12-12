@@ -37,8 +37,9 @@ case "$HOST_KIND" in
  *) exit 2;;
 esac
 test -n "$project"
+echo "Restoring Release configuration (matching publish)"
 for attempt in 1 2 3; do
- if dotnet restore "$project" --disable-parallel --configfile /work/NuGet.Config; then break; fi
+ if dotnet restore "$project" -p:Configuration=Release --disable-parallel --configfile /work/NuGet.Config; then break; fi
  if [ "$attempt" = 3 ]; then exit 1; fi
  sleep 5
 done
