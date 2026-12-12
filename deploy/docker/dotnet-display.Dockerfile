@@ -10,10 +10,11 @@ WORKDIR /work
 COPY --chown=experiment:experiment deploy/docker/desktop-probes/ /work/probes/
 RUN sed -i 's/\r$//' /work/probes/run.sh /work/probes/build.sh && sh -n /work/probes/run.sh && sh -n /work/probes/build.sh
 RUN install -d -o root -g root -m 1777 /tmp/.X11-unix
+RUN install -d -o experiment -g experiment /var/cache/dzone-nuget /home/experiment/.nuget/NuGet && install -o experiment -g experiment -m 644 /work/probes/NuGet.Config /work/NuGet.Config && install -o experiment -g experiment -m 644 /work/probes/NuGet.Config /home/experiment/.nuget/NuGet/NuGet.Config
 USER experiment
-ENV DISPLAY=:99 DOTNET_CLI_HOME=/home/experiment HOST_KIND=${HOST_KIND}
-ENV NUGET_PACKAGES=/home/experiment/.nuget/packages NUGET_HTTP_CACHE_PATH=/home/experiment/.local/share/NuGet/http-cache NUGET_ENHANCED_MAX_NETWORK_TRY_COUNT=6 NUGET_ENHANCED_NETWORK_RETRY_DELAY_MILLISECONDS=3000
-RUN --mount=type=cache,id=dzone-desktop-nuget-packages,target=/home/experiment/.nuget/packages,uid=10001,gid=10001,sharing=locked --mount=type=cache,id=dzone-desktop-nuget-http,target=/home/experiment/.local/share/NuGet/http-cache,uid=10001,gid=10001,sharing=locked sh /work/probes/build.sh
+ENV HOME=/home/experiment DISPLAY=:99 DOTNET_CLI_HOME=/home/experiment HOST_KIND=${HOST_KIND}
+ENV NUGET_PACKAGES=/var/cache/dzone-nuget/packages NUGET_HTTP_CACHE_PATH=/var/cache/dzone-nuget/http NUGET_ENHANCED_MAX_NETWORK_TRY_COUNT=6 NUGET_ENHANCED_NETWORK_RETRY_DELAY_MILLISECONDS=3000
+RUN --mount=type=cache,id=dzone-desktop-nuget-packages-v2,target=/var/cache/dzone-nuget/packages,uid=10001,gid=10001,sharing=locked --mount=type=cache,id=dzone-desktop-nuget-http-v2,target=/var/cache/dzone-nuget/http,uid=10001,gid=10001,sharing=locked sh /work/probes/build.sh
 FROM ${RUNTIME_IMAGE} AS runtime
 ARG HOST_KIND=uno
 RUN apt-get update && apt-get install -y --no-install-recommends python3 libgtk-4-1 gir1.2-gtk-4.0 libx11-6 libxext6 libxi6 libxrender1 libxrandr2 libgl1 libfontconfig1 libice6 libsm6 libxkbcommon0 xvfb x11vnc novnc websockify openbox xauth fonts-liberation && rm -rf /var/lib/apt/lists/*
