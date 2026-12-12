@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 ARG SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:10.0-noble
 ARG RUNTIME_IMAGE=mcr.microsoft.com/dotnet/runtime:10.0-noble
 FROM ${SDK_IMAGE} AS builder
@@ -11,7 +12,8 @@ RUN sed -i 's/\r$//' /work/probes/run.sh /work/probes/build.sh && sh -n /work/pr
 RUN install -d -o root -g root -m 1777 /tmp/.X11-unix
 USER experiment
 ENV DISPLAY=:99 DOTNET_CLI_HOME=/home/experiment HOST_KIND=${HOST_KIND}
-RUN sh /work/probes/build.sh
+ENV NUGET_PACKAGES=/home/experiment/.nuget/packages NUGET_HTTP_CACHE_PATH=/home/experiment/.local/share/NuGet/http-cache NUGET_ENHANCED_MAX_NETWORK_TRY_COUNT=6 NUGET_ENHANCED_NETWORK_RETRY_DELAY_MILLISECONDS=3000
+RUN --mount=type=cache,id=dzone-desktop-nuget-packages,target=/home/experiment/.nuget/packages,uid=10001,gid=10001,sharing=locked --mount=type=cache,id=dzone-desktop-nuget-http,target=/home/experiment/.local/share/NuGet/http-cache,uid=10001,gid=10001,sharing=locked sh /work/probes/build.sh
 FROM ${RUNTIME_IMAGE} AS runtime
 ARG HOST_KIND=uno
 RUN apt-get update && apt-get install -y --no-install-recommends python3 libgtk-4-1 gir1.2-gtk-4.0 libx11-6 libxext6 libxi6 libxrender1 libxrandr2 libgl1 libfontconfig1 libice6 libsm6 libxkbcommon0 xvfb x11vnc novnc websockify openbox xauth fonts-liberation && rm -rf /var/lib/apt/lists/*
