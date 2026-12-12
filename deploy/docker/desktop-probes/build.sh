@@ -16,7 +16,18 @@ case "$HOST_KIND" in
   framework=net11.0
   ;;
  uno|wasm)
-  dotnet new install Uno.Templates@7.0.22 --nuget-source https://api.nuget.org/v3/index.json
+  template="$NUGET_HTTP_CACHE_PATH/uno.templates.7.0.22.nupkg"
+  verify_template() {
+    python3 -c 'import hashlib,base64,sys; expected="6IL4z1kMCe5dqIlw7qtRxFSFFCX2JlH8dwTVZWmTZogrK+HXV860/LZnA7inNJR+zuxraV5M2n4CJcCyvDdwMA=="; sys.exit(0 if base64.b64encode(hashlib.sha512(open(sys.argv[1],"rb").read()).digest()).decode()==expected else 1)' "$1"
+  }
+  if [ ! -f "$template" ] || ! verify_template "$template"; then
+    echo "Downloading pinned Uno template"
+    curl -fL --retry 5 --connect-timeout 20 --max-time 120 -o "$template.part" https://api.nuget.org/v3-flatcontainer/uno.templates/7.0.22/uno.templates.7.0.22.nupkg
+    verify_template "$template.part"
+    mv "$template.part" "$template"
+  fi
+  echo "Installing verified local Uno template"
+  dotnet new install "$template"
   if [ "$HOST_KIND" = uno ]; then platform=desktop; framework=net10.0-desktop; else platform=wasm; framework=net10.0-browserwasm; fi
   dotnet new unoapp -n DzoneUno -o /work/generated -platforms "$platform"
   project=$(find /work/generated -name 'DzoneUno.csproj' | head -1)
