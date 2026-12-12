@@ -19,9 +19,9 @@ public sealed class UnoProbe : StackPanel {
  Snapshot? data; bool busy; bool connected; bool loaded;
  public UnoProbe(){
   Background=Brush(241,245,248);
-  var body=new StackPanel{Spacing=14,Margin=new Thickness(24)};
+  var body=new StackPanel{Spacing=10,Margin=new Thickness(20)};
   body.Children.Add(new TextBlock{Text="DZONE / DESKTOP WORKSPACE",FontSize=13,Foreground=Brush(20,121,111)});
-  body.Children.Add(new TextBlock{Text="Document workspace",FontSize=32,Foreground=Brush(22,43,66)});
+  body.Children.Add(new TextBlock{Text="Document workspace",FontSize=28,Foreground=Brush(22,43,66)});
   body.Children.Add(new TextBlock{Text=OperatingSystem.IsBrowser()?"Uno WebAssembly · shared document API":"Uno Skia · Docker · shared document API",Foreground=Brush(82,100,119)});
   var actions=new StackPanel{Orientation=Orientation.Horizontal,Spacing=10};
   actions.Children.Add(Action("Node.js",async()=>{api.BaseUrl=OperatingSystem.IsBrowser()?"http://127.0.0.1:16083/api/node":"http://node:3400";await Load();}));
@@ -30,8 +30,15 @@ public sealed class UnoProbe : StackPanel {
   actions.Children.Add(Action("New document",()=>{documents.SelectedIndex=-1;title.Text="";tags.Text="";status.SelectedIndex=0;health.Text="New document · select Create document";return Task.CompletedTask;}));
   if(OperatingSystem.IsBrowser())api.BaseUrl="http://127.0.0.1:16083/api/node";
   body.Children.Add(Panel(actions,health,metrics));
-  body.Children.Add(Panel(Heading("01 / Workspace"),workspaces,name,Action("Create workspace",async()=>{var w=await api.CreateWorkspace(Required(name.Text));name.Text="";await Load(w.Id);})));
-  body.Children.Add(Panel(Heading("02 / Documents"),rows,documents,title,tags,status,Action("Create document",async()=>{var w=SelectedWorkspace();var d=await api.CreateDocument(w.Id,Required(title.Text),PlatformClient.Tags(tags.Text));await Load(w.Id,d.Id);}),Action("Save selected document",async()=>{var d=SelectedDoc();await api.Update(d.Id,Required(title.Text),status.SelectedItem?.ToString()??"draft",PlatformClient.Tags(tags.Text));await Load(d.WorkspaceId,d.Id);})));
+  var sidebar=Panel(Heading("01 / Workspace"),workspaces,name,Action("Create workspace",async()=>{var w=await api.CreateWorkspace(Required(name.Text));name.Text="";await Load(w.Id);}));
+  var editor=Panel(Heading("03 / Document editor"),documents,title,tags,status,Action("Create document",async()=>{var w=SelectedWorkspace();var d=await api.CreateDocument(w.Id,Required(title.Text),PlatformClient.Tags(tags.Text));await Load(w.Id,d.Id);}),Action("Save selected document",async()=>{var d=SelectedDoc();await api.Update(d.Id,Required(title.Text),status.SelectedItem?.ToString()??"draft",PlatformClient.Tags(tags.Text));await Load(d.WorkspaceId,d.Id);}));
+  var list=Panel(Heading("02 / Documents"),new ScrollViewer{Content=rows,MaxHeight=280});
+  var columns=new Grid{ColumnSpacing=12};
+  columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(300)});
+  columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+  var right=new StackPanel{Spacing=10};right.Children.Add(list);right.Children.Add(editor);
+  Grid.SetColumn(sidebar,0);Grid.SetColumn(right,1);columns.Children.Add(sidebar);columns.Children.Add(right);
+  body.Children.Add(columns);
   Children.Add(new ScrollViewer{Content=body});
   workspaces.SelectionChanged+=async(_,_)=>{if(!busy&&workspaces.SelectedIndex>=0)await Run(()=>Load(SelectedWorkspace().Id));};
   documents.SelectionChanged+=(_,_)=>{if(documents.SelectedIndex>=0&&data!=null&&documents.SelectedIndex<data.Documents.Length){var d=SelectedDoc();title.Text=d.Title;tags.Text=string.Join(", ",d.Tags??Array.Empty<string>());status.SelectedItem=d.Status;}};
@@ -42,7 +49,7 @@ public sealed class UnoProbe : StackPanel {
  }
  static SolidColorBrush Brush(byte r,byte g,byte b)=>new(Windows.UI.Color.FromArgb(255,r,g,b));
  static TextBlock Heading(string s)=>new(){Text=s,FontSize=18,Foreground=Brush(22,43,66)};
- static Border Panel(params UIElement[] children){var p=new StackPanel{Spacing=10};foreach(var v in children)p.Children.Add(v);return new Border{Child=p,Padding=new Thickness(16),CornerRadius=new CornerRadius(8),Background=Brush(255,255,255)};}
+ static Border Panel(params UIElement[] children){var p=new StackPanel{Spacing=8};foreach(var v in children)p.Children.Add(v);return new Border{Child=p,Padding=new Thickness(12),CornerRadius=new CornerRadius(8),Background=Brush(255,255,255)};}
  Button Action(string text,Func<Task> run){var b=new Button{Content=text,Background=Brush(20,109,104),Foreground=Brush(255,255,255)};b.Click+=async(_,_)=>await Run(run);return b;}
  async Task Run(Func<Task> run){if(busy)return;busy=true;health.Text="Working…";try{await run();}catch(Exception e){health.Text="ERROR · "+e.Message;health.Foreground=Brush(165,43,57);}finally{busy=false;}}
  static string Required(string? s)=>string.IsNullOrWhiteSpace(s)?throw new InvalidOperationException("Enter a name or title"):s.Trim();
