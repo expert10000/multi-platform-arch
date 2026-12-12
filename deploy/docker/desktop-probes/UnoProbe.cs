@@ -1,35 +1,61 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using System;
-using System.Net.Http;
-using System.Text.Json;
+using System.Linq;
 using System.Threading.Tasks;
-using System.Collections.Generic;
 namespace DesktopProbe;
 public sealed class UnoProbe : StackPanel {
- public UnoProbe() {
-  Spacing=12; Margin=new Thickness(24);
-  Children.Add(new TextBlock{Text="DZONE Uno • API experiment",FontSize=24});
-  var output=new TextBlock{Text="Select backend",TextWrapping=TextWrapping.Wrap};
-  var browser=OperatingSystem.IsBrowser();
-  foreach(var target in new[]{("Node",browser?"http://127.0.0.1:16083/api/node":"http://node:3400"),("Spring",browser?"http://127.0.0.1:16083/api/spring":"http://spring:3200")}) {
-   var button=new Button{Content=target.Item1};
-   button.Click+=async (_,_)=>{try {output.Text=await Read(target.Item2);}catch(Exception e){output.Text=e.Message;}};
-   Children.Add(button);
-  }
-  Children.Add(new ScrollViewer{Content=output});
+ readonly PlatformClient api=new();
+ readonly TextBlock health=new(){Text="Select a backend",TextWrapping=TextWrapping.Wrap};
+ readonly TextBlock metrics=new(){FontSize=18};
+ readonly ComboBox workspaces=new(){PlaceholderText="Select workspace",HorizontalAlignment=HorizontalAlignment.Stretch};
+ readonly ComboBox documents=new(){PlaceholderText="Select document",HorizontalAlignment=HorizontalAlignment.Stretch};
+ readonly ComboBox status=new(){ItemsSource=new[]{"draft","review","approved","archived"},SelectedIndex=0,HorizontalAlignment=HorizontalAlignment.Stretch};
+ readonly TextBox name=new(){PlaceholderText="New workspace name"};
+ readonly TextBox title=new(){PlaceholderText="Document title"};
+ readonly TextBox tags=new(){PlaceholderText="Tags, comma separated"};
+ readonly StackPanel rows=new(){Spacing=8};
+ Snapshot? data; bool busy; bool connected; bool loaded;
+ public UnoProbe(){
+  Background=Brush(241,245,248);
+  var body=new StackPanel{Spacing=14,Margin=new Thickness(24)};
+  body.Children.Add(new TextBlock{Text="DZONE / DESKTOP WORKSPACE",FontSize=13,Foreground=Brush(20,121,111)});
+  body.Children.Add(new TextBlock{Text="Document workspace",FontSize=32,Foreground=Brush(22,43,66)});
+  body.Children.Add(new TextBlock{Text=OperatingSystem.IsBrowser()?"Uno WebAssembly · shared document API":"Uno Skia · Docker · shared document API",Foreground=Brush(82,100,119)});
+  var actions=new StackPanel{Orientation=Orientation.Horizontal,Spacing=10};
+  actions.Children.Add(Action("Node.js",async()=>{api.BaseUrl=OperatingSystem.IsBrowser()?"http://127.0.0.1:16083/api/node":"http://node:3400";await Load();}));
+  actions.Children.Add(Action("Spring Boot",async()=>{api.BaseUrl=OperatingSystem.IsBrowser()?"http://127.0.0.1:16083/api/spring":"http://spring:3200";await Load();}));
+  actions.Children.Add(Action("Refresh",Load));
+  actions.Children.Add(Action("New document",()=>{documents.SelectedIndex=-1;title.Text="";tags.Text="";status.SelectedIndex=0;health.Text="New document · select Create document";return Task.CompletedTask;}));
+  if(OperatingSystem.IsBrowser())api.BaseUrl="http://127.0.0.1:16083/api/node";
+  body.Children.Add(Panel(actions,health,metrics));
+  body.Children.Add(Panel(Heading("01 / Workspace"),workspaces,name,Action("Create workspace",async()=>{var w=await api.CreateWorkspace(Required(name.Text));name.Text="";await Load(w.Id);})));
+  body.Children.Add(Panel(Heading("02 / Documents"),rows,documents,title,tags,status,Action("Create document",async()=>{var w=SelectedWorkspace();var d=await api.CreateDocument(w.Id,Required(title.Text),PlatformClient.Tags(tags.Text));await Load(w.Id,d.Id);}),Action("Save selected document",async()=>{var d=SelectedDoc();await api.Update(d.Id,Required(title.Text),status.SelectedItem?.ToString()??"draft",PlatformClient.Tags(tags.Text));await Load(d.WorkspaceId,d.Id);})));
+  Children.Add(new ScrollViewer{Content=body});
+  workspaces.SelectionChanged+=async(_,_)=>{if(!busy&&workspaces.SelectedIndex>=0)await Run(()=>Load(SelectedWorkspace().Id));};
+  documents.SelectionChanged+=(_,_)=>{if(documents.SelectedIndex>=0&&data!=null&&documents.SelectedIndex<data.Documents.Length){var d=SelectedDoc();title.Text=d.Title;tags.Text=string.Join(", ",d.Tags??Array.Empty<string>());status.SelectedItem=d.Status;}};
+
+  var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(4)};
+  timer.Tick+=async(_,_)=>{if(!busy&&connected&&documents.SelectedIndex<0&&string.IsNullOrEmpty(title.Text)&&string.IsNullOrEmpty(name.Text)&&string.IsNullOrEmpty(tags.Text))await Run(Load);};
+  Loaded+=async(_,_)=>{timer.Start();if(loaded)return;loaded=true;await Run(Load);};Unloaded+=(_,_)=>{timer.Stop();loaded=false;};
  }
- static async Task<string> Read(string url) {
-  using var h=new HttpClient{Timeout=TimeSpan.FromSeconds(15)};
-  var health=await h.GetStringAsync(url+"/health");
-  using var ws=JsonDocument.Parse(await h.GetStringAsync(url+"/workspaces"));
-  var lines=new List<string>{health};
-  foreach(var w in ws.RootElement.EnumerateArray()) {
-   var id=w.GetProperty("id").GetString()!;
-   lines.Add(w.GetProperty("name").GetString()+" / "+id);
-   using var ds=JsonDocument.Parse(await h.GetStringAsync(url+"/documents?workspaceId="+Uri.EscapeDataString(id)));
-   foreach(var d in ds.RootElement.EnumerateArray()) lines.Add(d.GetProperty("id")+" | "+d.GetProperty("title")+" | "+d.GetProperty("status"));
-  }
-  return string.Join("\n",lines);
+ static SolidColorBrush Brush(byte r,byte g,byte b)=>new(Windows.UI.Color.FromArgb(255,r,g,b));
+ static TextBlock Heading(string s)=>new(){Text=s,FontSize=18,Foreground=Brush(22,43,66)};
+ static Border Panel(params UIElement[] children){var p=new StackPanel{Spacing=10};foreach(var v in children)p.Children.Add(v);return new Border{Child=p,Padding=new Thickness(16),CornerRadius=new CornerRadius(8),Background=Brush(255,255,255)};}
+ Button Action(string text,Func<Task> run){var b=new Button{Content=text,Background=Brush(20,109,104),Foreground=Brush(255,255,255)};b.Click+=async(_,_)=>await Run(run);return b;}
+ async Task Run(Func<Task> run){if(busy)return;busy=true;health.Text="Working…";try{await run();}catch(Exception e){health.Text="ERROR · "+e.Message;health.Foreground=Brush(165,43,57);}finally{busy=false;}}
+ static string Required(string? s)=>string.IsNullOrWhiteSpace(s)?throw new InvalidOperationException("Enter a name or title"):s.Trim();
+ Workspace SelectedWorkspace()=>data!=null&&workspaces.SelectedIndex>=0?data.Workspaces[workspaces.SelectedIndex]:throw new InvalidOperationException("Select workspace");
+ Doc SelectedDoc()=>data!=null&&documents.SelectedIndex>=0?data.Documents[documents.SelectedIndex]:throw new InvalidOperationException("Select document");
+ Task Load()=>Load(data!=null&&workspaces.SelectedIndex>=0?SelectedWorkspace().Id:null);
+ async Task Load(string? workspaceId,string? docId=null){
+  var next=await api.Read(workspaceId);data=next;connected=true;
+  workspaces.ItemsSource=next.Workspaces.Select(w=>w.Name).ToArray();workspaces.SelectedIndex=Array.FindIndex(next.Workspaces,w=>w.Id==workspaceId);if(workspaces.SelectedIndex<0&&next.Workspaces.Length>0)workspaces.SelectedIndex=0;
+  documents.ItemsSource=next.Documents.Select(d=>d.Title+" · "+d.Status).ToArray();documents.SelectedIndex=Array.FindIndex(next.Documents,d=>d.Id==docId);
+  rows.Children.Clear();foreach(var d in next.Documents)rows.Children.Add(Panel(new TextBlock{Text=d.Title,FontSize=16,Foreground=Brush(22,43,66),TextWrapping=TextWrapping.Wrap},new TextBlock{Text=d.Status.ToUpperInvariant()+" · "+d.Id,FontSize=12,Foreground=Brush(20,121,111),TextWrapping=TextWrapping.Wrap}));
+  if(next.Documents.Length==0)rows.Children.Add(new TextBlock{Text="No documents in this workspace",Foreground=Brush(82,100,119)});
+  metrics.Text=$"{next.Workspaces.Length} workspaces    /    {next.Documents.Length} documents    /    {next.Jobs} jobs";metrics.Foreground=Brush(22,43,66);
+  health.Text="ONLINE · "+next.Runtime+" · "+api.BaseUrl+" · "+DateTime.Now.ToString("HH:mm:ss");health.Foreground=Brush(20,121,111);
  }
 }
