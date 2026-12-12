@@ -2,7 +2,13 @@
 set -eu
 # Local-only disposable experiment; no VNC port published.
 rm -f "/tmp/.X${DISPLAY#:}-lock" "/tmp/.X11-unix/X${DISPLAY#:}"
-Xvfb "$DISPLAY" -screen 0 1280x900x24 -nolisten tcp &
+resolution="${DZONE_DISPLAY_RESOLUTION:-1920x1080}"
+case "$resolution" in
+  1280x900|1600x900|1920x1080|2560x1440) ;;
+  *) echo "Unsupported DZONE_DISPLAY_RESOLUTION: $resolution" >&2; exit 2 ;;
+esac
+echo "DZONE virtual desktop: ${resolution}x24"
+Xvfb "$DISPLAY" -screen 0 "${resolution}x24" -dpi 96 -nolisten tcp &
 xvfb_pid=$!
 trap 'kill "$xvfb_pid" ${wm_pid:-} ${vnc_pid:-} ${web_pid:-} 2>/dev/null || true' EXIT
 for i in $(seq 1 50); do
@@ -12,7 +18,7 @@ for i in $(seq 1 50); do
 done
 test -S "/tmp/.X11-unix/X${DISPLAY#:}"
 openbox & wm_pid=$!
-x11vnc -display "$DISPLAY" -localhost -nopw -forever -shared -rfbport 5900 & vnc_pid=$!
+x11vnc -display "$DISPLAY" -localhost -nopw -forever -shared -nojpeg -rfbport 5900 & vnc_pid=$!
 websockify --web=/usr/share/novnc 6080 127.0.0.1:5900 & web_pid=$!
 cd /app/apps/hosts/electron
 # no-new-privileges prevents the setuid helper from elevating.
