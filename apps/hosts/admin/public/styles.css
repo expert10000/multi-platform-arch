@@ -3085,3 +3085,25 @@ body { line-height: 1.45; }
   }
   .guided-demo-dialog .guided-demo-reference-name { grid-column:1/-1; }
 }
+
+/* Diagram-driven application deployment landing screen */
+.deployment-selector { max-width:1100px; margin:0 auto 20px; padding:24px; display:grid; gap:12px; }
+.deployment-selector h2 {font-size:clamp(26px,3vw,38px);color:#162b42;margin:0 0 6px;}
+.deployment-selector .eyebrow {color:#14796f;margin:0;}
+.deployment-layer {border:1px solid #cedce5;border-radius:12px;padding:12px;background:white;}
+.deployment-layer h3 {font-size:17px;color:#16364b;margin:0 0 10px;}
+.deployment-choices {display:grid;gap:9px;grid-template-columns:repeat(2,minmax(0,1fr));}
+.deployment-host {grid-template-columns:repeat(5,minmax(0,1fr));}
+.deployment-backend {grid-template-columns:repeat(4,minmax(0,1fr));}
+.deployment-choice {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:92px;border:1px solid #b9cbd9;border-radius:10px;background:#f3f7fb;color:#162b42;padding:10px;cursor:pointer;white-space:normal;}
+.deployment-choice.selected {background:#e2f3ea;border:2px solid #14796f;padding:9px;color:#145d50;}
+.deployment-storage .deployment-choice.selected {background:#fff4dc;border-color:#b08b36;color:#725721;}
+.deployment-choice:focus-visible {outline:3px solid #497db1;outline-offset:2px;}
+.deployment-icon {font-size:24px;font-weight:700;color:#326d99;}
+.deployment-selected {color:#14796f;font-weight:700;}
+.deployment-choice small {font-size:11px;}
+.deployment-contract {text-align:center;background:#ede8f8;border:1px solid #b6a5db;border-radius:10px;padding:14px;font-weight:700;color:#51438a;}
+.deployment-summary {display:grid;gap:5px;background:#e1f2eb;padding:14px;border-radius:10px;color:#16364b;}
+.deployment-launch {justify-self:start;min-width:220px;padding:12px 20px;}
+.deployment-message {margin:0;color:#526477;font-size:13px;}
+@media(max-width:720px){.deployment-host,.deployment-backend{grid-template-columns:repeat(2,minmax(0,1fr));}.deployment-selector{padding:12px;}}
