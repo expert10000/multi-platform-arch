@@ -134,7 +134,7 @@ export function createServer(
   const electronDepsSetupStatus = getElectronDependenciesStatus ?? (async () => {
     const result = await defaultElectronDepsSetupRunner.status();
     const qualification = await electronQualification();
-    return { ...result, qualification, electronDependencies: qualification.state === "ready" ? "installed" : qualification.state === "missing" ? "missing" : "incomplete" };
+    return { ...result, qualification, electronDependencies: qualification.state === "ready" ? "installed" : qualification.state === "source-missing" ? "source-missing" : qualification.state === "missing" ? "missing" : "incomplete" };
   });
   const pythonBackendController =
     launchPythonBackend || closePythonBackend
@@ -1214,7 +1214,7 @@ async function electronQualification() {
 }
 async function electronDependenciesState() {
   const result = await electronQualification();
-  return result.state === "ready" ? "installed" : result.state === "missing" ? "missing" : "incomplete";
+  return result.state === "ready" ? "installed" : result.state === "source-missing" ? "source-missing" : result.state === "missing" ? "missing" : "incomplete";
 }
 
 function captureInstallerOutput(stream, logPath, onOutput) {
