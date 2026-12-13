@@ -1,3 +1,4 @@
+import { qualifyElectron } from "./runtimeQualification.js";
 import { createServer as createHttpServer } from "node:http";
 import { spawn } from "node:child_process";
 import { createDockerController, services as dockerServices, deploymentPlan } from "./dockerController.js";
@@ -130,7 +131,11 @@ export function createServer(
     checks: { electronDependencies: electronDependenciesState }
   });
   const electronDepsSetup = setupElectronDependencies ?? defaultElectronDepsSetupRunner;
-  const electronDepsSetupStatus = getElectronDependenciesStatus ?? defaultElectronDepsSetupRunner.status;
+  const electronDepsSetupStatus = getElectronDependenciesStatus ?? (async () => {
+    const result = await defaultElectronDepsSetupRunner.status();
+    const qualification = await electronQualification();
+    return { ...result, qualification, electronDependencies: qualification.state === "ready" ? "installed" : qualification.state === "missing" ? "missing" : "incomplete" };
+  });
   const pythonBackendController =
     launchPythonBackend || closePythonBackend
       ? {
@@ -592,6 +597,10 @@ export function createMauiSetupRunner({
     await appendLog(logPath, `[maui] Setup process started${setupProcess.pid ? ` with pid ${setupProcess.pid}` : ""}\n`);
     captureInstallerOutput(setupProcess.stdout, logPath, (text) => updateLastOutput(text));
     captureInstallerOutput(setupProcess.stderr, logPath, (text) => updateLastOutput(text));
+    setupProcess.once?.("error", (error) => {
+      state = { ...state, status: "failed", lastOutput: String(error.message), finishedAt: now().toISOString() };
+      appendLog(logPath, String(error.message));
+    });
     setupProcess.once?.("close", async (exitCode, signal) => {
       const finishedAt = now().toISOString();
       const status = exitCode === 0 ? "completed" : "failed";
@@ -871,7 +880,7 @@ export function createToolSetupRunner({
     const checkState = Object.fromEntries(checkEntries);
     const lastOutput = await readLogTail(logPath);
     const ready = checkEntries.length > 0 && checkEntries.every(([, value]) => value === "installed");
-    const status = statusOverride ?? (running ? "running" : ready ? "completed" : state.status);
+    const status = statusOverride ?? (running ? "running" : ready ? "completed" : state.status === "completed" ? "failed" : state.status);
     state = {
       ...state,
       ...checkState,
@@ -1194,10 +1203,18 @@ async function aspNetCoreRuntimeState() {
   }
 }
 
+let electronProbe = null;
+let electronProbeAt = 0;
+async function electronQualification() {
+  if (!electronProbe || Date.now() - electronProbeAt > 2500) {
+    electronProbeAt = Date.now();
+    electronProbe = qualifyElectron(electronHostRoot);
+  }
+  return electronProbe;
+}
 async function electronDependenciesState() {
-  const root = join(electronHostRoot, "node_modules", "electron");
-  const executable = process.platform === "win32" ? join(root, "dist", "electron.exe") : process.platform === "darwin" ? join(root, "dist", "Electron.app", "Contents", "MacOS", "Electron") : join(root, "dist", "electron");
-  return existsSync(join(root, "path.txt")) && existsSync(executable) ? "installed" : "missing";
+  const result = await electronQualification();
+  return result.state === "ready" ? "installed" : result.state === "missing" ? "missing" : "incomplete";
 }
 
 function captureInstallerOutput(stream, logPath, onOutput) {
