@@ -1,3 +1,4 @@
+import { mountDeploymentSelector } from "/admin/deploymentSelector.js";
 import { mountDockerDeployment } from "/admin/dockerDeployment.js";
 import { createPlatformApi, platformApi } from "/shared/apiClient.js";
 import { createSetupWizard } from "/admin/setupWizard.js";
@@ -387,6 +388,7 @@ elements.implementationTabs.addEventListener("click", (event) => {
   renderImplementations();
 });
 
+mountDeploymentSelector(document.querySelector("#deploymentSelector"),{onNative:openArchitectureSetup,api:platformApi});
 await initialize();
 window.setInterval(() => {
   runAction(async () => {
