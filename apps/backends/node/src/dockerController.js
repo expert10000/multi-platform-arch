@@ -21,7 +21,23 @@ export function deploymentPlan(host,backend){
  if(!Object.hasOwn(backendTargets,backend)||!(host==="web"||Object.hasOwn(hostPorts,host)))throw new Error("Unsupported deployment route");
  return {host,backend,backendUrl:backendTargets[backend],url:host==="web"?`http://127.0.0.1:${backendPorts[backend]}/web/`:`http://127.0.0.1:${hostPorts[host]}/`};
 }
-export function createDockerController({cwd,execute=exec}){
+const runtimeNames=Object.freeze({node:"node",spring:"spring-boot",python:"python",aspnet:"aspnet-core"});
+async function waitForHttp(url,expectedRuntime,request=fetch){
+ const deadline=Date.now()+30000;
+ do{
+  try{
+   const response=await request(url,{signal:AbortSignal.timeout(1500),redirect:"error"});
+   if(response.ok){
+    if(!expectedRuntime){await response.body?.cancel();return;}
+    const value=await response.json();
+    if(value.ok===true&&value.runtime===expectedRuntime)return;
+   }else{await response.body?.cancel();}
+  }catch{}
+  await new Promise(resolve=>setTimeout(resolve,500));
+ }while(Date.now()<deadline);
+ throw new Error("Readiness check failed: "+url);
+}
+export function createDockerController({cwd,execute=exec,wait=waitForHttp}){
  let active=false;
  return async (action,service,backend)=>{
   const plan=action==="launch"?deploymentPlan(service,backend):null;
@@ -32,8 +48,10 @@ export function createDockerController({cwd,execute=exec}){
    const opts={cwd,windowsHide:true,timeout:90000,maxBuffer:512*1024,shell:false};
    if(plan){
     await execute("docker",[...prefix,"up","-d","--no-build",plan.backend],opts);
+    await wait("http://127.0.0.1:"+backendPorts[plan.backend]+"/health",runtimeNames[plan.backend]);
     if(plan.host!=="web")await execute("docker",[...prefix,"up","-d","--no-build","--no-deps",plan.host],{...opts,env:{...process.env,DZONE_SELECTED_BACKEND:plan.backend,DZONE_SELECTED_BACKEND_URL:plan.backendUrl}});
-    return {...plan,requested:true};
+    await wait(plan.url);
+    return {...plan,requested:true,backendHealthy:true,httpReady:true,guiVerified:false};
    }
    const {stdout}=await execute("docker",args,opts);
    if(action==="status"){
