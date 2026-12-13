@@ -13,7 +13,7 @@ export function routeIssue(route){
 }
 export function mountDeploymentSelector(root,{onNative,api,request=fetch,confirmLaunch=message=>window.confirm(message),openWindow=()=>window.open("about:blank","_blank")}){
  if(!root)return;
- const route={environment:"docker",host:"uno",backend:"spring",storage:"shared"};
+ const route={environment:"native",host:"electron",backend:"spring",storage:"shared"};
  const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
  let busy=false,feedback="",launchUrl="";
  const label=(key)=>CHOICES[key].find(([id])=>id===route[key])[1];
