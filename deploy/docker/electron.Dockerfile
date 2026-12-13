@@ -7,6 +7,7 @@ COPY --chown=node:node packages/ ./packages/
 COPY --chown=node:node deploy/docker/start-electron-display.sh /usr/local/bin/start-electron-display
 RUN sed -i 's/\r$//' /usr/local/bin/start-electron-display && sh -n /usr/local/bin/start-electron-display
 RUN install -d -o root -g root -m 1777 /tmp/.X11-unix
+COPY deploy/docker/novnc-index.html /usr/share/novnc/index.html
 USER node
 RUN cd apps/hosts/electron && npm install --no-audit --no-fund
 ENV DISPLAY=:99
