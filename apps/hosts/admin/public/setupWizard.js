@@ -58,6 +58,9 @@ const PHASES = [
 export function evaluateTool(tool, status) {
   if (!status) return "unknown";
   if (["starting", "running"].includes(status.status)) return "installing";
+  if (tool.key === "electron" && status.qualification) {
+    return status.qualification.state === "ready" ? "ready" : status.qualification.state === "missing" ? "missing" : "failed";
+  }
   if (status.status === "failed") return "failed";
   if (tool.fields.length === 0) {
     // The existing MAUI runner reports process outcome, not a current
@@ -101,6 +104,9 @@ function detailsForTool(tool, result) {
   const lines = [];
   for (const key of tool.fields) {
     lines.push(`${key}: ${result?.[key] ?? "unknown"}`);
+  }
+  if (result?.qualification) {
+    lines.push(...result.qualification.steps.map(step => `${step.name}: ${step.ok ? "PASS" : "FAIL"} (${step.detail})`));
   }
   if (result?.status) lines.push(`installer: ${result.status}`);
   if (result?.exitCode !== undefined && result?.exitCode !== null) {
@@ -289,6 +295,10 @@ export function createSetupWizard({
     try {
       logAction("running", "Launch requested", runtime.name + (runtime.runtime ? "" : " → " + selectedBackend));
       const result = await api[runtime.launch](runtime.runtime ? undefined : selectedBackend);
+      if (!runtime.runtime && !["starting", "running"].includes(result?.status)) {
+        launchedHostRoute = null; confirmedHostRoute = null;
+        throw new Error(result?.error || "Host startup was not verified.");
+      }
       if (!runtime.runtime && ["starting", "running"].includes(result?.status)) {
         launchedHostRoute = { host: runtime.key, backend: selectedBackend };
         confirmedHostRoute = null;
