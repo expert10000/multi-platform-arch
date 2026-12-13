@@ -30,7 +30,16 @@ cat > "$HOME/.config/openbox/dzone-rc.xml" <<'XML'
 </openbox_config>
 XML
 openbox --config-file "$HOME/.config/openbox/dzone-rc.xml" & wm_pid=$!
-x11vnc -display "$DISPLAY" -localhost -nopw -forever -shared -nojpeg -rfbport 5900 & vnc_pid=$!
+x11vnc -display "$DISPLAY" -localhost -nopw -forever -shared -rfbport 5900 & vnc_pid=$!
+# Do not expose a working HTTP page until the actual VNC server responds.
+ready=false
+for i in $(seq 1 20); do
+  kill -0 "$vnc_pid" || { echo "ERROR: x11vnc exited before readiness" >&2; exit 1; }
+  if node -e 'const s=require("net").connect(5900,"127.0.0.1");s.setTimeout(1000);s.on("data",b=>{s.destroy();process.exit(b.toString().startsWith("RFB ")?0:1)});s.on("error",()=>process.exit(1));s.on("timeout",()=>process.exit(1))' >/dev/null 2>&1; then ready=true; break; fi
+  sleep .5
+done
+[ "$ready" = true ] || { echo "ERROR: VNC RFB handshake failed" >&2; exit 1; }
+echo "DZONE VNC ready (RFB handshake)"
 websockify --web=/usr/share/novnc 6080 127.0.0.1:5900 & web_pid=$!
 cd /app/apps/hosts/electron
 # no-new-privileges prevents the setuid helper from elevating.
