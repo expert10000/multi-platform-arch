@@ -277,12 +277,13 @@ def main() -> None:
         os.environ.get("DZONE_SHARED_SQLITE_PATH", str(REPO_ROOT / "data" / "platform.sqlite"))
     ) if storage_mode == "shared" else InMemoryPlatformRepository())
     handler.service = DocumentService(repository, Path(args.file_root))
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), handler)
+    host = os.environ.get("DZONE_HOST", "127.0.0.1")
+    server = ThreadingHTTPServer((host, args.port), handler)
     worker = JobWorker(repository)
     # Shared-mode processing is paused until job claims are atomic across languages.
     if storage_mode != "shared":
         worker.start()
-    print(json.dumps({"url": f"http://127.0.0.1:{server.server_port}", "runtime": "python"}), flush=True)
+    print(json.dumps({"url": f"http://{host}:{server.server_port}", "runtime": "python"}), flush=True)
     try:
         server.serve_forever()
     finally:
