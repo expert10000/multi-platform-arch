@@ -1000,7 +1000,7 @@ export function createSetupWizard({
           render();
         };
       } else {
-        label = "Run Document Demo (HTTP)";
+        label = selectedHost === "web" ? "Run Document Demo" : "Run Document Demo (HTTP)";
         hint = "Host manually confirmed. Demo verifies HTTP operations, not desktop interaction.";
         action = () => onRunBackendDemo(backend.key, selectedHost);
       }
@@ -1012,7 +1012,7 @@ export function createSetupWizard({
     }));
     actions.append(actionButton("Refresh checks", refresh,
       { secondary: true, disabled: busy }));
-    if (ready && label !== "Run Document Demo (HTTP)") {
+    if (ready && !label.startsWith("Run Document Demo")) {
       actions.append(actionButton("Run Demo", () =>
         onRunBackendDemo(backend.key, selectedHost)));
     }
@@ -1062,9 +1062,9 @@ export function createSetupWizard({
 
   function render() {
     // Capture the live DOM state synchronously before polling replaces it.
-    const previousOutput = root.querySelector(".compact-route-details");
+    const previousOutput = root.querySelector?.(".compact-route-details");
     if (previousOutput) compactOutputOpen = previousOutput.open;
-    const scrollPositions = Array.from(root.querySelectorAll(".compact-route-output"), node => ({top:node.scrollTop, left:node.scrollLeft}));
+    const scrollPositions = Array.from((root.querySelectorAll?.(".compact-route-output") ?? []), node => ({top:node.scrollTop, left:node.scrollLeft}));
     const selection = window.getSelection?.();
     if (compact && previousOutput && selection && !selection.isCollapsed && previousOutput.contains(selection.anchorNode)) return;
     root.replaceChildren();
