@@ -131,6 +131,7 @@ export function createSetupWizard({
   let confirmedHostRoute = null;
   let focusedTool = null;
   let advancedOpen = false;
+  let compactOutputOpen = null;
   let compact = false;
   let phase = 0;
   let busy = false;
@@ -986,6 +987,8 @@ export function createSetupWizard({
     section.append(main);
 
     const information = nodeElement("details", "compact-route-details");
+    const activeInstaller = [focusedTool, host?.prerequisite, backend.prerequisite].filter(Boolean).some(key => ["starting", "running", "failed"].includes(statuses[key]?.status));
+    information.open = compactOutputOpen ?? activeInstaller;
     information.append(nodeElement("summary", "",
       "Installation output and operation history"));
     const items = nodeElement("ol", "compact-route-history");
@@ -997,9 +1000,10 @@ export function createSetupWizard({
     const relevant = [focusedTool, host?.prerequisite, backend.prerequisite].filter(Boolean);
     for (const key of new Set(relevant)) {
       const result = statuses[key];
-      if (!result?.lastOutput) continue;
+      if (!result) continue;
       information.append(nodeElement("strong", "", key + " installer output"));
-      information.append(nodeElement("pre", "compact-route-output", result.lastOutput));
+      information.append(nodeElement("p", "wizard-meta", detailsForTool(SETUP_TOOLS.find(tool => tool.key === key), result)));
+      information.append(nodeElement("pre", "compact-route-output", result.lastOutput || "No output reported yet."));
       if (result.logPath) information.append(nodeElement("p", "wizard-note",
         "Full log: " + result.logPath));
     }
@@ -1009,8 +1013,18 @@ export function createSetupWizard({
   }
 
   function render() {
+    // Capture the live DOM state synchronously before polling replaces it.
+    const previousOutput = root.querySelector(".compact-route-details");
+    if (previousOutput) compactOutputOpen = previousOutput.open;
+    const scrollPositions = Array.from(root.querySelectorAll(".compact-route-output"), node => ({top:node.scrollTop, left:node.scrollLeft}));
     root.replaceChildren();
-    if (compact) { renderCompactSetup(); return; }
+    if (compact) {
+      renderCompactSetup();
+      root.querySelectorAll(".compact-route-output").forEach((node,index) => {
+        if (scrollPositions[index]) { node.scrollTop = scrollPositions[index].top; node.scrollLeft = scrollPositions[index].left; }
+      });
+      return;
+    }
     renderQuickStart();
     const header = nodeElement("div", "wizard-heading");
     const copy = nodeElement("div");
