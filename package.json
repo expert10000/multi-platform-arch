@@ -29,7 +29,8 @@
     "setup:host:maui": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-maui-workload.ps1",
     "test": "node --test tests/*.test.js",
     "check": "npm test",
-    "demo:platform": "node scripts/demo-shared-platform.js"
+    "demo:platform": "node scripts/demo-shared-platform.js",
+    "start:admin:desktop": "npm --prefix apps/hosts/electron run start:admin"
   },
   "engines": {
     "node": ">=20"
