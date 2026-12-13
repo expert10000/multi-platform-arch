@@ -1,5 +1,6 @@
 import { createServer as createHttpServer } from "node:http";
 import { spawn } from "node:child_process";
+import { createDockerController, services as dockerServices } from "./dockerController.js";
 import { createLocalManagementSecurity } from "./localManagementSecurity.js";
 import { existsSync } from "node:fs";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
@@ -139,6 +140,7 @@ export function createServer(
       : createPythonBackendController();
   const service = platform.services.documents;
   const localManagementSecurity = createLocalManagementSecurity();
+  const dockerControl = options.dockerControl ?? createDockerController({cwd:repoRoot});
 
   return createHttpServer(async (request, response) => {
     try {
@@ -159,6 +161,18 @@ export function createServer(
         if (method === "GET" && path === "/runtime/admin-session") {
           return sendJson(response, 200, { token: localManagementSecurity.token });
         }
+      }
+
+      if (path === "/runtime/docker/status" || path === "/runtime/docker/action") {
+        if (process.env.DZONE_ADMIN_MANAGED !== "1" && !options.dockerControl) {
+          return sendJson(response, 403, {error:"Docker control requires native managed Central Admin."});
+        }
+        const input = method === "GET" ? {action:"status"} : await readJson(request);
+        if(method === "POST" && (!["start","stop","restart","logs"].includes(input?.action) || !dockerServices.includes(input?.service))) {
+          return sendJson(response,400,{error:"Unsupported Docker action or service."});
+        }
+        try { return sendJson(response,200,await dockerControl(input.action,input.service)); }
+        catch(error) { return sendJson(response,503,{error:String(error.message).slice(0,1000)}); }
       }
 
       if (method === "OPTIONS") {
