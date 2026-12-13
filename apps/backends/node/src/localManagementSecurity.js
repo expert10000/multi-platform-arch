@@ -3,6 +3,8 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 // Local process-control endpoints are deliberately separate from the public document API.
 // Do not extend this list with arbitrary shell commands or user-supplied script paths.
 const runtimeMethods = new Map([
+  ["/runtime/docker/status", new Set(["GET"])],
+  ["/runtime/docker/action", new Set(["POST"])],
   ["/runtime/admin-session", new Set(["GET"])],
   ["/runtime/hosts/electron/open", new Set(["POST"])],
   ["/runtime/hosts/electron/close", new Set(["POST"])],
