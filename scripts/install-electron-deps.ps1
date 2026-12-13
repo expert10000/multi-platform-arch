@@ -1,63 +1,72 @@
 [CmdletBinding()]
-param(
-  [switch]$CheckOnly
-)
-
+param([switch]$CheckOnly)
 $ErrorActionPreference = "Stop"
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$hostRoot = Join-Path $repoRoot "apps/hosts/electron"
+$electronRoot = Join-Path $hostRoot "node_modules/electron"
+$exe = Join-Path $electronRoot "dist/electron.exe"
+$pathFile = Join-Path $electronRoot "path.txt"
 
-function Test-Command($Name) {
-  $null -ne (Get-Command $Name -ErrorAction SilentlyContinue)
-}
-
-function Find-RepoRoot {
-  $current = (Get-Location).Path
-  while ($current) {
-    if ((Test-Path (Join-Path $current "package.json")) -and (Test-Path (Join-Path $current "apps/hosts/electron/package.json"))) {
-      return $current
-    }
-    $parent = Split-Path -Parent $current
-    if ($parent -eq $current) {
-      break
-    }
-    $current = $parent
-  }
-  return (Get-Location).Path
-}
-
-function Get-ElectronState($RepoRoot) {
-  $electronRoot = Join-Path $RepoRoot "apps/hosts/electron/node_modules/electron"
-  if ((Test-Path (Join-Path $electronRoot "path.txt") -PathType Leaf) -and (Test-Path (Join-Path $electronRoot "dist/electron.exe") -PathType Leaf)) {
-    return "installed"
-  }
+function Get-ElectronState {
+  if ((Test-Path $exe -PathType Leaf) -and (Test-Path $pathFile -PathType Leaf) -and
+      ((Get-Content -LiteralPath $pathFile -Raw).Trim() -eq "electron.exe")) { return "installed" }
   return "missing"
 }
-
-$repoRoot = Find-RepoRoot
-$state = Get-ElectronState $repoRoot
 Write-Output "[electron] Checking Electron dependencies"
-Write-Output "ElectronDependencies: $state"
+Write-Output "ElectronDependencies: $(Get-ElectronState)"
+if ($CheckOnly) { exit 0 }
 
-if ($CheckOnly) {
-  exit 0
-}
-
-if ($state -ne "installed") {
-  if (-not (Test-Command "npm")) {
-    throw "npm is required to install Electron dependencies."
-  }
-  Write-Output "[electron] Installing Electron host dependencies"
-  $hostRoot = Join-Path $repoRoot "apps/hosts/electron"
-  $electronRoot = Join-Path $hostRoot "node_modules/electron"
-  if (Test-Path $electronRoot) { Remove-Item -LiteralPath $electronRoot -Recurse -Force }
+$local = Join-Path $repoRoot ".local"
+$cache = Join-Path $local "cache/electron"
+$temp = Join-Path $local "temp"
+$npmCache = Join-Path $local "cache/npm"
+foreach ($folder in @($cache,$temp,$npmCache)) { New-Item -ItemType Directory -Force -Path $folder | Out-Null }
+$env:npm_config_cache = $npmCache
+$env:electron_config_cache = $cache
+$env:TEMP = $temp
+$env:TMP = $temp
+Remove-Item Env:ELECTRON_SKIP_BINARY_DOWNLOAD -ErrorAction SilentlyContinue
+if ((Get-ElectronState) -ne "installed") {
+  if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { throw "npm is required." }
+  Write-Output "[electron] Installing dependencies using repository-local cache"
   npm --prefix $hostRoot install --ignore-scripts=false --foreground-scripts
-  if ($LASTEXITCODE -ne 0) {
-    throw "Electron dependency install failed."
+  $npmExit = $LASTEXITCODE
+  if ($npmExit -ne 0) { throw "npm install failed ($npmExit). See installation output." }
+  if ((Get-ElectronState) -ne "installed") {
+    Write-Output "[electron] Recovering missing binary using verified release archive"
+    $package = Get-Content -LiteralPath (Join-Path $electronRoot "package.json") -Raw | ConvertFrom-Json
+    $version = [string]$package.version
+    if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Unexpected Electron version: $version" }
+    $arch = (& node -p "process.arch").Trim()
+    if ($LASTEXITCODE -ne 0 -or $arch -notin @("x64","arm64","ia32")) { throw "Unsupported Electron architecture." }
+    $asset = "electron-v$version-win32-$arch.zip"
+    $base = "https://github.com/electron/electron/releases/download/v$version"
+    $zip = Join-Path $cache $asset
+    $checksums = Join-Path $cache "SHASUMS256-v$version.txt"
+    Invoke-WebRequest -UseBasicParsing -Uri "$base/SHASUMS256.txt" -OutFile $checksums
+    $pattern = '^([a-fA-F0-9]{64})\s+\*?' + [regex]::Escape($asset) + '$'
+    $line = Get-Content -LiteralPath $checksums | Where-Object { $_ -match $pattern } | Select-Object -First 1
+    if (-not $line -or $line -notmatch $pattern) { throw "Release checksum missing for $asset" }
+    $expected = $Matches[1]
+    if (-not (Test-Path $zip) -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) {
+      Invoke-WebRequest -UseBasicParsing -Uri "$base/$asset" -OutFile $zip
+    }
+    if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw "Electron archive checksum mismatch." }
+    $stage = Join-Path $temp ("electron-" + [guid]::NewGuid().ToString("N"))
+    try {
+      Expand-Archive -LiteralPath $zip -DestinationPath $stage
+      if (-not (Test-Path (Join-Path $stage "electron.exe") -PathType Leaf)) { throw "Extracted archive missing electron.exe." }
+      $dist = Join-Path $electronRoot "dist"
+      if (Test-Path $dist) { Remove-Item -LiteralPath $dist -Recurse -Force }
+      Move-Item -LiteralPath $stage -Destination $dist
+      Set-Content -LiteralPath $pathFile -Value "electron.exe" -Encoding ASCII -NoNewline
+    } finally {
+      if (Test-Path $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+    }
   }
 }
-
-Write-Output "[electron] Final dependency state"
-Write-Output "ElectronDependencies: $(Get-ElectronState $repoRoot)"
-if ((Get-ElectronState $repoRoot) -ne "installed") { throw "Electron executable or path.txt missing after installation." }
-$exe = Join-Path $repoRoot "apps/hosts/electron/node_modules/electron/dist/electron.exe"
+if ((Get-ElectronState) -ne "installed") { throw "Electron executable or path.txt missing after installation." }
 & $exe --version
 if ($LASTEXITCODE -ne 0) { throw "Electron executable version check failed." }
+Write-Output "[electron] Verified executable: $exe"
+Write-Output "ElectronDependencies: installed"
