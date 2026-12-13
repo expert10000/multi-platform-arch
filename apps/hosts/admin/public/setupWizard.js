@@ -129,6 +129,7 @@ export function createSetupWizard({
   let selectedHost = "web";
   let launchedHostRoute = null;
   let confirmedHostRoute = null;
+  let electronProcess = null;
   let focusedTool = null;
   let advancedOpen = false;
   let compactOutputOpen = null;
@@ -166,6 +167,10 @@ export function createSetupWizard({
     storage = api.getStorageMode
       ? await api.getStorageMode().catch(() => null)
       : null;
+    electronProcess = api.getElectronHostStatus ? await api.getElectronHostStatus().catch(()=>null) : null;
+    if (launchedHostRoute?.host === "electron" && electronProcess?.state !== "running") {
+      launchedHostRoute=null; confirmedHostRoute=null;
+    }
     const previousStatuses = statuses;
     statuses = Object.fromEntries(SETUP_TOOLS.map((tool, i) => [tool.key, values[i]]));
     for (const tool of SETUP_TOOLS) {
@@ -924,6 +929,29 @@ export function createSetupWizard({
       summary.append(item);
     }
     section.append(summary);
+    if(selectedHost==="electron"){
+      const lifecycle=nodeElement("div","compact-route-action");
+      lifecycle.append(nodeElement("strong","","Electron process · "+(electronProcess?.state||"unknown")));
+      lifecycle.append(nodeElement("p","wizard-note","Process observation is separate from window and connection confirmation."));
+      if(electronProcess?.error)lifecycle.append(nodeElement("p","wizard-error",electronProcess.error));
+      const controls=nodeElement("div","compact-route-buttons");
+      async function maintain(reinstall){
+        if(!window.confirm((reinstall?"Reinstall":"Remove")+" Electron dependencies? Close all Electron windows first. Source and documents are retained."))return;
+        busy=true;render();
+        try{await api.removeElectronDependencies();launchedHostRoute=null;confirmedHostRoute=null;await readStatus();}
+        catch(e){lastError=e.message;return;}
+        finally{busy=false;render();}
+        if(reinstall)await install(SETUP_TOOLS.find(t=>t.key==="electron"));
+      }
+      const removable=electronProcess?.state==="stopped"&&!["starting","running"].includes(statuses.electron?.status);
+      if(api.removeElectronDependencies){
+        controls.append(actionButton("Uninstall dependencies",()=>maintain(false),{secondary:true,disabled:busy||!removable}));
+        controls.append(actionButton("Reinstall Electron",()=>maintain(true),{secondary:true,disabled:busy||!removable}));
+      }
+      controls.append(actionButton("Close managed Electron",async()=>{if(!window.confirm("Close Electron? Save edits first."))return;busy=true;try{await api.closeElectronHost();await readStatus();}catch(e){lastError=e.message;}finally{busy=false;render();}},{secondary:true,disabled:busy||!electronProcess?.managed}));
+      controls.append(actionButton("Run API demo (no desktop required)",()=>onRunBackendDemo(backend.key,"web"),{secondary:true,disabled:busy||!backendRunning}));
+      lifecycle.append(controls);section.append(lifecycle);
+    }
 
     const main = nodeElement("div", "compact-route-action");
     main.append(nodeElement("span", "compact-route-kicker", "NEXT ACTION"));
@@ -971,8 +999,8 @@ export function createSetupWizard({
           render();
         };
       } else {
-        label = "Run Document Demo";
-        hint = "Ready: choose Reuse, New or Temporary and verify document operations.";
+        label = "Run Document Demo (HTTP)";
+        hint = "Host manually confirmed. Demo verifies HTTP operations, not desktop interaction.";
         action = () => onRunBackendDemo(backend.key, selectedHost);
       }
     }
@@ -983,7 +1011,7 @@ export function createSetupWizard({
     }));
     actions.append(actionButton("Refresh checks", refresh,
       { secondary: true, disabled: busy }));
-    if (ready && label !== "Run Document Demo") {
+    if (ready && label !== "Run Document Demo (HTTP)") {
       actions.append(actionButton("Run Demo", () =>
         onRunBackendDemo(backend.key, selectedHost)));
     }
