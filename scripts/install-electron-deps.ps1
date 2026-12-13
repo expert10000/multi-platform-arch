@@ -12,7 +12,12 @@ $requiredSource = @("package.json","main.cjs","preload.cjs","renderer/index.html
 $missingSource = @($requiredSource | Where-Object { -not (Test-Path (Join-Path $hostRoot $_) -PathType Leaf) })
 if ($missingSource.Count -gt 0) {
   Write-Output "ElectronDependencies: source-missing"
-  throw "Electron application source missing: $($missingSource -join ', '). Restore tracked files from the repository before installing dependencies. Suggested command: git restore --source=HEAD -- apps/hosts/electron"
+  if ($CheckOnly) { exit 0 }
+  Write-Output "[electron] Restoring missing tracked application files from local HEAD"
+  & node (Join-Path $PSScriptRoot "restore-electron-source.mjs")
+  if ($LASTEXITCODE -ne 0) { throw "Electron source recovery failed. See preceding diagnostics." }
+  $missingSource = @($requiredSource | Where-Object { -not (Test-Path (Join-Path $hostRoot $_) -PathType Leaf) })
+  if ($missingSource.Count -gt 0) { throw "Source recovery incomplete: $($missingSource -join ', ')" }
 }
 
 function Get-ElectronState {
