@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { createDockerController, services as dockerServices, deploymentPlan } from "./dockerController.js";
 import { createLocalManagementSecurity } from "./localManagementSecurity.js";
 import { existsSync } from "node:fs";
-import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, writeFile, rm, lstat } from "node:fs/promises";
 import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createPlatform, NotFoundError, ValidationError } from "../../../../packages/platform/src/index.js";
@@ -130,6 +130,7 @@ export function createServer(
     logPath: defaultElectronDepsSetupLog,
     checks: { electronDependencies: electronDependenciesState }
   });
+  let electronMutation = false;
   const electronDepsSetup = setupElectronDependencies ?? defaultElectronDepsSetupRunner;
   const electronDepsSetupStatus = getElectronDependenciesStatus ?? (async () => {
     const result = await defaultElectronDepsSetupRunner.status();
@@ -198,7 +199,11 @@ export function createServer(
         return sendJson(response, 200, { ok: true, runtime: "node" });
       }
 
+      if (method === "GET" && path === "/runtime/hosts/electron/status") {
+        return sendJson(response, 200, electronHostController.getStatus?.() ?? {state:"unknown",managed:false});
+      }
       if (method === "POST" && path === "/runtime/hosts/electron/open") {
+        if(electronMutation) return sendJson(response,409,{error:"Electron maintenance in progress."});
         return sendJson(response, 202, await electronHostController.launchElectronHost({ backendUrl: selectedDocumentBackendUrl(await readJson(request), requestBaseUrl(request)) }));
       }
 
@@ -286,8 +291,30 @@ export function createServer(
         return sendJson(response, 200, await dotnetSetupStatus());
       }
 
+      if (method === "POST" && path === "/runtime/setup/electron-deps/remove") {
+        if (!getStorageMode().managed) return sendJson(response,403,{error:"Use managed native Central Admin."});
+        if(electronMutation) return sendJson(response,409,{error:"Electron maintenance in progress."});
+        electronMutation=true;
+        try {
+          const status=await electronDepsSetupStatus();
+          const host=electronHostController.getStatus?.();
+          if(["starting","running"].includes(status.status)||!host||host.state!=="stopped") return sendJson(response,409,{error:"Close Electron and finish installation before removing dependencies."});
+          const target=join(electronHostRoot,"node_modules");
+          for(const directory of [join(repoRoot,"apps"),join(repoRoot,"apps","hosts"),electronHostRoot,target]){
+            const info=await lstat(directory).catch(error=>{if(error.code==="ENOENT")return null;throw error;});
+            if(info&&(!info.isDirectory()||info.isSymbolicLink()))return sendJson(response,409,{error:"Unsafe dependency directory."});
+          }
+          await rm(target,{recursive:true,force:true});
+          electronProbe=null; electronProbeAt=0;
+          await appendLog(defaultElectronDepsSetupLog,"\\n[electron] Dependencies removed; source and document data retained.\\n".replaceAll("\\n","\n"));
+          return sendJson(response,200,{status:"removed"});
+        } finally {electronMutation=false;}
+      }
       if (method === "POST" && path === "/runtime/setup/electron-deps") {
-        return sendJson(response, 202, await electronDepsSetup());
+        if(electronMutation) return sendJson(response,409,{error:"Electron maintenance in progress."});
+        electronMutation=true;
+        try {return sendJson(response, 202, await electronDepsSetup());}
+        finally {electronMutation=false;}
       }
 
       if (method === "GET" && path === "/runtime/setup/electron-deps") {
@@ -432,8 +459,11 @@ export function createElectronHostController({
   stopProcess = stopChildProcess
 } = {}) {
   let hostProcess = null;
+  let lastError = null;
+  let targetBackend = null;
 
   return {
+    getStatus() { return {state:isProcessRunning(hostProcess)?"running":lastError?"failed":"stopped",managed:Boolean(isProcessRunning(hostProcess)),backendUrl:targetBackend,error:lastError,guiVerified:false}; },
     async launchElectronHost({ backendUrl }) {
       const command = electronLaunchCommand(hostRoot, fileExists);
 
@@ -443,9 +473,12 @@ export function createElectronHostController({
       }
       hostProcess = null;
 
+      lastError=null; targetBackend=backendUrl;
       hostProcess = spawnElectronHost(command, hostRoot, backendUrl, spawnProcess);
-      hostProcess.once?.("exit", () => {
-        hostProcess = null;
+      const child=hostProcess;
+      child.once?.("error", error=>{if(hostProcess===child){lastError=error.message;hostProcess=null;}});
+      child.once?.("exit", (code) => {
+        if(hostProcess===child){hostProcess=null;if(code)lastError="Electron exited with code "+code;}
       });
       hostProcess.unref();
 
@@ -454,12 +487,11 @@ export function createElectronHostController({
 
     async closeElectronHost({ backendUrl }) {
       if (!isProcessRunning(hostProcess)) {
-        hostProcess = null;
+        hostProcess = null; lastError=null;
         return { host: "electron", status: "stopped", backendUrl };
       }
 
       const processToStop = hostProcess;
-      hostProcess = null;
       stopProcess(processToStop, spawnProcess);
       return { host: "electron", status: "stopping", backendUrl };
     }
