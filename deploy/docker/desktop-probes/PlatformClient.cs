@@ -12,7 +12,7 @@ public sealed record Snapshot(string Runtime,Workspace[] Workspaces,Doc[] Docume
 public sealed class PlatformClient {
  readonly HttpClient http=new(){Timeout=TimeSpan.FromSeconds(15)};
  readonly JsonSerializerOptions json=new(JsonSerializerDefaults.Web);
- public string BaseUrl {get;set;}="http://node:3400";
+ public string BaseUrl {get;set;}=Environment.GetEnvironmentVariable("DZONE_BACKEND_URL")??"http://node:3400";
  async Task<T> Request<T>(HttpMethod method,string route,object? body=null) {
   using var request=new HttpRequestMessage(method,BaseUrl+route);
   if(body!=null) request.Content=new StringContent(JsonSerializer.Serialize(body,json),Encoding.UTF8,"application/json");
