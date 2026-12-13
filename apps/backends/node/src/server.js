@@ -866,11 +866,12 @@ export function createToolSetupRunner({
     setupProcess = null;
 
     await mkdir(dirname(logPath), { recursive: true });
-    await appendLog(logPath, `\n[${host}] Setup requested at ${now().toISOString()}\n`);
+    const startedAt = now().toISOString();
+    await appendLog(logPath, `\n[${host}] Setup requested at ${startedAt}\n`);
     state = {
       ...state,
       status: "starting",
-      startedAt: now().toISOString(),
+      startedAt,
       finishedAt: null,
       exitCode: null,
       signal: null,
@@ -910,7 +911,12 @@ export function createToolSetupRunner({
       Object.entries(checks).map(async ([key, check]) => [key, await check()])
     );
     const checkState = Object.fromEntries(checkEntries);
-    const lastOutput = await readLogTail(logPath);
+    // The append-only file is historical evidence. Show only this session's attempt.
+    const lastOutput = state.startedAt ? await readFile(logPath, "utf8").then(content => {
+      const marker = `[${host}] Setup requested at ${state.startedAt}`;
+      const offset = content.lastIndexOf(marker);
+      return offset < 0 ? state.lastOutput : content.slice(offset).trim();
+    }).catch(() => state.lastOutput) : "";
     const ready = checkEntries.length > 0 && checkEntries.every(([, value]) => value === "installed");
     const status = statusOverride ?? (running ? "running" : ready ? "completed" : state.status === "completed" ? "failed" : state.status);
     state = {
