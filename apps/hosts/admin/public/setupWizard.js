@@ -133,6 +133,7 @@ export function createSetupWizard({
   let focusedTool = null;
   let advancedOpen = false;
   let compactOutputOpen = null;
+  let outputPaused = false;
   let compact = false;
   let phase = 0;
   let busy = false;
@@ -201,7 +202,7 @@ export function createSetupWizard({
   }
 
   async function refresh() {
-    if (busy) return;
+    if (busy || (compact && outputPaused)) return;
     if (refreshRequest) return refreshRequest;
     refreshRequest = readStatus()
       .then(() => update())
@@ -1028,7 +1029,22 @@ export function createSetupWizard({
       items.append(nodeElement("li", "",
         entry.at + " · " + entry.message + (entry.detail ? " — " + entry.detail : "")));
     }
-    information.append(items);
+    const tools = nodeElement("div","compact-route-buttons");
+    const feedback = nodeElement("span","wizard-meta","");
+    const snapshot = () => Array.from(information.querySelectorAll("pre")).map(n=>n.textContent).join("\n\n");
+    tools.append(actionButton(outputPaused ? "Resume live refresh" : "Pause live refresh",()=>{
+      outputPaused=!outputPaused;render();if(!outputPaused)refresh();
+    },{secondary:true}));
+    tools.append(actionButton("Copy output",async()=>{
+      const text=snapshot();
+      try {await navigator.clipboard.writeText(text);feedback.textContent="Output copied.";}
+      catch {outputPaused=true;const pre=information.querySelector("pre");if(pre){const range=document.createRange();range.selectNodeContents(pre);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);}feedback.textContent="Refresh paused. Press Ctrl+C to copy selected output.";}
+    },{secondary:true}));
+    tools.append(actionButton("Save output",()=>{
+      const url=URL.createObjectURL(new Blob([snapshot()],{type:"text/plain;charset=utf-8"}));
+      const link=document.createElement("a");link.href=url;link.download="installer-output.txt";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    },{secondary:true}));
+    information.append(tools,feedback,items);
     const relevant = [focusedTool, host?.prerequisite, backend.prerequisite].filter(Boolean);
     for (const key of new Set(relevant)) {
       const result = statuses[key];
@@ -1049,6 +1065,8 @@ export function createSetupWizard({
     const previousOutput = root.querySelector(".compact-route-details");
     if (previousOutput) compactOutputOpen = previousOutput.open;
     const scrollPositions = Array.from(root.querySelectorAll(".compact-route-output"), node => ({top:node.scrollTop, left:node.scrollLeft}));
+    const selection = window.getSelection?.();
+    if (compact && previousOutput && selection && !selection.isCollapsed && previousOutput.contains(selection.anchorNode)) return;
     root.replaceChildren();
     if (compact) {
       renderCompactSetup();
@@ -1103,7 +1121,7 @@ export function createSetupWizard({
   return {
     refresh, render, currentStep: () => phase,
     selection: () => ({ host: selectedHost, backend: selectedBackend }),
-    setCompact: (value) => { compact = Boolean(value); render(); },
+    setCompact: (value) => { compact = Boolean(value); if(!compact)outputPaused=false; render(); },
     storageMode: () => storage?.mode ?? "unknown",
     selectTarget: ({ host, backend } = {}) => {
       if (host !== undefined) {
