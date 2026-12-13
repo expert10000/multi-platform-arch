@@ -14,14 +14,28 @@ export function dockerArgs(action,service){
  default:throw new Error("Unknown Docker action");
  }
 }
+export const backendTargets=Object.freeze({node:"http://node:3400",spring:"http://spring:3200",python:"http://python:3100",aspnet:"http://aspnet:3300"});
+export const backendPorts=Object.freeze({node:13400,spring:13200,python:13100,aspnet:13300});
+export const hostPorts=Object.freeze({electron:16081,maui:16082,uno:16084,"uno-wasm":16083});
+export function deploymentPlan(host,backend){
+ if(!Object.hasOwn(backendTargets,backend)||!(host==="web"||Object.hasOwn(hostPorts,host)))throw new Error("Unsupported deployment route");
+ return {host,backend,backendUrl:backendTargets[backend],url:host==="web"?`http://127.0.0.1:${backendPorts[backend]}/web/`:`http://127.0.0.1:${hostPorts[host]}/`};
+}
 export function createDockerController({cwd,execute=exec}){
  let active=false;
- return async (action,service)=>{
-  const args=dockerArgs(action,service);
+ return async (action,service,backend)=>{
+  const plan=action==="launch"?deploymentPlan(service,backend):null;
+  const args=plan?null:dockerArgs(action,service);
   if(active)throw new Error("Docker operation already in progress");
   active=true;
   try{
-   const {stdout}=await execute("docker",args,{cwd,windowsHide:true,timeout:90000,maxBuffer:512*1024,shell:false});
+   const opts={cwd,windowsHide:true,timeout:90000,maxBuffer:512*1024,shell:false};
+   if(plan){
+    await execute("docker",[...prefix,"up","-d","--no-build",plan.backend],opts);
+    if(plan.host!=="web")await execute("docker",[...prefix,"up","-d","--no-build","--no-deps",plan.host],{...opts,env:{...process.env,DZONE_SELECTED_BACKEND:plan.backend,DZONE_SELECTED_BACKEND_URL:plan.backendUrl}});
+    return {...plan,requested:true};
+   }
+   const {stdout}=await execute("docker",args,opts);
    if(action==="status"){
     const raw=stdout.trim();
     const rows=raw.startsWith("[")?JSON.parse(raw):raw.split(/\r?\n/).filter(Boolean).map(line=>JSON.parse(line));
