@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param([switch]$CheckOnly)
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $hostRoot = Join-Path $repoRoot "apps/hosts/electron"
 $electronRoot = Join-Path $hostRoot "node_modules/electron"
@@ -43,18 +44,25 @@ if ((Get-ElectronState) -ne "installed") {
     $base = "https://github.com/electron/electron/releases/download/v$version"
     $zip = Join-Path $cache $asset
     $checksums = Join-Path $cache "SHASUMS256-v$version.txt"
-    Invoke-WebRequest -UseBasicParsing -Uri "$base/SHASUMS256.txt" -OutFile $checksums
+    Write-Output "[electron] Downloading official checksums for v$version"
+    Invoke-WebRequest -UseBasicParsing -TimeoutSec 60 -Uri "$base/SHASUMS256.txt" -OutFile $checksums
+    Write-Output "[electron] Checksum manifest downloaded"
     $pattern = '^([a-fA-F0-9]{64})\s+\*?' + [regex]::Escape($asset) + '$'
     $line = Get-Content -LiteralPath $checksums | Where-Object { $_ -match $pattern } | Select-Object -First 1
     if (-not $line -or $line -notmatch $pattern) { throw "Release checksum missing for $asset" }
     $expected = $Matches[1]
     if (-not (Test-Path $zip) -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) {
-      Invoke-WebRequest -UseBasicParsing -Uri "$base/$asset" -OutFile $zip
+      Write-Output "[electron] Downloading $asset (timeout 600 seconds)"
+      Invoke-WebRequest -UseBasicParsing -TimeoutSec 600 -Uri "$base/$asset" -OutFile $zip
+      Write-Output "[electron] Download complete: $((Get-Item -LiteralPath $zip).Length) bytes"
     }
+    Write-Output "[electron] Verifying SHA-256 of $asset"
     if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw "Electron archive checksum mismatch." }
     $stage = Join-Path $temp ("electron-" + [guid]::NewGuid().ToString("N"))
     try {
+      Write-Output "[electron] Extracting verified archive to $stage"
       Expand-Archive -LiteralPath $zip -DestinationPath $stage
+      Write-Output "[electron] Extraction complete"
       if (-not (Test-Path (Join-Path $stage "electron.exe") -PathType Leaf)) { throw "Extracted archive missing electron.exe." }
       $dist = Join-Path $electronRoot "dist"
       if (Test-Path $dist) { Remove-Item -LiteralPath $dist -Recurse -Force }
@@ -66,6 +74,7 @@ if ((Get-ElectronState) -ne "installed") {
   }
 }
 if ((Get-ElectronState) -ne "installed") { throw "Electron executable or path.txt missing after installation." }
+Write-Output "[electron] Checking executable version"
 & $exe --version
 if ($LASTEXITCODE -ne 0) { throw "Electron executable version check failed." }
 Write-Output "[electron] Verified executable: $exe"
