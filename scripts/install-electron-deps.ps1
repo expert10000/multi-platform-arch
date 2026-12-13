@@ -87,11 +87,7 @@ if ((Get-ElectronState) -ne "installed") {
 }
 if ((Get-ElectronState) -ne "installed") { throw "Electron executable or path.txt missing after installation." }
 Write-Output "[electron] Checking executable version"
-$expectedVersion = (Get-Content -LiteralPath (Join-Path $electronRoot "package.json") -Raw | ConvertFrom-Json).version
-# Invoke the same bounded executable probe as Central Admin, with an explicit
-# Electron version query. Avoid PowerShell GUI executable exit-code ambiguity.
-$probe = 'const {execFileSync}=require("node:child_process");const output=execFileSync(process.argv[1],["-p","process.versions.electron"],{timeout:8000,windowsHide:true,encoding:"utf8",env:{...process.env,ELECTRON_RUN_AS_NODE:"1"}}).trim();console.log(output);if(output!==process.argv[2])process.exitCode=1;'
-node -e $probe $exe $expectedVersion
-if ($LASTEXITCODE -ne 0) { throw "Electron executable version check failed (expected $expectedVersion)." }
+& node (Join-Path $PSScriptRoot "verify-electron.mjs")
+if ($LASTEXITCODE -ne 0) { throw "Electron executable qualification failed. See preceding checks." }
 Write-Output "[electron] Verified executable: $exe"
 Write-Output "ElectronDependencies: installed"
