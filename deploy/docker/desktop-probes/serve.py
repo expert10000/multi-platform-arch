@@ -1,5 +1,8 @@
 import http.server,sys,urllib.request,urllib.parse,urllib.error,os,re
 os.chdir(sys.argv[1])
+UPSTREAMS={"node":"http://node:3400","spring":"http://spring:3200","python":"http://python:3100","aspnet":"http://aspnet:3300"}
+SELECTED=os.environ.get("DZONE_SELECTED_BACKEND","node")
+if SELECTED not in UPSTREAMS: raise ValueError("Unsupported selected backend")
 class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.startswith("/api/"): self.proxy("GET")
@@ -12,7 +15,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_error(403); return
         if method!="GET" and self.headers.get("Origin") not in ("http://127.0.0.1:16083","http://localhost:16083"):
             self.send_error(403); return
-        for prefix,upstream in (("/api/node","http://node:3400"),("/api/spring","http://spring:3200")):
+        for prefix,upstream in [("/api/"+key,url) for key,url in UPSTREAMS.items()]+[("/api/selected",UPSTREAMS[SELECTED])]:
             if self.path.startswith(prefix+"/"):
                 route=self.path[len(prefix):]
                 path=urllib.parse.urlsplit(route).path
