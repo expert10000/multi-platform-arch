@@ -38,6 +38,15 @@ cat > "$HOME/.config/openbox/dzone-rc.xml" <<'XML'
 </openbox_config>
 XML
 openbox --config-file "$HOME/.config/openbox/dzone-rc.xml" & wm=$!
-x11vnc -display "$DISPLAY" -localhost -nopw -forever -shared -nojpeg -rfbport 5900 & vnc=$!
+x11vnc -display "$DISPLAY" -localhost -nopw -forever -shared -rfbport 5900 & vnc=$!
+# Do not expose a working HTTP page until the actual VNC server responds.
+ready=false
+for i in $(seq 1 20); do
+  kill -0 "$vnc" || { echo "ERROR: x11vnc exited before readiness" >&2; exit 1; }
+  if python3 -c 'import socket; s=socket.create_connection(("127.0.0.1",5900),1); s.settimeout(1); assert s.recv(12).startswith(b"RFB "); s.close()' >/dev/null 2>&1; then ready=true; break; fi
+  sleep .5
+done
+[ "$ready" = true ] || { echo "ERROR: VNC RFB handshake failed" >&2; exit 1; }
+echo "DZONE VNC ready (RFB handshake)"
 websockify --web=/usr/share/novnc 6080 127.0.0.1:5900 & web=$!
 dotnet "$dll"
