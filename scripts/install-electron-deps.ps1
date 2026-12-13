@@ -26,7 +26,7 @@ function Find-RepoRoot {
 
 function Get-ElectronState($RepoRoot) {
   $electronRoot = Join-Path $RepoRoot "apps/hosts/electron/node_modules/electron"
-  if (Test-Path $electronRoot) {
+  if ((Test-Path (Join-Path $electronRoot "path.txt") -PathType Leaf) -and (Test-Path (Join-Path $electronRoot "dist/electron.exe") -PathType Leaf)) {
     return "installed"
   }
   return "missing"
@@ -46,7 +46,10 @@ if ($state -ne "installed") {
     throw "npm is required to install Electron dependencies."
   }
   Write-Output "[electron] Installing Electron host dependencies"
-  npm --prefix (Join-Path $repoRoot "apps/hosts/electron") install
+  $hostRoot = Join-Path $repoRoot "apps/hosts/electron"
+  $electronRoot = Join-Path $hostRoot "node_modules/electron"
+  if (Test-Path $electronRoot) { Remove-Item -LiteralPath $electronRoot -Recurse -Force }
+  npm --prefix $hostRoot install --ignore-scripts=false --foreground-scripts
   if ($LASTEXITCODE -ne 0) {
     throw "Electron dependency install failed."
   }
@@ -54,3 +57,7 @@ if ($state -ne "installed") {
 
 Write-Output "[electron] Final dependency state"
 Write-Output "ElectronDependencies: $(Get-ElectronState $repoRoot)"
+if ((Get-ElectronState $repoRoot) -ne "installed") { throw "Electron executable or path.txt missing after installation." }
+$exe = Join-Path $repoRoot "apps/hosts/electron/node_modules/electron/dist/electron.exe"
+& $exe --version
+if ($LASTEXITCODE -ne 0) { throw "Electron executable version check failed." }
