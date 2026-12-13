@@ -139,6 +139,8 @@ export function createPlatformApi({ baseUrl = "" } = {}) {
       });
     },
 
+    getElectronHostStatus() { return request(baseUrl, "/runtime/hosts/electron/status"); },
+    removeElectronDependencies() { return request(baseUrl, "/runtime/setup/electron-deps/remove", {method:"POST"}); },
     closeElectronHost() {
       return request(baseUrl, "/runtime/hosts/electron/close", {
         method: "POST"
