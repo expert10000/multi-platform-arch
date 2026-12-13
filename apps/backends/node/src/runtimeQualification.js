@@ -11,6 +11,9 @@ export async function qualifyElectron(hostRoot,{platform=process.platform,exists
  const steps=[];
  const record=(name,ok,detail)=>steps.push({name,ok,detail});
  const finish=(state)=>({state,steps,executable});
+ const missingSource=["package.json","main.cjs","preload.cjs","renderer/index.html"].filter(file=>!exists(join(hostRoot,file)));
+ record("Application source",missingSource.length===0,missingSource.length?"Missing: "+missingSource.join(", ")+". Restore tracked Electron source from Git.":"Required host source files present");
+ if(missingSource.length)return finish("source-missing");
  const found=exists(join(root,"package.json"));
  record("Package",found,"Electron package metadata");
  if(!found)return finish("missing");
