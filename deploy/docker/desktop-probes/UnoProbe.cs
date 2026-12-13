@@ -26,9 +26,11 @@ public sealed class UnoProbe : StackPanel {
   var actions=new StackPanel{Orientation=Orientation.Horizontal,Spacing=10};
   actions.Children.Add(Action("Node.js",async()=>{api.BaseUrl=OperatingSystem.IsBrowser()?"http://127.0.0.1:16083/api/node":"http://node:3400";await Load();}));
   actions.Children.Add(Action("Spring Boot",async()=>{api.BaseUrl=OperatingSystem.IsBrowser()?"http://127.0.0.1:16083/api/spring":"http://spring:3200";await Load();}));
+  actions.Children.Add(Action("Python",async()=>{api.BaseUrl=OperatingSystem.IsBrowser()?"http://127.0.0.1:16083/api/python":"http://python:3100";await Load();}));
+  actions.Children.Add(Action("ASP.NET Core",async()=>{api.BaseUrl=OperatingSystem.IsBrowser()?"http://127.0.0.1:16083/api/aspnet":"http://aspnet:3300";await Load();}));
   actions.Children.Add(Action("Refresh",Load));
   actions.Children.Add(Action("New document",()=>{documents.SelectedIndex=-1;title.Text="";tags.Text="";status.SelectedIndex=0;health.Text="New document · select Create document";return Task.CompletedTask;}));
-  if(OperatingSystem.IsBrowser())api.BaseUrl="http://127.0.0.1:16083/api/node";
+  if(OperatingSystem.IsBrowser())api.BaseUrl="http://127.0.0.1:16083/api/selected";
   body.Children.Add(Panel(actions,health,metrics));
   var sidebar=Panel(Heading("01 / Workspace"),workspaces,name,Action("Create workspace",async()=>{var w=await api.CreateWorkspace(Required(name.Text));name.Text="";await Load(w.Id);}));
   var editor=Panel(Heading("03 / Document editor"),documents,title,tags,status,Action("Create document",async()=>{var w=SelectedWorkspace();var d=await api.CreateDocument(w.Id,Required(title.Text),PlatformClient.Tags(tags.Text));await Load(w.Id,d.Id);}),Action("Save selected document",async()=>{var d=SelectedDoc();await api.Update(d.Id,Required(title.Text),status.SelectedItem?.ToString()??"draft",PlatformClient.Tags(tags.Text));await Load(d.WorkspaceId,d.Id);}));
