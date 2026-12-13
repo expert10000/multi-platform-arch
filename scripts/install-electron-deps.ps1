@@ -8,6 +8,13 @@ $electronRoot = Join-Path $hostRoot "node_modules/electron"
 $exe = Join-Path $electronRoot "dist/electron.exe"
 $pathFile = Join-Path $electronRoot "path.txt"
 
+$requiredSource = @("package.json","main.cjs","preload.cjs","renderer/index.html")
+$missingSource = @($requiredSource | Where-Object { -not (Test-Path (Join-Path $hostRoot $_) -PathType Leaf) })
+if ($missingSource.Count -gt 0) {
+  Write-Output "ElectronDependencies: source-missing"
+  throw "Electron application source missing: $($missingSource -join ', '). Restore tracked files from the repository before installing dependencies. Suggested command: git restore --source=HEAD -- apps/hosts/electron"
+}
+
 function Get-ElectronState {
   if ((Test-Path $exe -PathType Leaf) -and (Test-Path $pathFile -PathType Leaf) -and
       ((Get-Content -LiteralPath $pathFile -Raw).Trim() -eq "electron.exe")) { return "installed" }
