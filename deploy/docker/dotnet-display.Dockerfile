@@ -24,6 +24,7 @@ COPY --from=builder --chown=experiment:experiment /work/publish/ /work/publish/
 COPY --from=builder --chown=experiment:experiment /work/probes/run.sh /work/probes/serve.py /work/probes/
 # WASM does not launch a managed DLL; keep a marker for a uniform copy step.
 COPY --from=builder --chown=experiment:experiment /work/entry-dll /work/entry-dll
+COPY deploy/docker/novnc-index.html /usr/share/novnc/index.html
 USER experiment
 ENV DISPLAY=:99 HOST_KIND=${HOST_KIND}
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 CMD python3 -c "import os,urllib.request; p='/' if os.environ['HOST_KIND']=='wasm' else '/vnc.html'; assert urllib.request.urlopen('http://127.0.0.1:6080'+p,timeout=3).status==200"
