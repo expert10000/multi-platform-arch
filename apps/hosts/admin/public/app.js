@@ -1931,3 +1931,4 @@ async function runAction(action) {
 }
 
 mountDockerDeployment(document.querySelector("#dockerDeployment"));
+for(const button of document.querySelectorAll("[data-dashboard-nav]")) button.addEventListener("click",()=>document.querySelector(`[data-central-section="${button.dataset.dashboardNav}"]`)?.click());
