@@ -59,7 +59,7 @@ export function evaluateTool(tool, status) {
   if (!status) return "unknown";
   if (["starting", "running"].includes(status.status)) return "installing";
   if (tool.key === "electron" && status.qualification) {
-    return status.qualification.state === "ready" ? "ready" : status.qualification.state === "missing" ? "missing" : "failed";
+    return status.qualification.state === "ready" ? "ready" : status.qualification.state === "source-missing" ? "source-missing" : status.qualification.state === "missing" ? "missing" : "failed";
   }
   if (status.status === "failed") return "failed";
   if (tool.fields.length === 0) {
@@ -214,7 +214,9 @@ export function createSetupWizard({
       update({ error: `Install ${tool.prerequisite} before installing ${tool.name}.` });
       return;
     }
-    if (!window.confirm(`Run the allowlisted local installation for ${tool.name}?\n\n${tool.command}\n\nThis can download software and request Windows elevation.`)) {
+    const recoveringSource = tool.key === "electron" && statuses[tool.key]?.qualification?.state === "source-missing";
+    const sourceNotice = tool.key === "electron" ? "\n\nIf required, missing tracked Electron files will be restored from local Git HEAD. Existing source files are not overwritten by source recovery." : "";
+    if (!window.confirm(`Run the allowlisted local installation for ${tool.name}?\n\n${tool.command}\n\nThis can download software and request Windows elevation.${sourceNotice}`)) {
       lastAction = tool.name + ": installation was not approved; no changes were made.";
       logAction("warning", "Installation declined", tool.name);
       render();
@@ -224,7 +226,7 @@ export function createSetupWizard({
     update();
     try {
       focusedTool = tool.key;
-      logAction("running", "Installing " + tool.name, tool.command);
+      logAction("running", (recoveringSource ? "Restoring & repairing " : "Installing ") + tool.name, tool.command);
       const result = await api[tool.install]();
       statuses[tool.key] = result;
       logAction("info", "Installer request returned", tool.name + ": " + (result.status || "requested"));
@@ -402,7 +404,7 @@ export function createSetupWizard({
       card.append(nodeElement("p", "wizard-meta", detailsForTool(tool, result)));
       const needParent = tool.prerequisite && !runtimeReadiness({ launch: tool.install, prerequisite: tool.prerequisite }, statuses);
       const installDisabled = busy || !safeToInstall() || !!needParent || status === "ready" || status === "installing";
-      card.append(actionButton(status === "failed" ? "Retry installation" : "Install / repair", () => install(tool), { disabled: installDisabled }));
+      card.append(actionButton(status === "source-missing" ? "Restore & repair installation" : status === "failed" ? "Retry installation" : "Install / repair", () => install(tool), { disabled: installDisabled }));
       if (result?.lastOutput || result?.logPath) {
         const log = nodeElement("details", "wizard-log");
         log.append(nodeElement("summary", "", "Installer output"));
@@ -659,6 +661,7 @@ export function createSetupWizard({
           title: "Installation still running", detail: tool.name + ": inspect output below, then refresh.",
           action: "Refresh"
         };
+        if (state === "source-missing") return { title: "Electron source missing", detail: "Restore absent tracked files from local Git HEAD, then install dependencies.", action: "Restore & repair Electron" };
         return { title: "Install " + tool.name,
           detail: "Missing prerequisite; installation requires explicit confirmation.",
           action: "Install " + tool.name };
@@ -944,8 +947,9 @@ export function createSetupWizard({
         label = "Refresh installation status";
         hint = installing.name + " installation is running. Check installer output below.";
       } else if (nextTool) {
-        label = "Install " + nextTool.name;
-        hint = "Confirmation required; only the selected prerequisite is installed.";
+        const missingSource = evaluateTool(nextTool, statuses[nextTool.key]) === "source-missing";
+        label = missingSource ? "Restore & repair Electron" : "Install " + nextTool.name;
+        hint = missingSource ? "Application source missing. Restore absent tracked files from local Git HEAD, then install and verify dependencies. Confirmation required." : "Confirmation required; only the selected prerequisite is installed.";
         action = () => install(nextTool);
       } else if (!backendRunning) {
         label = observed?.state === "starting" ? "Refresh backend status" :
