@@ -1195,9 +1195,9 @@ async function aspNetCoreRuntimeState() {
 }
 
 async function electronDependenciesState() {
-  return existsSync(join(electronHostRoot, "node_modules", "electron"))
-    ? "installed"
-    : "missing";
+  const root = join(electronHostRoot, "node_modules", "electron");
+  const executable = process.platform === "win32" ? join(root, "dist", "electron.exe") : process.platform === "darwin" ? join(root, "dist", "Electron.app", "Contents", "MacOS", "Electron") : join(root, "dist", "electron");
+  return existsSync(join(root, "path.txt")) && existsSync(executable) ? "installed" : "missing";
 }
 
 function captureInstallerOutput(stream, logPath, onOutput) {
