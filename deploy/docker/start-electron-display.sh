@@ -17,7 +17,19 @@ for i in $(seq 1 50); do
   sleep 0.1
 done
 test -S "/tmp/.X11-unix/X${DISPLAY#:}"
-openbox & wm_pid=$!
+# Maximize normal application windows only, leaving dialogs untouched.
+mkdir -p "$HOME/.config/openbox"
+cat > "$HOME/.config/openbox/dzone-rc.xml" <<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <applications>
+    <application class="*" type="normal">
+      <maximized>yes</maximized>
+    </application>
+  </applications>
+</openbox_config>
+XML
+openbox --config-file "$HOME/.config/openbox/dzone-rc.xml" & wm_pid=$!
 x11vnc -display "$DISPLAY" -localhost -nopw -forever -shared -nojpeg -rfbport 5900 & vnc_pid=$!
 websockify --web=/usr/share/novnc 6080 127.0.0.1:5900 & web_pid=$!
 cd /app/apps/hosts/electron
