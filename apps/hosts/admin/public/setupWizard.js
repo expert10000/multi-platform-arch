@@ -132,7 +132,7 @@ export function createSetupWizard({
   let electronProcess = null;
   let focusedTool = null;
   let advancedOpen = false;
-  let compactOutputOpen = null;
+  let compactTab = "setup";
   let outputPaused = false;
   let compact = false;
   let phase = 0;
@@ -179,6 +179,10 @@ export function createSetupWizard({
       const previous = previousStatuses[tool.key];
       if (!current) continue;
       // Record real installer transitions; never claim completion from a launch request.
+      if (compact && !outputPaused && key === focusedTool && current.status !== previous?.status) {
+        if (["starting","running","failed"].includes(current.status)) compactTab="output";
+        if (current.status==="completed" && evaluateTool(tool,current)==="ready") compactTab="setup";
+      }
       if (previous && current.status !== previous.status &&
           ["starting", "running", "completed", "failed"].includes(current.status)) {
         logAction(current.status === "failed" ? "error" :
@@ -232,6 +236,7 @@ export function createSetupWizard({
     update();
     try {
       focusedTool = tool.key;
+      if (compact) { compactTab="output"; outputPaused=false; }
       logAction("running", (recoveringSource ? "Restoring & repairing " : "Installing ") + tool.name, tool.command);
       const result = await api[tool.install]();
       statuses[tool.key] = result;
@@ -916,6 +921,15 @@ export function createSetupWizard({
         })
     );
     section.append(routes);
+    const tabs=nodeElement("nav","compact-setup-tabs");
+    tabs.setAttribute("aria-label","Setup sections");
+    for(const [key,name] of [["setup","Setup"],["output","Installation output"],["verification","Verification"]]){
+      const button=actionButton(name,()=>{compactTab=key;outputPaused=false;render();refresh();},{secondary:key!==compactTab});
+      button.setAttribute("aria-pressed",String(key===compactTab));
+      tabs.append(button);
+    }
+    section.append(tabs);
+    if(compactTab==="setup"){
 
     const summary = nodeElement("div", "compact-route-status");
     for (const [label, passed, description] of [
@@ -974,7 +988,7 @@ export function createSetupWizard({
       }
       if (installing) {
         label = "Refresh installation status";
-        hint = installing.name + " installation is running. Check installer output below.";
+        hint = installing.name + " installation is running. Check the Installation output tab.";
       } else if (nextTool) {
         const missingSource = evaluateTool(nextTool, statuses[nextTool.key]) === "source-missing";
         label = missingSource ? "Restore & repair Electron" : "Install " + nextTool.name;
@@ -1018,12 +1032,10 @@ export function createSetupWizard({
     }
     main.append(actions);
     section.append(main);
-
-    const information = nodeElement("details", "compact-route-details");
-    const activeInstaller = [focusedTool, host?.prerequisite, backend.prerequisite].filter(Boolean).some(key => ["starting", "running", "failed"].includes(statuses[key]?.status));
-    information.open = compactOutputOpen ?? activeInstaller;
-    information.append(nodeElement("summary", "",
-      "Installation output and operation history"));
+    }
+    if(compactTab==="output"){
+    const information = nodeElement("section", "compact-route-details compact-tab-output");
+    information.append(nodeElement("h4", "", "Current installation output"));
     const items = nodeElement("ol", "compact-route-history");
     for (const entry of activity.slice(0, 8)) {
       items.append(nodeElement("li", "",
@@ -1056,6 +1068,26 @@ export function createSetupWizard({
         "Full log: " + result.logPath));
     }
     section.append(information);
+    }
+    if(compactTab==="verification"){
+      const panel=nodeElement("section","compact-verification");
+      panel.append(nodeElement("h4","","Qualification evidence"));
+      function check(name,state,detail){
+        const row=nodeElement("div","compact-verification-row");
+        row.append(nodeElement("strong","",name),statusBadge(state),nodeElement("p","wizard-meta",detail));
+        panel.append(row);
+      }
+      const qualification=host?.prerequisite && statuses[host.prerequisite]?.qualification;
+      if(qualification)for(const step of qualification.steps)check(step.name,step.ok?"ready":"failed",step.detail);
+      else check("Host prerequisites",hostReady?"ready":"unknown",hostReady?"Prerequisites detected":"Not qualified");
+      check("Backend HTTP health",backendRunning?"ready":"unknown",backendRunning?backend.name+" connected":"Not verified");
+      if(host){
+        check("Native process",selectedHost==="electron"&&electronProcess?.state==="running"?"ready":"unknown",selectedHost==="electron"?(electronProcess?.state||"Unknown"):"Automatic observation unavailable");
+        check("Native window",hostConfirmed?"completed":"unknown",hostConfirmed?"Manually confirmed by user":"Not confirmed");
+        check("Host-to-backend connection","unknown","No automatic desktop connection evidence");
+      }
+      section.append(panel);
+    }
     if (lastError) section.append(nodeElement("p", "wizard-error", lastError));
     root.append(section);
   }
@@ -1063,14 +1095,13 @@ export function createSetupWizard({
   function render() {
     // Capture the live DOM state synchronously before polling replaces it.
     const previousOutput = root.querySelector?.(".compact-route-details");
-    if (previousOutput) compactOutputOpen = previousOutput.open;
     const scrollPositions = Array.from((root.querySelectorAll?.(".compact-route-output") ?? []), node => ({top:node.scrollTop, left:node.scrollLeft}));
     const selection = window.getSelection?.();
-    if (compact && previousOutput && selection && !selection.isCollapsed && previousOutput.contains(selection.anchorNode)) return;
+    if (compact && compactTab==="output" && previousOutput && selection && !selection.isCollapsed && previousOutput.contains(selection.anchorNode)) return;
     root.replaceChildren();
     if (compact) {
       renderCompactSetup();
-      root.querySelectorAll(".compact-route-output").forEach((node,index) => {
+      (root.querySelectorAll?.(".compact-route-output") ?? []).forEach((node,index) => {
         if (scrollPositions[index]) { node.scrollTop = scrollPositions[index].top; node.scrollLeft = scrollPositions[index].left; }
       });
       return;
@@ -1121,7 +1152,7 @@ export function createSetupWizard({
   return {
     refresh, render, currentStep: () => phase,
     selection: () => ({ host: selectedHost, backend: selectedBackend }),
-    setCompact: (value) => { compact = Boolean(value); if(!compact)outputPaused=false; render(); },
+    setCompact: (value) => { compact = Boolean(value); if(!compact){outputPaused=false;compactTab="setup";} render(); },
     storageMode: () => storage?.mode ?? "unknown",
     selectTarget: ({ host, backend } = {}) => {
       if (host !== undefined) {
