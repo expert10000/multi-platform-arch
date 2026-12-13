@@ -1,3 +1,4 @@
+import { mountDockerDeployment } from "/admin/dockerDeployment.js";
 import { createPlatformApi, platformApi } from "/shared/apiClient.js";
 import { createSetupWizard } from "/admin/setupWizard.js";
 import { createLocalSetupNavigation } from "/admin/localSetupNavigation.js";
@@ -1926,3 +1927,5 @@ async function runAction(action) {
     showToast(error.message || "Action failed.");
   }
 }
+
+mountDockerDeployment(document.querySelector("#dockerDeployment"));
