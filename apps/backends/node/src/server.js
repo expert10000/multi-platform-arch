@@ -1,6 +1,6 @@
 import { createServer as createHttpServer } from "node:http";
 import { spawn } from "node:child_process";
-import { createDockerController, services as dockerServices } from "./dockerController.js";
+import { createDockerController, services as dockerServices, deploymentPlan } from "./dockerController.js";
 import { createLocalManagementSecurity } from "./localManagementSecurity.js";
 import { existsSync } from "node:fs";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
@@ -168,10 +168,13 @@ export function createServer(
           return sendJson(response, 403, {error:"Docker control requires native managed Central Admin."});
         }
         const input = method === "GET" ? {action:"status"} : await readJson(request);
-        if(method === "POST" && (!["start","stop","restart","logs"].includes(input?.action) || !dockerServices.includes(input?.service))) {
+        if(method === "POST" && input?.action === "launch") {
+          try { deploymentPlan(input.service,input.backend); } catch { return sendJson(response,400,{error:"Unsupported deployment route."}); }
+          if(input.storage !== "shared") return sendJson(response,400,{error:"Docker isolated storage is not implemented."});
+        } else if(method === "POST" && (!["start","stop","restart","logs"].includes(input?.action) || !dockerServices.includes(input?.service))) {
           return sendJson(response,400,{error:"Unsupported Docker action or service."});
         }
-        try { return sendJson(response,200,await dockerControl(input.action,input.service)); }
+        try { return sendJson(response,200,await dockerControl(input.action,input.service,input.backend)); }
         catch(error) { return sendJson(response,503,{error:String(error.message).slice(0,1000)}); }
       }
 
