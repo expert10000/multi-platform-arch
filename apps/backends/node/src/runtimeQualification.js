@@ -22,9 +22,10 @@ export async function qualifyElectron(hostRoot,{platform=process.platform,exists
  record("Binary registration",actual===relative,actual);
  if(actual!==relative)return finish("incomplete");
  const expected=JSON.parse(await read(join(root,"package.json"),"utf8")).version;
- const {stdout}=await run(executable,["--version"],{timeout:8000,windowsHide:true,env:{...process.env,ELECTRON_RUN_AS_NODE:""}});
+ // Run the embedded interpreter deliberately and query Electron, not Node.
+ const {stdout}=await run(executable,["-p","process.versions.electron"],{timeout:8000,windowsHide:true,env:{...process.env,ELECTRON_RUN_AS_NODE:"1"}});
  const version=String(stdout).trim();
- record("Executable version",version==="v"+expected,version);
- return finish(version==="v"+expected?"ready":"error");
+ record("Executable version",version===expected,version);
+ return finish(version===expected?"ready":"error");
  }catch(e){record("Execution",false,String(e.message).slice(0,500));return finish("error");}
 }
