@@ -151,7 +151,7 @@ export function createServer(
         }
       : createPythonBackendController();
   const service = platform.services.documents;
-  const localManagementSecurity = createLocalManagementSecurity({authorizeHostReport:token=>electronHostController.authorizeReport?.(token)===true});
+  const localManagementSecurity = createLocalManagementSecurity({authorizeHostReport:(token,path)=>path==="/runtime/hosts/electron/report"?electronHostController.authorizeReport?.(token)===true:path==="/runtime/hosts/maui/report"?mauiHostController.authorizeReport?.(token)===true:portableHostController.authorizeReport?.(path.split("/")[4],token)===true});
   const dockerControl = options.dockerControl ?? createDockerController({cwd:repoRoot});
 
   return createHttpServer(async (request, response) => {
@@ -190,6 +190,8 @@ export function createServer(
         catch(error) { return sendJson(response,503,{error:String(error.message).slice(0,1000)}); }
       }
 
+      const portableReport=/^\/runtime\/deployments\/portable\/(uno|maui)\/report$/.exec(path);
+      if(method==="POST"&&portableReport){const input=await readJson(request);if(!portableHostController.acceptReport?.(portableReport[1],input,request.headers["x-dzone-host-token"]))return sendJson(response,400,{error:"Invalid host report."});return sendJson(response,200,{ok:true});}
       if (method === "GET" && path === "/runtime/deployments/portable/status") {
         return sendJson(response, 200, await portableHostController.getStatus());
       }
@@ -202,7 +204,7 @@ export function createServer(
             error: `The selected Docker backend is not ready at ${selection.backendUrl}. Start it in Docker deployment, then try again.`
           });
         }
-        const { state: status, key: host, detail, ...backend } = await portableHostController.open(portableOpen[1], selection);
+        const { state: status, key: host, detail, ...backend } = await portableHostController.open(portableOpen[1], {...selection,adminUrl:"http://127.0.0.1:"+request.socket.localPort});
         const result = { host, status, detail, ...backend };
         if (status === "running" || status === "starting") return sendJson(response, 202, result);
         return sendJson(response, status === "failed" ? 500 : 409, { ...result, error: detail });
@@ -373,8 +375,10 @@ export function createServer(
         return sendJson(response, 202, await aspNetCoreBackendController.closeAspNetCoreBackend({ backendUrl: "http://localhost:3300" }));
       }
 
+      if(method==="GET"&&path==="/runtime/hosts/maui/status")return sendJson(response,200,mauiHostController.getStatus?.()??{state:"unknown",managed:false});
+      if(method==="POST"&&path==="/runtime/hosts/maui/report"){const input=await readJson(request);if(!mauiHostController.acceptReport?.(input,request.headers["x-dzone-host-token"]))return sendJson(response,400,{error:"Invalid host report."});return sendJson(response,200,{ok:true});}
       if (method === "POST" && path === "/runtime/hosts/maui/open") {
-        return sendJson(response, 202, await mauiHostController.launchMauiHost({ backendUrl: selectedDocumentBackendUrl(await readJson(request), requestBaseUrl(request)) }));
+        return sendJson(response, 202, await mauiHostController.launchMauiHost({ backendUrl: selectedDocumentBackendUrl(await readJson(request), requestBaseUrl(request)), ...(mauiHostController.acceptReport?{adminUrl:"http://127.0.0.1:"+request.socket.localPort}:{}) }));
       }
 
       if (method === "POST" && path === "/runtime/hosts/maui/close") {
@@ -581,9 +585,14 @@ export function createMauiHostController({
   stopProcess = stopChildProcess
 } = {}) {
   let hostProcess = null;
+  let lastError=null;
+  const registry=createHostStatusRegistry();
 
   return {
-    async launchMauiHost({ backendUrl }) {
+    authorizeReport(token){return registry.authorize(token);},
+    acceptReport(input,token){return registry.authorize(token)&&isProcessRunning(hostProcess)&&Number.isInteger(input?.pid)&&input.pid>0&&registry.accept(input,input.pid);}, // dotnet run spawns the actual app as a child; credential binds this launch.
+    getStatus(){const live=isProcessRunning(hostProcess);return {state:live?"running":lastError?"failed":"stopped",managed:Boolean(live),error:lastError,connection:live?registry.status():null};},
+    async launchMauiHost({ backendUrl,adminUrl="http://127.0.0.1:3400" }) {
       const command = mauiLaunchCommand();
 
       if (isProcessRunning(hostProcess)) {
@@ -591,10 +600,11 @@ export function createMauiHostController({
       }
       hostProcess = null;
 
-      hostProcess = spawnRuntimeHost(command, hostRoot, backendUrl, spawnProcess);
-      hostProcess.once?.("exit", () => {
-        hostProcess = null;
-      });
+      lastError=null;
+      hostProcess = spawnRuntimeHost(command, hostRoot, backendUrl, spawnProcess,{DZONE_HOST_TOKEN:registry.begin(),DZONE_HOST_ADMIN_URL:adminUrl,DZONE_HOST_REPORT_PATH:"/runtime/hosts/maui/report"});
+      const child=hostProcess;
+      child.once?.("error",error=>{if(hostProcess===child){lastError=error.message;hostProcess=null;registry.clear();}});
+      child.once?.("exit",code=>{if(hostProcess===child){hostProcess=null;registry.clear();if(code)lastError="MAUI exited with code "+code;}});
       hostProcess.unref();
 
       return { host: "maui-desktop", status: "starting", backendUrl };
@@ -606,6 +616,7 @@ export function createMauiHostController({
         return { host: "maui-desktop", status: "stopped", backendUrl };
       }
 
+      registry.clear();
       const processToStop = hostProcess;
       hostProcess = null;
       stopProcess(processToStop, spawnProcess);
