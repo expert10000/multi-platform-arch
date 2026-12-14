@@ -46,6 +46,7 @@
               <h3>Runtime Experiment Lab</h3>
               <p>Run contract scenarios and inspect measured evidence.</p>
               <button class="primary" data-dashboard-nav="experiment">Open Experiment Lab →</button>
+              <button class="ghost" id="openCrossRuntimeReadback">Cross-runtime readback →</button>
               <button class="ghost" data-dashboard-nav="flow">Document Flow →</button>
             </section>
             <section id="dashboardEvidence" class="panel dashboard-evidence" aria-label="Logs and evidence"></section>
@@ -132,6 +133,7 @@
       </section>
 
       <section class="central-view" data-central-view="experiment" role="tabpanel" hidden>
+        <section class="panel experiment-shell" id="crossRuntimeReadback" aria-label="Cross-runtime readback"></section>
         <section class="panel experiment-shell" id="runtimeExperimentLab" aria-label="Runtime Experiment Lab"></section>
       </section>
 
