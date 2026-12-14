@@ -24,6 +24,7 @@ const runtimeMethods = new Map([
   ["/runtime/backends/spring/close", new Set(["POST"])],
   ["/runtime/backends/spring/setup", new Set(["GET", "POST"])],
   ["/runtime/backends/status", new Set(["GET"])],
+  ["/runtime/deployments/docker/status", new Set(["GET"])],
   ["/runtime/deployments/portable/status", new Set(["GET"])],
   ["/runtime/deployments/portable/uno/open", new Set(["POST"])],
   ["/runtime/deployments/portable/maui/open", new Set(["POST"])],
@@ -109,3 +110,4 @@ export function createLocalManagementSecurity({authorizeHostReport=()=>false}={}
 
   return { authorize, token };
 }
+

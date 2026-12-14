@@ -24,7 +24,9 @@ npm run start:admin
 Open [Central Admin](http://127.0.0.1:3400/). Choose **Native Windows**,
 **Docker Desktop**, or **Portable Windows**, then select an application host,
 backend and storage mode. Use the launch action or the storage configuration
-panel to apply changes.
+panel to apply changes. The **Architecture Explorer** tab is separate from
+the deployment dashboard; **Experiment Lab** contains contract scenarios and
+cross-runtime readback.
 
 | Application host | Native source launch | Docker Compose |
 | --- | --- | --- |
@@ -154,3 +156,4 @@ presence of package files from a process observed after launch. Confirm the
 connection and document workflow in the app window. Use **Refresh packages** to
 check process state after closing an app. Other portable host and backend
 packages remain outside this release.
+

@@ -21,7 +21,8 @@
 
     <main class="central-shell">
       <nav class="central-tabs" id="centralTabs" role="tablist" aria-label="Central admin sections">
-        <button class="central-tab active" type="button" role="tab" aria-selected="true" data-central-section="platform">Central Admin</button>
+        <button class="central-tab active" id="centralDashboardTab" type="button" role="tab" aria-controls="centralDashboardView" aria-selected="true" data-central-section="dashboard">Central Admin</button>
+        <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="platform">Architecture Explorer</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="setup">Setup &amp; Runtimes</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="flow">Document Flow</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="workspaces">Workspace Data</button>
@@ -29,14 +30,14 @@
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="runtime">Technical Details</button>
       </nav>
 
-      <section class="central-view active" data-central-view="platform" role="tabpanel">
+      <section class="central-view active" id="centralDashboardView" data-central-view="dashboard" role="tabpanel" aria-labelledby="centralDashboardTab">
         <div class="dashboard-grid">
           <div class="dashboard-column">
             <section class="panel deployment-selector" id="deploymentSelector" aria-label="Application deployment"></section>
             <section class="panel dashboard-shortcuts">
               <h3>Setup &amp; architecture</h3>
               <button class="ghost" data-dashboard-nav="setup">Setup &amp; Runtimes →</button>
-              <a href="#sharedPlatformExplorer">Explore shared platform ↓</a>
+              <button class="ghost" data-dashboard-nav="platform">Explore shared platform →</button>
               <button class="ghost" data-dashboard-nav="runtime">Technical Details →</button>
             </section>
           </div>
@@ -52,6 +53,9 @@
             <section id="dashboardEvidence" class="panel dashboard-evidence" aria-label="Logs and evidence"></section>
           </div>
         </div>
+      </section>
+
+      <section class="central-view" data-central-view="platform" role="tabpanel" hidden>
         <section class="panel platform-explorer-shell" id="sharedPlatformExplorer" aria-label="Shared Platform Explorer"></section>
       </section>
 
@@ -416,3 +420,4 @@
     <script type="module" src="/admin/app.js"></script>
   </body>
 </html>
+

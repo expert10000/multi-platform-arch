@@ -51,7 +51,7 @@ const state = {
     message: "Ready to prepare a document."
   },
   activeWorkspaceId: null,
-  activeCentralSection: "platform",
+  activeCentralSection: "dashboard",
   activeArchitectureSection: "models",
   activeImplementationSection: "hosts"
 };
@@ -1935,3 +1935,4 @@ async function runAction(action) {
 }
 
 for(const button of document.querySelectorAll("[data-dashboard-nav]")) button.addEventListener("click",()=>document.querySelector(`[data-central-section="${button.dataset.dashboardNav}"]`)?.click());
+

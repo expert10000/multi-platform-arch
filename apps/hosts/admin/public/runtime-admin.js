@@ -2,7 +2,8 @@ import { createPlatformApi } from "/shared/apiClient.js";
 
 const runtime = document.body.dataset.runtimeAdmin;
 const runtimeName = document.body.dataset.runtimeName;
-const backendUrl = document.body.dataset.backendUrl;
+const backendUrl = runtime === "node" ? window.location.origin :
+  runtime === "spring" && window.location.port === "13400" ? "http://127.0.0.1:13200" : document.body.dataset.backendUrl;
 const api = createPlatformApi({ baseUrl: backendUrl });
 
 const elements = {
@@ -179,3 +180,4 @@ function showToast(message) {
     elements.toast.classList.remove("visible");
   }, 2200);
 }
+

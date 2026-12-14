@@ -1,6 +1,6 @@
 import { createPlatformApi } from "/shared/apiClient.js";
 const backendUrls = Object.freeze({
-  node: "", spring: "http://127.0.0.1:3200",
+  node: "", spring: window.location.port === "13400" ? "http://127.0.0.1:13200" : "http://127.0.0.1:3200",
   aspnet: "http://127.0.0.1:3300", python: "http://127.0.0.1:3100"
 });
 const selectedBackend = new URLSearchParams(window.location.search).get("backend") || "node";
@@ -344,3 +344,4 @@ async function runAction(action) {
     showToast(error.message || "Action failed.");
   }
 }
+

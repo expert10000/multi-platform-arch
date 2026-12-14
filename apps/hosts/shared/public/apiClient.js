@@ -2,6 +2,7 @@
 // runtime-independent OpenAPI document-operation contract.
 export const localAdminOperations = Object.freeze({
   getDockerStatus: "GET /runtime/docker/status",
+  getLegacyDockerStatus: "GET /runtime/deployments/docker/status",
   getPortableStatus: "GET /runtime/deployments/portable/status",
   launchPortableHost: "POST /runtime/deployments/portable/{host}/open",
   getManagedBackendStatus: "GET /runtime/backends/status",
@@ -53,6 +54,9 @@ export function createPlatformApi({ baseUrl = "" } = {}) {
   return {
     getDockerStatus() {
       return request(baseUrl, "/runtime/docker/status");
+    },
+    getLegacyDockerStatus() {
+      return request(baseUrl, "/runtime/deployments/docker/status");
     },
     getPortableStatus() {
       return request(baseUrl, "/runtime/deployments/portable/status");
@@ -359,3 +363,4 @@ async function requestFile(baseUrl, path, file) {
 function encodeId(id) {
   return encodeURIComponent(id);
 }
+

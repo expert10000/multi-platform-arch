@@ -7,6 +7,7 @@ import {
   publishedDockerBackend, isPublishedDockerBackendReady
 } from "./dockerController.js";
 import { createLocalManagementSecurity } from "./localManagementSecurity.js";
+import { getDockerStatus } from "./dockerStatus.js";
 import { createPortableHostController } from "./portableHosts.js";
 import { existsSync } from "node:fs";
 import { appendFile, mkdir, readFile, writeFile, rm, lstat } from "node:fs/promises";
@@ -296,6 +297,10 @@ export function createServer(
           pythonBackendController.getStatus?.() ?? Promise.resolve({ key: "python", state: "unknown", managed: false, canStop: false })
         ]);
         return sendJson(response, 200, { backends: [spring, aspnet, python] });
+      }
+
+      if (method === "GET" && path === "/runtime/deployments/docker/status") {
+        return sendJson(response, 200, await (options.getDockerStatus || getDockerStatus)());
       }
 
       if (method === "POST" && path === "/runtime/backends/spring/setup") {
@@ -1616,3 +1621,4 @@ function corsHeaders() {
     "access-control-allow-headers": "content-type, x-file-name"
   };
 }
+
