@@ -2,8 +2,22 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 const exec=promisify(execFile);
 export const services=Object.freeze(["node","spring","python","aspnet","electron","maui","uno","uno-wasm"]);
-const prefix=["compose","-f","deploy/docker/compose.yaml","-f","deploy/docker/desktop.compose.yaml","-f","deploy/docker/extended.compose.yaml","--profile","*"];
-export function dockerArgs(action,service){
+const defaultProject = "paper5-shared-platform";
+const checkoutProject = "paper5-shared-platform-checkout";
+const baseFiles = ["compose.yaml", "desktop.compose.yaml", "extended.compose.yaml"];
+const checkoutFiles = ["checkout.compose.yaml", "checkout-extended.compose.yaml"];
+
+function dockerProjectName(value = process.env.DZONE_DOCKER_PROJECT) {
+  return value === checkoutProject ? checkoutProject : defaultProject;
+}
+
+function composeArgs(project) {
+  const files = project === checkoutProject ? [...baseFiles, ...checkoutFiles] : baseFiles;
+  return ["compose", "--project-name", project, ...files.flatMap(file => ["-f", "deploy/docker/" + file]), "--profile", "*"];
+}
+
+export function dockerArgs(action, service, project) {
+ const prefix = composeArgs(dockerProjectName(project));
  if(action==="status")return [...prefix,"ps","-a","--format","json"];
  if(!services.includes(service))throw new Error("Unknown Docker service");
  switch(action){
@@ -37,11 +51,13 @@ async function waitForHttp(url,expectedRuntime,request=fetch){
  }while(Date.now()<deadline);
  throw new Error("Readiness check failed: "+url);
 }
-export function createDockerController({cwd,execute=exec,wait=waitForHttp}){
+export function createDockerController({ cwd, execute = exec, wait = waitForHttp, project: requestedProject }) {
+ const project = dockerProjectName(requestedProject);
+ const prefix = composeArgs(project);
  let active=false;
  return async (action,service,backend)=>{
   const plan=action==="launch"?deploymentPlan(service,backend):null;
-  const args=plan?null:dockerArgs(action,service);
+  const args = plan ? null : dockerArgs(action, service, project);
   if(active)throw new Error("Docker operation already in progress");
   active=true;
   try{
@@ -57,7 +73,14 @@ export function createDockerController({cwd,execute=exec,wait=waitForHttp}){
    if(action==="status"){
     const raw=stdout.trim();
     const rows=raw.startsWith("[")?JSON.parse(raw):raw.split(/\r?\n/).filter(Boolean).map(line=>JSON.parse(line));
-    return {services:rows.filter(row=>services.includes(row.Service)).map(row=>({service:row.Service,state:row.State,health:row.Health||"",status:row.Status||""}))};
+    const visible = rows.filter(row => services.includes(row.Service) &&
+      (!row.Project || row.Project === project) && !/(?:^|,)com\.docker\.compose\.oneoff=true(?:,|$)/i.test(row.Labels || ""));
+    return {
+      project,
+      available: true,
+      checkedAt: new Date().toISOString(),
+      services: visible.map(row => ({ service: row.Service, state: row.State, health: row.Health || "", status: row.Status || "", ports: row.Ports || "" }))
+    };
    }
    return {action,service,output:stdout.slice(-16000)};
   }finally{active=false;}

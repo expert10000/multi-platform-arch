@@ -2,11 +2,15 @@
 /.github
 /node_modules
 /**/node_modules
+/**/bin
+/**/obj
 /data
+/dist
 /.env
 /.env.*
 /_workpaper
 /*.pdf
 /docs
 /tests
+**/target
 /*.log

@@ -3,6 +3,7 @@ import { createServer as createHttpServer } from "node:http";
 import { spawn } from "node:child_process";
 import { createDockerController, services as dockerServices, deploymentPlan } from "./dockerController.js";
 import { createLocalManagementSecurity } from "./localManagementSecurity.js";
+import { createPortableHostController } from "./portableHosts.js";
 import { existsSync } from "node:fs";
 import { appendFile, mkdir, readFile, writeFile, rm, lstat } from "node:fs/promises";
 import { dirname, extname, join, normalize } from "node:path";
@@ -57,6 +58,7 @@ export function createServer(
     getElectronDependenciesStatus,
     launchPythonBackend,
     closePythonBackend,
+    portableHostController = createPortableHostController(),
     getStorageMode = () => ({
       mode: process.env.DZONE_STORAGE_MODE === "shared" ? "shared" : "independent",
       managed: false,
@@ -182,6 +184,19 @@ export function createServer(
         }
         try { return sendJson(response,200,await dockerControl(input.action,input.service,input.backend)); }
         catch(error) { return sendJson(response,503,{error:String(error.message).slice(0,1000)}); }
+      }
+
+      if (method === "GET" && path === "/runtime/deployments/portable/status") {
+        return sendJson(response, 200, await portableHostController.getStatus());
+      }
+
+      const portableOpen = /^\/runtime\/deployments\/portable\/(uno|maui)\/open$/.exec(path);
+      if (method === "POST" && portableOpen) {
+        const selection = await readPortableBackend(request);
+        const { state: status, key: host, detail, ...backend } = await portableHostController.open(portableOpen[1], selection);
+        const result = { host, status, detail, ...backend };
+        if (status === "running" || status === "starting") return sendJson(response, 202, result);
+        return sendJson(response, status === "failed" ? 500 : 409, { ...result, error: detail });
       }
 
       if (method === "OPTIONS") {
@@ -1517,6 +1532,23 @@ function selectedDocumentBackendUrl(input, defaultUrl) {
     throw new ValidationError("Select a supported local document backend.");
   }
   return DOCUMENT_BACKEND_URLS[input.backend];
+}
+
+async function readPortableBackend(request) {
+  let input;
+  try {
+    input = await readJson(request);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    throw new ValidationError("Enter a supported local document backend as JSON.");
+  }
+  if (!input || Object.keys(input).length !== 1 || typeof input.backend !== "string") {
+    throw new ValidationError("Select a supported local document backend.");
+  }
+  const { backend } = input;
+  const address = request.socket.localAddress === "::1" ? "[::1]" : "127.0.0.1";
+  const backendUrl = backend === "node" ? "http://" + address + ":" + request.socket.localPort : selectedDocumentBackendUrl(input);
+  return { backend, backendUrl };
 }
 
 function requestBaseUrl(request) {

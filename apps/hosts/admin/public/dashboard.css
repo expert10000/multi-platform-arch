@@ -42,3 +42,13 @@
 .dashboard-shortcuts h3,.dashboard-shortcuts p{flex-basis:100%;margin:0 0 4px}
 @media(max-width:1100px){.dashboard-grid{grid-template-columns:1fr}}
 @media(max-width:650px){.dashboard-runtime-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-grid .deployment-host,.dashboard-grid .deployment-backend{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-topbar{padding:10px}}
+
+.dashboard-grid .deployment-environment{grid-template-columns:repeat(3,minmax(0,1fr))}
+.dashboard-grid .deployment-portable .deployment-host{grid-template-columns:repeat(2,minmax(0,1fr))}
+.deployment-packages{display:grid;gap:8px;min-width:0}
+.deployment-packages-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+.dashboard-grid .deployment-packages-header h3{margin:0}
+.deployment-package-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;list-style:none;padding:0;margin:0}
+.deployment-package-list small{overflow-wrap:anywhere;color:#526477}
+.deployment-package-setup{font-size:13px;color:#526477}
+.deployment-package-setup pre{white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:0}

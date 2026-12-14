@@ -33,3 +33,47 @@ test("backend readiness failure prevents host launch",async()=>{
  await assert.rejects(controller("launch","maui","node"),/not ready/);
  assert.equal(calls,1);
 });
+
+test("checkout Docker status and lifecycle share the checkout project and Compose files", async () => {
+  const project = "paper5-shared-platform-checkout";
+  const calls = [];
+  const controller = createDockerController({
+    cwd: ".",
+    project,
+    execute: async (file, args) => {
+      calls.push({ file, args });
+      const rows = [
+        { Project: project, Service: "node", State: "running" },
+        { Project: "paper5-shared-platform", Service: "spring", State: "running" },
+        { Project: project, Service: "uno", State: "running", Labels: "com.docker.compose.oneoff=True" }
+      ];
+      return { stdout: rows.map(row => JSON.stringify(row)).join("\n") };
+    },
+    wait: async () => {}
+  });
+
+  const status = await controller("status");
+  assert.equal(status.project, project);
+  assert.equal(status.available, true);
+  assert.deepEqual(status.services.map(row => row.service), ["node"]);
+  for (const action of ["start", "stop", "restart", "logs"]) await controller(action, "python");
+  await controller("launch", "uno", "aspnet");
+
+  assert.equal(calls.length, 7);
+  const prefix = [
+    "compose", "--project-name", project,
+    "-f", "deploy/docker/compose.yaml",
+    "-f", "deploy/docker/desktop.compose.yaml",
+    "-f", "deploy/docker/extended.compose.yaml",
+    "-f", "deploy/docker/checkout.compose.yaml",
+    "-f", "deploy/docker/checkout-extended.compose.yaml",
+    "--profile", "*"
+  ];
+  for (const { file, args } of calls) {
+    assert.equal(file, "docker");
+    assert.deepEqual(args.slice(0, prefix.length), prefix);
+  }
+  const defaultArgs = dockerArgs("status", undefined, "unrelated-compose-project");
+  assert.deepEqual(defaultArgs.slice(0, 3), ["compose", "--project-name", "paper5-shared-platform"]);
+  assert.equal(defaultArgs.includes("deploy/docker/checkout.compose.yaml"), false);
+});
