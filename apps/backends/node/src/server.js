@@ -1,3 +1,4 @@
+import {createHostStatusRegistry} from "./hostStatusRegistry.js";
 import { qualifyElectron } from "./runtimeQualification.js";
 import { createServer as createHttpServer } from "node:http";
 import { spawn } from "node:child_process";
@@ -150,7 +151,7 @@ export function createServer(
         }
       : createPythonBackendController();
   const service = platform.services.documents;
-  const localManagementSecurity = createLocalManagementSecurity();
+  const localManagementSecurity = createLocalManagementSecurity({authorizeHostReport:token=>electronHostController.authorizeReport?.(token)===true});
   const dockerControl = options.dockerControl ?? createDockerController({cwd:repoRoot});
 
   return createHttpServer(async (request, response) => {
@@ -222,12 +223,17 @@ export function createServer(
         return sendJson(response, 200, { ok: true, runtime: "node" });
       }
 
+      if(method==="POST" && path==="/runtime/hosts/electron/report") {
+        const input=await readJson(request);
+        if(!electronHostController.acceptReport?.(input,request.headers["x-dzone-host-token"])) return sendJson(response,400,{error:"Invalid or expired host report."});
+        return sendJson(response,200,{ok:true});
+      }
       if (method === "GET" && path === "/runtime/hosts/electron/status") {
         return sendJson(response, 200, electronHostController.getStatus?.() ?? {state:"unknown",managed:false});
       }
       if (method === "POST" && path === "/runtime/hosts/electron/open") {
         if(electronMutation) return sendJson(response,409,{error:"Electron maintenance in progress."});
-        return sendJson(response, 202, await electronHostController.launchElectronHost({ backendUrl: selectedDocumentBackendUrl(await readJson(request), requestBaseUrl(request)) }));
+        return sendJson(response, 202, await electronHostController.launchElectronHost({ backendUrl: selectedDocumentBackendUrl(await readJson(request), requestBaseUrl(request)), adminUrl: "http://127.0.0.1:"+request.socket.localPort }));
       }
 
       if (method === "POST" && path === "/runtime/hosts/electron/close") {
@@ -484,24 +490,28 @@ export function createElectronHostController({
   let hostProcess = null;
   let lastError = null;
   let targetBackend = null;
+  const registry=createHostStatusRegistry();
 
   return {
-    getStatus() { return {state:isProcessRunning(hostProcess)?"running":lastError?"failed":"stopped",managed:Boolean(isProcessRunning(hostProcess)),backendUrl:targetBackend,error:lastError,guiVerified:false}; },
-    async launchElectronHost({ backendUrl }) {
+    authorizeReport(token){return registry.authorize(token);},
+    acceptReport(input,token){return registry.authorize(token)&&isProcessRunning(hostProcess)&&registry.accept(input,hostProcess.pid);},
+    getStatus() { const live=isProcessRunning(hostProcess);return {state:live?"running":lastError?"failed":"stopped",managed:Boolean(live),backendUrl:targetBackend,error:lastError,guiVerified:false,connection:live?registry.status():null}; },
+    async launchElectronHost({ backendUrl, adminUrl="http://127.0.0.1:3400" }) {
       const command = electronLaunchCommand(hostRoot, fileExists);
 
       if (isProcessRunning(hostProcess)) {
+        registry.invalidate(); targetBackend=backendUrl;
         focusElectronHost(command, hostRoot, backendUrl, spawnProcess);
         return { host: "electron", status: "running", backendUrl };
       }
       hostProcess = null;
 
       lastError=null; targetBackend=backendUrl;
-      hostProcess = spawnElectronHost(command, hostRoot, backendUrl, spawnProcess);
+      hostProcess = spawnElectronHost(command, hostRoot, backendUrl, spawnProcess,{DZONE_HOST_TOKEN:registry.begin(),DZONE_HOST_ADMIN_URL:adminUrl});
       const child=hostProcess;
-      child.once?.("error", error=>{if(hostProcess===child){lastError=error.message;hostProcess=null;}});
+      child.once?.("error", error=>{if(hostProcess===child){lastError=error.message;hostProcess=null;registry.clear();}});
       child.once?.("exit", (code) => {
-        if(hostProcess===child){hostProcess=null;if(code)lastError="Electron exited with code "+code;}
+        if(hostProcess===child){hostProcess=null;registry.clear();if(code)lastError="Electron exited with code "+code;}
       });
       hostProcess.unref();
 
@@ -514,6 +524,7 @@ export function createElectronHostController({
         return { host: "electron", status: "stopped", backendUrl };
       }
 
+      registry.clear();
       const processToStop = hostProcess;
       stopProcess(processToStop, spawnProcess);
       return { host: "electron", status: "stopping", backendUrl };
@@ -1104,8 +1115,8 @@ function focusElectronHost(command, hostRoot, backendUrl, spawnProcess) {
   focusProcess.unref();
 }
 
-function spawnElectronHost(command, hostRoot, backendUrl, spawnProcess) {
-  return spawnRuntimeHost(command, hostRoot, backendUrl, spawnProcess);
+function spawnElectronHost(command, hostRoot, backendUrl, spawnProcess, extraEnv) {
+  return spawnRuntimeHost(command, hostRoot, backendUrl, spawnProcess, extraEnv);
 }
 
 function focusRuntimeHost(command, hostRoot, backendUrl, spawnProcess) {
@@ -1113,11 +1124,11 @@ function focusRuntimeHost(command, hostRoot, backendUrl, spawnProcess) {
   focusProcess.unref();
 }
 
-function spawnRuntimeHost(command, hostRoot, backendUrl, spawnProcess) {
+function spawnRuntimeHost(command, hostRoot, backendUrl, spawnProcess, extraEnv={}) {
   return spawnProcess(command.file, command.args, {
     cwd: hostRoot,
     detached: true,
-    env: { ...process.env, DZONE_BACKEND_URL: backendUrl },
+    env: { ...process.env, DZONE_BACKEND_URL: backendUrl, ...extraEnv },
     shell: false,
     stdio: "ignore",
     windowsHide: command.windowsHide
