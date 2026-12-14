@@ -60,7 +60,7 @@ export function mountRuntimeDashboard(root,{api,onNative,evidenceRoot=null,reque
    local.append(panel("Portable application hosts",hosts,()=>[],"host"));
   }else{
    const h=snapshot?.electron;
-   const hosts=[{key:"web",name:"Web",icon:"◎",state:snapshot?.node?.ok===true&&snapshot.node.runtime==="node"?"webReady":"unknown",detail:"Browser window not monitored"},{key:"electron",name:"Electron",state:h?.state||"unknown",detail:h?.error||(h?.managed?"Managed process":"Not tracked by Admin"),checks:[["Installed",snapshot?.electronInstall?.qualification?.state==="ready"?"Verified":snapshot?.electronInstall?.qualification?.state||"Unknown"],["Connection","Not verified"]]},{key:"maui",name:"MAUI Windows",state:"unknown",detail:"Window not monitored"}];
+   const hosts=[{key:"web",name:"Web",icon:"◎",state:snapshot?.node?.ok===true&&snapshot.node.runtime==="node"?"webReady":"unknown",detail:"Browser window not monitored"},{key:"electron",name:"Electron",state:h?.state||"unknown",detail:h?.error||(h?.managed?"Managed process":"Not tracked by Admin"),checks:[["Installed",snapshot?.electronInstall?.qualification?.state==="ready"?"Verified":snapshot?.electronInstall?.qualification?.state||"Unknown"],["Connection",h?.connection?.connected===true?h.connection.runtime+" :"+new URL(h.connection.backendUrl).port:h?.connection?"Not connected":"Not verified"]]},{key:"maui",name:"MAUI Windows",state:"unknown",detail:"Window not monitored"}];
    local.append(panel("Native application hosts",hosts,row=>{
     const actions=[button("Configure",()=>onNative({host:row.key,backend:route.backend}))];
     if(row.key==="electron"&&h?.managed){const control=button("Close",()=>stop("closeElectronHost","Electron"));control.disabled=busy;actions.push(control);}
@@ -86,6 +86,8 @@ export function mountRuntimeDashboard(root,{api,onNative,evidenceRoot=null,reque
     const previous=snapshot;
     snapshot={node,managed:managed?.backends,electron,electronInstall,portable:portable?.hosts,docker:dockerStatus?.services,time:new Date().toLocaleTimeString()};
     if(!context.portable&&electron?.state&&previous?.electron?.state!==electron.state)record("Electron process: "+electron.state);
+    const signature=c=>c?`${c.connected}:${c.backendUrl}`:"unverified";
+    if(!context.portable&&signature(previous?.electron?.connection)!==signature(electron?.connection))record("Electron connection: "+(electron?.connection?.connected?electron.connection.runtime+" "+electron.connection.backendUrl:electron?.connection?"Not connected":"Not verified"));
     if(context.backendSource==="native")for(const row of nativeBackendRows(node,managed?.backends)){
       const old=previous&&nativeBackendRows(previous.node,previous.managed).find(x=>x.key===row.key);
       if(row.state!=="unknown"&&old?.state!==row.state)record(row.name+": "+row.state);
