@@ -869,9 +869,7 @@ export function createSetupWizard({
   function renderCompactSetup() {
     const section = nodeElement("section", "compact-route-setup");
     const header = nodeElement("div", "compact-route-heading");
-    header.append(nodeElement("h3", "", "Selected application route"),
-      nodeElement("p", "wizard-note",
-        "Choose a host and backend. Install only missing tools, launch, then run the document demo."));
+    header.append(nodeElement("h3", "", "Application route"));
     section.append(header);
 
     const backend = RUNTIME_CHOICES.find(item => item.key === selectedBackend);
@@ -925,10 +923,17 @@ export function createSetupWizard({
     tabs.setAttribute("aria-label","Setup sections");
     for(const [key,name] of [["setup","Setup"],["output","Installation output"],["verification","Verification"]]){
       const button=actionButton(name,()=>{compactTab=key;outputPaused=false;render();refresh();},{secondary:key!==compactTab});
+      button.id="compact-tab-"+key;
+      button.className="compact-setup-tab compact-tab-"+key;
       button.setAttribute("aria-pressed",String(key===compactTab));
+      button.setAttribute("aria-controls","compact-tab-content");
       tabs.append(button);
     }
     section.append(tabs);
+    const content = nodeElement("div","compact-tab-content");
+    content.id="compact-tab-content";
+    content.setAttribute("role","region");
+    content.setAttribute("aria-labelledby","compact-tab-"+compactTab);
     if(compactTab==="setup"){
 
     const summary = nodeElement("div", "compact-route-status");
@@ -943,9 +948,10 @@ export function createSetupWizard({
         nodeElement("span", "", description));
       summary.append(item);
     }
-    section.append(summary);
+    content.append(summary);
     if(selectedHost==="electron"){
-      const lifecycle=nodeElement("div","compact-route-action");
+      const lifecycle=nodeElement("div","compact-route-action compact-lifecycle");
+      lifecycle.setAttribute("data-process-state",electronProcess?.state||"unknown");
       lifecycle.append(nodeElement("strong","","Electron process · "+(electronProcess?.state||"unknown")));
       lifecycle.append(nodeElement("p","wizard-note","Process observation is separate from window and connection confirmation."));
       if(electronProcess?.error)lifecycle.append(nodeElement("p","wizard-error",electronProcess.error));
@@ -965,10 +971,10 @@ export function createSetupWizard({
       }
       controls.append(actionButton("Close managed Electron",async()=>{if(!window.confirm("Close Electron? Save edits first."))return;busy=true;try{await api.closeElectronHost();await readStatus();}catch(e){lastError=e.message;}finally{busy=false;render();}},{secondary:true,disabled:busy||!electronProcess?.managed}));
       controls.append(actionButton("Run API demo (no desktop required)",()=>onRunBackendDemo(backend.key,"web"),{secondary:true,disabled:busy||!backendRunning}));
-      lifecycle.append(controls);section.append(lifecycle);
+      lifecycle.append(controls);content.append(lifecycle);
     }
 
-    const main = nodeElement("div", "compact-route-action");
+    const main = nodeElement("div", "compact-route-action compact-next-action");
     main.append(nodeElement("span", "compact-route-kicker", "NEXT ACTION"));
     let label = "Refresh connection";
     let action = refresh;
@@ -1031,7 +1037,7 @@ export function createSetupWizard({
         onRunBackendDemo(backend.key, selectedHost)));
     }
     main.append(actions);
-    section.append(main);
+    content.append(main);
     }
     if(compactTab==="output"){
     const information = nodeElement("section", "compact-route-details compact-tab-output");
@@ -1056,7 +1062,7 @@ export function createSetupWizard({
       const url=URL.createObjectURL(new Blob([snapshot()],{type:"text/plain;charset=utf-8"}));
       const link=document.createElement("a");link.href=url;link.download="installer-output.txt";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     },{secondary:true}));
-    information.append(tools,feedback,items);
+    information.append(tools,feedback);
     const relevant = [focusedTool, host?.prerequisite, backend.prerequisite].filter(Boolean);
     for (const key of new Set(relevant)) {
       const result = statuses[key];
@@ -1067,7 +1073,10 @@ export function createSetupWizard({
       if (result.logPath) information.append(nodeElement("p", "wizard-note",
         "Full log: " + result.logPath));
     }
-    section.append(information);
+    const history=nodeElement("details","compact-operation-history");
+    history.append(nodeElement("summary","","Operation history"),items);
+    information.append(history);
+    content.append(information);
     }
     if(compactTab==="verification"){
       const panel=nodeElement("section","compact-verification");
@@ -1086,21 +1095,29 @@ export function createSetupWizard({
         check("Native window",hostConfirmed?"completed":"unknown",hostConfirmed?"Manually confirmed by user":"Not confirmed");
         check("Host-to-backend connection","unknown","No automatic desktop connection evidence");
       }
-      section.append(panel);
+      content.append(panel);
     }
-    if (lastError) section.append(nodeElement("p", "wizard-error", lastError));
+    if (lastError) content.append(nodeElement("p", "wizard-error", lastError));
+    section.append(content);
     root.append(section);
   }
 
   function render() {
     // Capture the live DOM state synchronously before polling replaces it.
     const previousOutput = root.querySelector?.(".compact-route-details");
+    const previousPanel = root.querySelector?.(".compact-tab-content");
+    const previousTab = previousPanel?.getAttribute("aria-labelledby");
+    const panelScroll = previousPanel?.scrollTop ?? 0;
+    const focusedTab = document.activeElement?.id?.startsWith("compact-tab-") ? document.activeElement.id : null;
     const scrollPositions = Array.from((root.querySelectorAll?.(".compact-route-output") ?? []), node => ({top:node.scrollTop, left:node.scrollLeft}));
     const selection = window.getSelection?.();
     if (compact && compactTab==="output" && previousOutput && selection && !selection.isCollapsed && previousOutput.contains(selection.anchorNode)) return;
     root.replaceChildren();
     if (compact) {
       renderCompactSetup();
+      const nextPanel = root.querySelector?.(".compact-tab-content");
+      if(nextPanel && nextPanel.getAttribute("aria-labelledby")===previousTab) nextPanel.scrollTop=panelScroll;
+      if(focusedTab) root.querySelector?.("#"+focusedTab)?.focus({preventScroll:true});
       (root.querySelectorAll?.(".compact-route-output") ?? []).forEach((node,index) => {
         if (scrollPositions[index]) { node.scrollTop = scrollPositions[index].top; node.scrollLeft = scrollPositions[index].left; }
       });
