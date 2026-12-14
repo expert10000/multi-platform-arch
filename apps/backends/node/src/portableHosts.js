@@ -1,3 +1,4 @@
+import {createHostStatusRegistry} from "./hostStatusRegistry.js";
 import { spawn } from "node:child_process";
 import { stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -18,6 +19,8 @@ export function createPortableHostController({
   const packageRoot = resolve(root);
   const supported = platform === "win32" && architecture === "x64";
   const processes = new Map();
+  const reporting = new Map();
+  const connectionFor=key=>reporting.get(key)?.registry.status()??null;
 
   async function checkPackage(key) {
     if (!supported) {
@@ -47,14 +50,14 @@ export function createPortableHostController({
       const packageStatus = await checkPackage(key);
       const processStatus = processes.get(key);
       if (isActive(processStatus) || (processStatus && packageStatus.state === "available")) {
-        return { ...processStatus };
+        return { ...processStatus, connection:connectionFor(key) };
       }
       return packageStatus;
     }));
     return { supported, hosts, checkedAt: new Date().toISOString() };
   }
 
-  async function open(key, { backend, backendSource = "native", backendUrl }) {
+  async function open(key, { backend, backendSource = "native", backendUrl, adminUrl="http://127.0.0.1:3400" }) {
     if (!executables.has(key)) {
       return { key, state: "unsupported", detail: "Select a supported portable desktop host." };
     }
@@ -69,20 +72,25 @@ export function createPortableHostController({
 
     const record = { key, state: "starting", detail: "Starting the portable process.", backend, backendSource, backendUrl };
     processes.set(key, record);
+    const registry=createHostStatusRegistry({allowDocker:true});
+    const credential=registry.begin();
+    const reportingRecord={registry,pid:null};reporting.set(key,reportingRecord);
 
     const executablePath = join(packageRoot, key, executables.get(key));
     const markLaunchError = () => {
+      registry.clear();
       record.state = "failed";
       record.detail = "Windows could not start the package executable. Check the published files and Windows requirements.";
     };
     try {
       const child = spawnProcess(executablePath, [], {
         cwd: dirname(executablePath),
-        env: { ...process.env, DZONE_BACKEND_URL: backendUrl },
+        env: { ...process.env, DZONE_BACKEND_URL: backendUrl,DZONE_HOST_TOKEN:credential,DZONE_HOST_ADMIN_URL:adminUrl,DZONE_HOST_REPORT_PATH:"/runtime/deployments/portable/"+key+"/report" },
         shell: false,
         stdio: "ignore",
         windowsHide: false
       });
+      reportingRecord.pid=child.pid;
       await new Promise(resolveLaunch => {
         child.once("spawn", () => {
           record.state = "running";
@@ -95,6 +103,7 @@ export function createPortableHostController({
         });
         child.once("exit", (code, signal) => {
           if (processes.get(key) !== record) return;
+          registry.clear();
           if (code === 0) {
             processes.delete(key);
           } else {
@@ -110,5 +119,5 @@ export function createPortableHostController({
     return { ...record };
   }
 
-  return { getStatus, open };
+  return { getStatus, open, authorizeReport(key,token){return reporting.get(key)?.registry.authorize(token)===true;}, acceptReport(key,input,token){const entry=reporting.get(key);return !!entry&&entry.registry.authorize(token)&&isActive(processes.get(key))&&entry.registry.accept(input,entry.pid);} };
 }
