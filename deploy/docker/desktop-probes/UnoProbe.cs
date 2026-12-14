@@ -17,18 +17,40 @@ public sealed class UnoProbe : StackPanel {
  readonly TextBox tags=new(){PlaceholderText="Tags, comma separated"};
  readonly StackPanel rows=new(){Spacing=8};
  Snapshot? data; bool busy; bool connected; bool loaded;
- public UnoProbe(){
+ public UnoProbe() : this(null) { }
+
+ public UnoProbe(string? backendUrl){
   Background=Brush(241,245,248);
   var body=new StackPanel{Spacing=10,Margin=new Thickness(20)};
   body.Children.Add(new TextBlock{Text="DZONE / DESKTOP WORKSPACE",FontSize=13,Foreground=Brush(20,121,111)});
   body.Children.Add(new TextBlock{Text="Document workspace",FontSize=28,Foreground=Brush(22,43,66)});
-  body.Children.Add(new TextBlock{Text=OperatingSystem.IsBrowser()?"Uno WebAssembly · shared document API":"Uno Skia · Docker · shared document API",Foreground=Brush(82,100,119)});
   var actions=new StackPanel{Orientation=Orientation.Horizontal,Spacing=10};
-  actions.Children.Add(Action("Node.js",async()=>{api.BaseUrl=OperatingSystem.IsBrowser()?"http://127.0.0.1:16083/api/node":"http://node:3400";await Load();}));
-  actions.Children.Add(Action("Spring Boot",async()=>{api.BaseUrl=OperatingSystem.IsBrowser()?"http://127.0.0.1:16083/api/spring":"http://spring:3200";await Load();}));
+  if (backendUrl is not null)
+  {
+   api.BaseUrl = backendUrl;
+   var backendAddress = new TextBox { Header = "Backend URL", Text = backendUrl };
+   body.Children.Add(backendAddress);
+   actions.Children.Add(Action("Connect", async () =>
+   {
+    var address = backendAddress.Text.Trim().TrimEnd('/');
+    if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+    {
+     throw new InvalidOperationException("Enter an HTTP or HTTPS backend URL");
+    }
+
+    api.BaseUrl = address;
+    await Load(null);
+   }));
+  }
+  else
+  {
+   body.Children.Add(new TextBlock{Text=OperatingSystem.IsBrowser()?"Uno WebAssembly · shared document API":"Uno Skia · Docker · shared document API",Foreground=Brush(82,100,119)});
+   actions.Children.Add(Action("Node.js",async()=>{api.BaseUrl=OperatingSystem.IsBrowser()?"http://127.0.0.1:16083/api/node":"http://node:3400";await Load();}));
+   actions.Children.Add(Action("Spring Boot",async()=>{api.BaseUrl=OperatingSystem.IsBrowser()?"http://127.0.0.1:16083/api/spring":"http://spring:3200";await Load();}));
+   if(OperatingSystem.IsBrowser())api.BaseUrl="http://127.0.0.1:16083/api/node";
+  }
   actions.Children.Add(Action("Refresh",Load));
   actions.Children.Add(Action("New document",()=>{documents.SelectedIndex=-1;title.Text="";tags.Text="";status.SelectedIndex=0;health.Text="New document · select Create document";return Task.CompletedTask;}));
-  if(OperatingSystem.IsBrowser())api.BaseUrl="http://127.0.0.1:16083/api/node";
   body.Children.Add(Panel(actions,health,metrics));
   var sidebar=Panel(Heading("01 / Workspace"),workspaces,name,Action("Create workspace",async()=>{var w=await api.CreateWorkspace(Required(name.Text));name.Text="";await Load(w.Id);}));
   var editor=Panel(Heading("03 / Document editor"),documents,title,tags,status,Action("Create document",async()=>{var w=SelectedWorkspace();var d=await api.CreateDocument(w.Id,Required(title.Text),PlatformClient.Tags(tags.Text));await Load(w.Id,d.Id);}),Action("Save selected document",async()=>{var d=SelectedDoc();await api.Update(d.Id,Required(title.Text),status.SelectedItem?.ToString()??"draft",PlatformClient.Tags(tags.Text));await Load(d.WorkspaceId,d.Id);}));

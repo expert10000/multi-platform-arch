@@ -4,14 +4,15 @@ import { readFile } from "node:fs/promises";
 
 const base = new URL("../apps/hosts/admin/public/", import.meta.url);
 
-test("architecture diagram is the initial Central Admin view and Document Demo remains prominent", async () => {
+test("deployment dashboard is the initial Central Admin view with separate Architecture and Document Flow tabs", async () => {
   const html = await readFile(new URL("index.html", base), "utf8");
   const script = await readFile(new URL("app.js", base), "utf8");
-  assert.match(script, /activeCentralSection:\s*"platform"/);
-  assert.match(html, /class="central-view active" data-central-view="platform"/);
-  assert.match(html, /class="central-tab active"[^>]+data-central-section="platform"/);
+  assert.match(script, /activeCentralSection:\s*"dashboard"/);
+  assert.match(html, /class="central-view active"[^>]+data-central-view="dashboard"/);
+  assert.match(html, /class="central-tab active"[^>]+data-central-section="dashboard"/);
+  assert.ok(html.indexOf('data-central-section="dashboard"') < html.indexOf('data-central-section="platform"'));
+  assert.ok(html.indexOf('data-central-section="platform"') < html.indexOf('data-central-section="setup"'));
   assert.ok(html.indexOf('data-central-section="setup"') < html.indexOf('data-central-section="flow"'));
-  assert.ok(html.indexOf('data-central-section="flow"') < html.indexOf('data-central-section="platform"'));
 });
 
 test("storage configuration is advanced while shared mode is the default visible path", async () => {
@@ -41,7 +42,7 @@ test("backend quick start retains explicit limitations and separate host control
 test("selected backend demo runs the real contract experiment and shared comparison remains separate", async () => {
   const script = await readFile(new URL("app.js", base), "utf8");
   const lab = await readFile(new URL("runtimeExperimentLab.js", base), "utf8");
-  assert.match(script, /guidedDocumentDemo\.open\(\{ backend: key, host \}\)/);
+  assert.match(script, /guidedDocumentDemo\.open\(\{ backend: key, host, storageMode: setupWizard\.storageMode\(\) \}\)/);
   assert.match(script, /guidedDocumentDemoDialog\.showModal\(\)/);
   assert.match(script, /runtimeExperimentLab\.runShared\(\)/);
   assert.match(lab, /async function runBackend\(key, \{ host = "web" \} = \{\}\)/);
@@ -161,7 +162,7 @@ test("user-facing runtime verification wording is connection and readiness, not 
   assert.match(demo, /GET \/health/);
 });
 
-test("Architecture Explorer is leftmost and links to all main application workflows", async () => {
+test("Architecture Explorer precedes Setup and links to all main application workflows", async () => {
   const html = await readFile(new URL("index.html", base), "utf8");
   const explorer = await readFile(new URL("sharedPlatformExplorer.js", base), "utf8");
   const app = await readFile(new URL("app.js", base), "utf8");

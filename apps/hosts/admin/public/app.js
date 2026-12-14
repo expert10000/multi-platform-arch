@@ -1,4 +1,5 @@
 import { createPlatformApi, platformApi } from "/shared/apiClient.js";
+import { createCentralDashboard } from "/admin/centralDashboard.js";
 import { createSetupWizard } from "/admin/setupWizard.js";
 import { createLocalSetupNavigation } from "/admin/localSetupNavigation.js";
 import { createLocalStorageModeControl } from "/admin/localStorageModeControl.js";
@@ -48,7 +49,7 @@ const state = {
     message: "Ready to prepare a document."
   },
   activeWorkspaceId: null,
-  activeCentralSection: "platform",
+  activeCentralSection: "dashboard",
   activeArchitectureSection: "models",
   activeImplementationSection: "hosts"
 };
@@ -161,6 +162,20 @@ const elements = {
   toast: document.querySelector("#toast")
 };
 
+const centralDashboard = createCentralDashboard({
+  root: document.querySelector("#centralDashboard"),
+  api: platformApi,
+  onConfigure: (route) => openArchitectureSetup(route),
+  onNavigate: (section) => {
+    state.activeCentralSection = section;
+    renderCentralView();
+    if (section === "setup") {
+      localSetupNavigation.show("installers");
+      runAction(() => Promise.all([setupWizard.refresh(), localStorageModeControl.refresh(), backendLifecycleControl.refresh()]));
+    }
+  }
+});
+
 const localSetupNavigation = createLocalSetupNavigation({
   root: document.querySelector('[data-central-view="setup"]')
 });
@@ -220,6 +235,7 @@ function restoreArchitectureSetup() {
   if (typeof sharedPlatformExplorer !== "undefined") {
     sharedPlatformExplorer.setRoute(setupWizard.selection());
   }
+  centralDashboard.setRoute(setupWizard.selection());
   setupWizard.setCompact(false);
 }
 
@@ -360,6 +376,7 @@ elements.centralTabs.addEventListener("click", (event) => {
   }
   state.activeCentralSection = button.dataset.centralSection;
   renderCentralView();
+  if (state.activeCentralSection === "dashboard") runAction(() => centralDashboard.refresh());
   if (state.activeCentralSection === "setup") {
     runAction(async () => {
       await Promise.all([setupWizard.refresh(), localStorageModeControl.refresh(),
@@ -413,6 +430,7 @@ window.setInterval(() => {
 }, 2500);
 
 async function initialize() {
+  await centralDashboard.refresh();
   await loadHealth();
   await loadSharedDataStatus();
   await loadRuntimeHealth();

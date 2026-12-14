@@ -1,0 +1,26 @@
+name: paper5-shared-platform-checkout
+
+# Relative to deploy/docker/compose.yaml, the first Compose file on the command line.
+x-checkout-metadata: &checkout-metadata
+  type: bind
+  source: ../../data/docker
+  target: /data
+  bind:
+    create_host_path: true
+
+services:
+  volume-init:
+    volumes:
+      - *checkout-metadata
+  node:
+    environment:
+      DZONE_FILE_STORAGE_PATH: /data/node-files
+    volumes:
+      - *checkout-metadata
+  spring:
+    environment:
+      DZONE_FILE_STORAGE_PATH: /data/spring-files
+    volumes:
+      - *checkout-metadata
+
+volumes: !reset {}

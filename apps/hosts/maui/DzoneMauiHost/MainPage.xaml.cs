@@ -1,23 +1,36 @@
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
+#if !DZONE_PORTABLE
 using Microsoft.Maui.Storage;
+#endif
 
 namespace DzoneMauiHost;
 
 public partial class MainPage : ContentPage
 {
+    private const string DefaultBackendUrl = "http://localhost:3400";
+#if !DZONE_PORTABLE
     private const string BackendPreferenceKey = "dzoneMauiBackendUrl";
+#endif
     private readonly HttpClient httpClient = new();
     private readonly SemaphoreSlim refreshGate = new(1, 1);
     private CancellationTokenSource? refreshCancellation;
     private IReadOnlyList<DocumentView> displayedDocuments = [];
-    private string backendUrl = (Environment.GetEnvironmentVariable("DZONE_BACKEND_URL") ??
-        Preferences.Default.Get(BackendPreferenceKey, "http://localhost:3400")).TrimEnd('/');
+    private string backendUrl = GetInitialBackendUrl();
 
     public MainPage()
     {
         InitializeComponent();
         BackendUrlEntry.Text = backendUrl;
+    }
+
+    private static string GetInitialBackendUrl()
+    {
+        var configuredUrl = Environment.GetEnvironmentVariable("DZONE_BACKEND_URL");
+#if !DZONE_PORTABLE
+        configuredUrl ??= Preferences.Default.Get(BackendPreferenceKey, DefaultBackendUrl);
+#endif
+        return (configuredUrl ?? DefaultBackendUrl).TrimEnd('/');
     }
 
     protected override void OnAppearing()
@@ -46,7 +59,9 @@ public partial class MainPage : ContentPage
         StopRefresh();
         backendUrl = candidate;
         BackendUrlEntry.Text = backendUrl;
+#if !DZONE_PORTABLE
         Preferences.Default.Set(BackendPreferenceKey, backendUrl);
+#endif
         displayedDocuments = [];
         BindableLayout.SetItemsSource(DocumentList, displayedDocuments);
         NoDocumentsLabel.IsVisible = true;

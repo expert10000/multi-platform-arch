@@ -1,6 +1,9 @@
 // Node Central Admin-only runtime controls; deliberately excluded from the
 // runtime-independent OpenAPI document-operation contract.
 export const localAdminOperations = Object.freeze({
+  getDockerStatus: "GET /runtime/deployments/docker/status",
+  getPortableStatus: "GET /runtime/deployments/portable/status",
+  launchPortableHost: "POST /runtime/deployments/portable/{host}/open",
   getManagedBackendStatus: "GET /runtime/backends/status",
   getStorageMode: "GET /runtime/storage-mode",
   configureStorageMode: "POST /runtime/storage-mode",
@@ -48,6 +51,19 @@ export const platformApi = createPlatformApi();
 
 export function createPlatformApi({ baseUrl = "" } = {}) {
   return {
+    getDockerStatus() {
+      return request(baseUrl, "/runtime/deployments/docker/status");
+    },
+    getPortableStatus() {
+      return request(baseUrl, "/runtime/deployments/portable/status");
+    },
+    async launchPortableHost(host, backend) {
+      if (host !== "uno" && host !== "maui") throw new Error("Select a supported portable desktop host.");
+      return request(baseUrl, `/runtime/deployments/portable/${host}/open`, {
+        method: "POST",
+        body: { backend }
+      });
+    },
     getHealth() {
       return request(baseUrl, "/health");
     },
