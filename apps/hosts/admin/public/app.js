@@ -1,3 +1,4 @@
+import { mountCrossRuntimePanel } from "/admin/crossRuntimePanel.js";
 import { mountDeploymentSelector } from "/admin/deploymentSelector.js";
 import { mountRuntimeDashboard } from "/admin/runtimeDashboard.js";
 import { createPlatformApi, platformApi } from "/shared/apiClient.js";
@@ -254,6 +255,8 @@ const backendLifecycleControl = createBackendLifecycleControl({
   api: platformApi
 });
 
+const readbackPanel = mountCrossRuntimePanel(document.querySelector("#crossRuntimeReadback"),{createApi:createPlatformApi});
+document.querySelector("#openCrossRuntimeReadback")?.addEventListener("click",()=>{document.querySelector('[data-central-section="experiment"]')?.click();readbackPanel?.load();});
 const runtimeExperimentLab = createRuntimeExperimentLab({
   root: document.querySelector("#runtimeExperimentLab"),
   createApi: createPlatformApi
