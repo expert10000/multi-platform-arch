@@ -38,6 +38,7 @@ export function routeIssue(route) {
 
 export function mountDeploymentSelector(root, {
   onNative,
+  onRouteChange = () => {},
   api,
   request = fetch,
   confirmLaunch = message => window.confirm(message),
@@ -97,8 +98,10 @@ export function mountDeploymentSelector(root, {
     launchUrl = "";
     if (enteringPortable) {
       if (!PORTABLE_HOSTS.has(route.host)) route.host = "uno";
+      onRouteChange({...route});
       return checkingPackages ? render() : refreshPortableStatus();
     }
+    onRouteChange({...route});
     render();
   }
 
@@ -276,4 +279,5 @@ export function mountDeploymentSelector(root, {
   }
 
   render();
+  onRouteChange({...route});
 }
