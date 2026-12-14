@@ -14,9 +14,9 @@ export function createHostStatusRegistry({now=Date.now,ttl=15000}={}){
   accept(input,pid){
    if(!input||input.pid!==pid||!Number.isInteger(pid)||typeof input.visible!=="boolean")return false;
    const identity=nativeBackendIdentity(input.backendUrl);
-   if(!identity)return false;
+   if(!identity){report=null;return false;}
    const connected=input.ok===true&&input.runtime===identity.runtime;
-   report={backendUrl:"http://127.0.0.1:"+identity.port,runtime:identity.runtime,connected,visible:input.visible,observedAt:now()};
+   report={backendUrl:"http://127.0.0.1:"+identity.port,runtime:typeof input.runtime==="string"&&[...identities.values()].includes(input.runtime)?input.runtime:null,expectedRuntime:identity.runtime,connected,visible:input.visible,observedAt:now()};
    return true;
   },
   status(){return report&&now()-report.observedAt<=ttl?{...report}:null;}
