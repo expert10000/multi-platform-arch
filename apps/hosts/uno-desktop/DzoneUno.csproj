@@ -8,8 +8,10 @@
     <ApplicationId>org.dzone.unodesktop</ApplicationId>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <DefineConstants>$(DefineConstants);DZONE_HOST_REPORTING</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../shared/dotnet/HostStatusReporter.cs" Link="HostStatusReporter.cs" />
     <Compile Include="../../../deploy/docker/desktop-probes/PlatformClient.cs" Link="PlatformClient.cs" />
     <Compile Include="../../../deploy/docker/desktop-probes/UnoProbe.cs" Link="UnoProbe.cs" />
   </ItemGroup>
