@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("dzoneDesktop", {
+  reportHealth: (payload) => ipcRenderer.invoke("report-host-health",payload),
   openBrowser: (routePath, baseUrl) =>
     ipcRenderer.invoke("open-platform-browser", { path: routePath, baseUrl }),
   onBackendChanged: (callback) => {
