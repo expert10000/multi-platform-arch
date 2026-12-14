@@ -6,6 +6,8 @@ const runtimeMethods = new Map([
   ["/runtime/docker/status", new Set(["GET"])],
   ["/runtime/docker/action", new Set(["POST"])],
   ["/runtime/admin-session", new Set(["GET"])],
+  ["/runtime/hosts/electron/status", new Set(["GET"])],
+  ["/runtime/setup/electron-deps/remove", new Set(["POST"])],
   ["/runtime/hosts/electron/open", new Set(["POST"])],
   ["/runtime/hosts/electron/close", new Set(["POST"])],
   ["/runtime/hosts/dotnet-desktop/open", new Set(["POST"])],
