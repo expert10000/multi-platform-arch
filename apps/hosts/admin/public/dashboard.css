@@ -99,3 +99,5 @@
 @media (max-width:650px) {
   .dashboard-native-runtime .dashboard-runtime-grid {grid-auto-rows:minmax(158px,auto);}
 }
+
+#crossRuntimeReadback{margin-bottom:14px;display:grid;gap:12px;padding:18px}.readback-fields{display:grid;grid-template-columns:1fr 2fr;gap:12px}.readback-field{display:grid;gap:5px;min-width:0}.readback-field select{width:100%;min-width:0;padding:8px}.readback-id{overflow-wrap:anywhere;font-size:12px}@media(max-width:700px){.readback-fields{grid-template-columns:1fr}}
