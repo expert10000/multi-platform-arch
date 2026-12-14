@@ -19,6 +19,7 @@ const platform = createSqlitePlatform({ databasePath });
 const managed = process.env.DZONE_ADMIN_MANAGED === "1";
 const configPath = process.env.DZONE_ADMIN_CONFIG_PATH;
 const server = createServer(platform, {
+  fileStorageRoot: process.env.DZONE_FILE_STORAGE_PATH,
   getStorageMode: () => ({
     mode: storageMode,
     managed,

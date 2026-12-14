@@ -1,0 +1,16 @@
+<Project Sdk="Uno.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net10.0-desktop</TargetFrameworks>
+    <OutputType>WinExe</OutputType>
+    <UnoSingleProject>true</UnoSingleProject>
+    <UseMonoRuntime>false</UseMonoRuntime>
+    <ApplicationTitle>Dzone Uno Desktop</ApplicationTitle>
+    <ApplicationId>org.dzone.unodesktop</ApplicationId>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../deploy/docker/desktop-probes/PlatformClient.cs" Link="PlatformClient.cs" />
+    <Compile Include="../../../deploy/docker/desktop-probes/UnoProbe.cs" Link="UnoProbe.cs" />
+  </ItemGroup>
+</Project>

@@ -1,6 +1,8 @@
 import { createServer as createHttpServer } from "node:http";
 import { spawn } from "node:child_process";
 import { createLocalManagementSecurity } from "./localManagementSecurity.js";
+import { getDockerStatus } from "./dockerStatus.js";
+import { createPortableHostController } from "./portableHosts.js";
 import { existsSync } from "node:fs";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, extname, join, normalize } from "node:path";
@@ -55,6 +57,7 @@ export function createServer(
     getElectronDependenciesStatus,
     launchPythonBackend,
     closePythonBackend,
+    portableHostController = createPortableHostController(),
     getStorageMode = () => ({
       mode: process.env.DZONE_STORAGE_MODE === "shared" ? "shared" : "independent",
       managed: false,
@@ -238,6 +241,23 @@ export function createServer(
           pythonBackendController.getStatus?.() ?? Promise.resolve({ key: "python", state: "unknown", managed: false, canStop: false })
         ]);
         return sendJson(response, 200, { backends: [spring, aspnet, python] });
+      }
+
+      if (method === "GET" && path === "/runtime/deployments/docker/status") {
+        return sendJson(response, 200, await (options.getDockerStatus || getDockerStatus)());
+      }
+
+      if (method === "GET" && path === "/runtime/deployments/portable/status") {
+        return sendJson(response, 200, await portableHostController.getStatus());
+      }
+
+      const portableOpen = /^\/runtime\/deployments\/portable\/(uno|maui)\/open$/.exec(path);
+      if (method === "POST" && portableOpen) {
+        const { backend, backendUrl } = await readPortableBackend(request);
+        const { state: status, key: host, detail, ...selection } = await portableHostController.open(portableOpen[1], { backend, backendUrl });
+        const result = { host, status, detail, ...selection };
+        if (status === "running" || status === "starting") return sendJson(response, 202, result);
+        return sendJson(response, status === "failed" ? 500 : 409, { ...result, error: detail });
       }
 
       if (method === "POST" && path === "/runtime/backends/spring/setup") {
@@ -1445,6 +1465,23 @@ function selectedDocumentBackendUrl(input, defaultUrl) {
     throw new ValidationError("Select a supported local document backend.");
   }
   return DOCUMENT_BACKEND_URLS[input.backend];
+}
+
+async function readPortableBackend(request) {
+  let input;
+  try {
+    input = await readJson(request);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    throw new ValidationError("Enter a supported local document backend as JSON.");
+  }
+  if (!input || Object.keys(input).length !== 1 || typeof input.backend !== "string") {
+    throw new ValidationError("Select a supported local document backend.");
+  }
+  const backend = input.backend;
+  const address = request.socket.localAddress === "::1" ? "[::1]" : "127.0.0.1";
+  const backendUrl = backend === "node" ? `http://${address}:${request.socket.localPort}` : selectedDocumentBackendUrl(input);
+  return { backend, backendUrl };
 }
 
 function requestBaseUrl(request) {

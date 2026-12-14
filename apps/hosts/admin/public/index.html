@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>DZONE Shared Platform</title>
     <link rel="stylesheet" href="/admin/styles.css">
+    <link rel="stylesheet" href="/admin/dashboard.css">
   </head>
   <body>
     <header class="topbar">
@@ -20,7 +21,8 @@
 
     <main class="central-shell">
       <nav class="central-tabs" id="centralTabs" role="tablist" aria-label="Central admin sections">
-        <button class="central-tab active" type="button" role="tab" aria-selected="true" data-central-section="platform">Architecture Explorer</button>
+        <button class="central-tab active" id="centralDashboardTab" type="button" role="tab" aria-controls="centralDashboardView" aria-selected="true" data-central-section="dashboard">Central Admin</button>
+        <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="platform">Architecture Explorer</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="setup">Setup &amp; Runtimes</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="flow">Document Flow</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="workspaces">Workspace Data</button>
@@ -28,7 +30,11 @@
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="runtime">Technical Details</button>
       </nav>
 
-      <section class="central-view active" data-central-view="platform" role="tabpanel">
+      <section class="central-view active" id="centralDashboardView" data-central-view="dashboard" role="tabpanel" aria-labelledby="centralDashboardTab">
+        <div id="centralDashboard"></div>
+      </section>
+
+      <section class="central-view" data-central-view="platform" role="tabpanel" hidden>
         <section class="panel platform-explorer-shell" id="sharedPlatformExplorer" aria-label="Shared Platform Explorer"></section>
       </section>
 

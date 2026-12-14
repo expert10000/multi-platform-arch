@@ -68,6 +68,25 @@ This is an explanatory architecture trace, not server-side instrumentation.
 The **Local Setup** tab installs optional runtimes, while the **Experiment Lab**
 compares API behavior across separately stored backend implementations.
 
+## Central Admin deployment dashboard
+
+On Windows x64, run the checkout bootstrap from the repository root. It installs
+private build tools, builds the two portable desktop packages and starts Central
+Admin. Add `-Docker` to build and start the checkout's Compose backends with an
+already running Docker Desktop Linux engine.
+
+```powershell
+powershell -NoProfile -File scripts/setup-portable-windows.ps1
+```
+
+Start `npm run start:admin` and open [Central Admin](http://127.0.0.1:3400/).
+The dashboard lists native source launch options, the partial Docker Compose
+deployment and Windows x64 portable packages for Uno Desktop and MAUI Windows.
+Choose a host, backend and storage
+mode, then use **Refresh status** to check local runtime or container state.
+See the [deployment dashboard guide](docs/central-admin-deployments.md) for the
+supported combinations, Compose profile URLs and limits of each status check.
+
 ## Run
 
 ```bash

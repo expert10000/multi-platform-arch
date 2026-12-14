@@ -40,7 +40,7 @@ test("central admin exposes hosts backends and workers panels", async () => {
   assert.match(html, /data-central-section="workspaces"/);
   assert.match(html, /Local Setup/);
   assert.match(html, /localSetupDetail/);
-  assert.match(appSource, /activeCentralSection: "platform"/);
+  assert.match(appSource, /activeCentralSection: "dashboard"/);
   assert.match(appSource, /renderCentralView/);
   assert.match(appSource, /renderLocalSetup/);
   assert.match(html, /Fresh Clone Setup/);
@@ -182,6 +182,11 @@ test("distinct web host exposes workspace document and job surfaces", async () =
   assert.match(appSource, /renderWorkspaces/);
   assert.match(appSource, /renderDocuments/);
   assert.match(appSource, /renderJobs/);
+});
+
+test("Web Host selects the published Spring port when served through Compose", async () => {
+  const source = await readFile(new URL("../apps/hosts/web/public/app.js", import.meta.url), "utf8");
+  assert.match(source, /spring:\s*window\.location\.port === "13400"\s*\?\s*"http:\/\/127\.0\.0\.1:13200"\s*:\s*"http:\/\/127\.0\.0\.1:3200"/);
 });
 
 test("electron host exposes desktop workspace document and job surfaces", async () => {
