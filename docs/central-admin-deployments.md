@@ -52,7 +52,8 @@ storage change and manage locally started backends. [Local onboarding and storag
 The dashboard uses local backend status and HTTP health to report observed
 runtime state. Confirm a desktop window and its backend connection in the
 application. The **Experiment Lab** targets the native backend ports for
-document API experiments.
+document API experiments. The **Cross-runtime readback** panel separately supports
+Native Windows and Docker Desktop.
 
 ## Docker
 
@@ -100,6 +101,18 @@ A running container confirms a running container process. Use `/health` on
 published backend ports to confirm runtime identity and open each supported host
 to verify its UI. To exercise shared metadata and persistence, follow the
 [Compose API and restart checks](paper5-docker-experiment.md).
+
+### Cross-runtime readback
+
+From native Central Admin, open **Experiment Lab → Cross-runtime readback**,
+choose **Docker Desktop** and load documents. All four services must be running
+for a 4/4 result. Create a synthetic demo document via the Docker Web workspace
+if the Docker database is empty. Select that document and verify across all four
+runtimes. Export JSON to preserve the environment, endpoints, observed metadata
+and per-request timings. Switching environments clears the current selection and
+report; export evidence first. The panel never changes documents, starts containers
+or falls back to native endpoints. Matching metadata alone does not establish physical
+database identity or prove desktop GUI qualification. Single timings are not benchmarks.
 
 ## Portable
 
