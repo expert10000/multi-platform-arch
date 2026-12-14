@@ -57,11 +57,11 @@ export function createPlatformApi({ baseUrl = "" } = {}) {
     getPortableStatus() {
       return request(baseUrl, "/runtime/deployments/portable/status");
     },
-    async launchPortableHost(host, backend) {
+    async launchPortableHost(host, backend, backendSource = "native") {
       if (host !== "uno" && host !== "maui") throw new Error("Select a supported portable desktop host.");
       return request(baseUrl, "/runtime/deployments/portable/" + host + "/open", {
         method: "POST",
-        body: { backend }
+        body: { backend, backendSource }
       });
     },
     getHealth() {

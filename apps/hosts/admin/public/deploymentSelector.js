@@ -11,6 +11,12 @@ const PORTABLE_HOSTS = new Map([
   ["maui", "MAUI Windows"]
 ]);
 
+const BACKEND_LOCATIONS = [["docker", "Docker Desktop", "▦"], ["native", "Native Windows", "▣"]];
+
+function backendLocationName(source) {
+  return BACKEND_LOCATIONS.find(([key]) => key === source)?.[1];
+}
+
 const PORTABLE_STATES = new Map([
   ["available", ["Package ready", "online"]],
   ["missing", ["Package missing", "neutral"]],
@@ -38,7 +44,7 @@ export function mountDeploymentSelector(root, {
   openWindow = () => window.open("about:blank", "_blank")
 }) {
   if (!root) return;
-  const route = { environment: "native", host: "electron", backend: "spring", storage: "shared" };
+  const route = { environment: "native", host: "electron", backend: "spring", backendSource: "docker", storage: "shared" };
   let busy = false;
   let feedback = "";
   let launchUrl = "";
@@ -59,11 +65,11 @@ export function mountDeploymentSelector(root, {
     return id === "maui" && route.environment === "native" ? ".NET MAUI (Windows)" : name;
   }
 
-  function section(key, title) {
+  function section(key, title, choices = CHOICES[key]) {
     const block = el("section", "deployment-layer");
     block.append(el("h3", "", title));
     const grid = el("div", "deployment-choices deployment-" + key);
-    for (const [id, name, icon] of CHOICES[key]) {
+    for (const [id, name, icon] of choices) {
       if (key === "host" && route.environment === "portable" && !PORTABLE_HOSTS.has(id)) continue;
       const active = route[key] === id;
       const button = el("button", "deployment-choice" + (active ? " selected" : ""));
@@ -134,7 +140,10 @@ export function mountDeploymentSelector(root, {
       const item = el("li", "dashboard-runtime-card");
       const backend = CHOICES.backend.find(([id]) => id === row?.backend)?.[1];
       item.append(el("strong", "", name), el("span", "dashboard-state " + style, state));
-      if (backend) item.append(el("small", "", "Backend: " + backend));
+      if (backend) {
+        const location = backendLocationName(row.backendSource);
+        item.append(el("small", "", "Backend: " + (location ? location + " · " : "") + backend));
+      }
       if (row?.detail) item.append(el("small", "", row.detail));
       list.append(item);
     }
@@ -165,10 +174,12 @@ export function mountDeploymentSelector(root, {
       if (portable) feedback = "Starting " + PORTABLE_HOSTS.get(chosen.host) + "…";
       render();
       try {
-        const storage = await api.getStorageMode();
-        if (storage.mode !== "shared") throw Error("Switch native storage to Shared SQLite in Setup & Runtimes first.");
+        if (!portable || chosen.backendSource === "native") {
+          const storage = await api.getStorageMode();
+          if (storage.mode !== "shared") throw Error("Switch native storage to Shared SQLite in Setup & Runtimes first.");
+        }
         if (portable) {
-          const result = await api.launchPortableHost(chosen.host, chosen.backend);
+          const result = await api.launchPortableHost(chosen.host, chosen.backend, chosen.backendSource);
           feedback = result?.detail || "Launch requested. Verify the selected backend in the application window.";
         } else {
           onNative({ host: chosen.host, backend: chosen.backend });
@@ -222,10 +233,13 @@ export function mountDeploymentSelector(root, {
     root.classList.toggle("deployment-portable", portable);
     root.append(el("p", "eyebrow", "DZONE / SHARED PLATFORM EXPLORER"), el("h2", "", "Application deployment"),
       section("environment", "01 / Deployment environment"), section("host", "02 / Application host"),
-      el("div", "deployment-contract", "▤  Shared OpenAPI contract"), section("backend", "03 / Backend runtime"), section("storage", "04 / Storage"));
+      el("div", "deployment-contract", "▤  Shared OpenAPI contract"));
+    if (portable) root.append(section("backendSource", "Backend location", BACKEND_LOCATIONS));
+    root.append(section("backend", "03 / Backend runtime"), section("storage", "04 / Storage"));
     const summary = el("div", "deployment-summary");
     const selected = Object.keys(CHOICES).map(key => {
       const [id, name] = CHOICES[key].find(([id]) => id === route[key]);
+      if (portable && key === "backend") return backendLocationName(route.backendSource) + " · " + name;
       return choiceName(key, id, name);
     });
     summary.append(el("small", "", "Selected configuration"), el("strong", "", selected.join(" → ")));
@@ -241,9 +255,13 @@ export function mountDeploymentSelector(root, {
     button.disabled = busy || !!issue || (portable && !canLaunchPortable());
     button.onclick = launch;
     root.append(button);
-    const instruction = portable
-      ? "Start the selected backend in Setup & Runtimes, then verify its connection in the application window."
-      : "Select a route, then launch. Docker images must be built before first use.";
+    let instruction = "Select a route, then launch. Docker images must be built before first use.";
+    if (portable) {
+      const state = portableStatus?.hosts?.find(item => item.key === route.host)?.state;
+      if (state === "running") instruction = "Close the running app and refresh packages to launch it with another backend.";
+      else if (route.backendSource === "docker") instruction = "Choose a running backend from Docker deployment. Central Admin supplies its address to the app.";
+      else instruction = "Start the selected backend in Setup & Runtimes, then verify its connection in the application window.";
+    }
     const message = el("p", "deployment-message", issue || feedback || instruction);
     message.setAttribute("role", "status");
     root.append(message);

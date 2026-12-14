@@ -1,7 +1,10 @@
 import { qualifyElectron } from "./runtimeQualification.js";
 import { createServer as createHttpServer } from "node:http";
 import { spawn } from "node:child_process";
-import { createDockerController, services as dockerServices, deploymentPlan } from "./dockerController.js";
+import {
+  createDockerController, services as dockerServices, deploymentPlan,
+  publishedDockerBackend, isPublishedDockerBackendReady
+} from "./dockerController.js";
 import { createLocalManagementSecurity } from "./localManagementSecurity.js";
 import { createPortableHostController } from "./portableHosts.js";
 import { existsSync } from "node:fs";
@@ -193,6 +196,11 @@ export function createServer(
       const portableOpen = /^\/runtime\/deployments\/portable\/(uno|maui)\/open$/.exec(path);
       if (method === "POST" && portableOpen) {
         const selection = await readPortableBackend(request);
+        if (selection.backendSource === "docker" && !await isPublishedDockerBackendReady(selection.backend, options.dockerBackendRequest)) {
+          return sendJson(response, 503, {
+            error: `The selected Docker backend is not ready at ${selection.backendUrl}. Start it in Docker deployment, then try again.`
+          });
+        }
         const { state: status, key: host, detail, ...backend } = await portableHostController.open(portableOpen[1], selection);
         const result = { host, status, detail, ...backend };
         if (status === "running" || status === "starting") return sendJson(response, 202, result);
@@ -1542,13 +1550,16 @@ async function readPortableBackend(request) {
     if (!(error instanceof SyntaxError)) throw error;
     throw new ValidationError("Enter a supported local document backend as JSON.");
   }
-  if (!input || Object.keys(input).length !== 1 || typeof input.backend !== "string") {
+  if (!input || typeof input.backend !== "string" || !Object.hasOwn(DOCUMENT_BACKEND_URLS, input.backend) ||
+      Object.keys(input).some(key => key !== "backend" && key !== "backendSource")) {
     throw new ValidationError("Select a supported local document backend.");
   }
-  const { backend } = input;
+  const { backend, backendSource = "native" } = input;
+  if (backendSource === "docker") return { backend, backendSource, backendUrl: publishedDockerBackend(backend).url };
+  if (backendSource !== "native") throw new ValidationError("Select Docker Desktop or Native Windows for the backend location.");
   const address = request.socket.localAddress === "::1" ? "[::1]" : "127.0.0.1";
   const backendUrl = backend === "node" ? "http://" + address + ":" + request.socket.localPort : selectedDocumentBackendUrl(input);
-  return { backend, backendUrl };
+  return { backend, backendSource, backendUrl };
 }
 
 function requestBaseUrl(request) {

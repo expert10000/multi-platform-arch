@@ -54,7 +54,7 @@ export function createPortableHostController({
     return { supported, hosts, checkedAt: new Date().toISOString() };
   }
 
-  async function open(key, { backend, backendUrl }) {
+  async function open(key, { backend, backendSource = "native", backendUrl }) {
     if (!executables.has(key)) {
       return { key, state: "unsupported", detail: "Select a supported portable desktop host." };
     }
@@ -62,12 +62,12 @@ export function createPortableHostController({
     const packageStatus = await checkPackage(key);
     const previous = processes.get(key);
     if (isActive(previous)) {
-      if (previous.backend === backend && previous.backendUrl === backendUrl) return { ...previous };
+      if (previous.backend === backend && previous.backendSource === backendSource && previous.backendUrl === backendUrl) return { ...previous };
       return { ...previous, state: "conflict", detail: "Close the tracked window before launching it with another backend." };
     }
     if (packageStatus.state !== "available") return packageStatus;
 
-    const record = { key, state: "starting", detail: "Starting the portable process.", backend, backendUrl };
+    const record = { key, state: "starting", detail: "Starting the portable process.", backend, backendSource, backendUrl };
     processes.set(key, record);
 
     const executablePath = join(packageRoot, key, executables.get(key));

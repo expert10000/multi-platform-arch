@@ -105,11 +105,12 @@ to verify its UI. To exercise shared metadata and persistence, follow the
 
 Portable mode launches **Uno Desktop** and **MAUI Windows** from self-contained,
 unpackaged Windows x64 folders. The runtime files travel with the application.
-Each app connects to a native backend using the address selected in the dashboard.
-Run the backend separately as needed. Its existing storage configuration controls
-where documents are saved. Selecting Node.js uses the Central Admin backend that
-the bootstrap starts. Backend changes made inside a portable app last for that
-session.
+Choose the backend location and runtime in Central Admin. **Docker Desktop** is
+the default location. Start the selected service in **Docker deployment** or run
+the checkout bootstrap with `-Docker` for Node.js and Spring Boot. Central Admin
+checks the selected service and passes its published address to the app on launch.
+Choose **Native Windows** to use a native backend, including the Node.js backend
+that runs Central Admin. The selected backend controls where documents are saved.
 
 The checkout bootstrap builds both packages automatically. To publish manually
 with an existing .NET 10 SDK, install its `maui-windows` workload and run the
@@ -135,7 +136,7 @@ path before starting `npm run start:admin`. The default path is
 `dist/portable/win-x64` in the checkout.
 
 Open the native Central Admin, choose **Portable Windows**, select Uno Desktop or MAUI
-Windows and the backend, then use **Launch**. The host cards distinguish the
+Windows and the backend location and runtime, then use **Launch**. The host cards distinguish the
 presence of package files from a process observed after launch. Confirm the
 connection and document workflow in the app window. Use **Refresh packages** to
 check process state after closing an app. Other portable host and backend

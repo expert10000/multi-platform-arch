@@ -36,17 +36,35 @@ export function deploymentPlan(host,backend){
  return {host,backend,backendUrl:backendTargets[backend],url:host==="web"?`http://127.0.0.1:${backendPorts[backend]}/web/`:`http://127.0.0.1:${hostPorts[host]}/`};
 }
 const runtimeNames=Object.freeze({node:"node",spring:"spring-boot",python:"python",aspnet:"aspnet-core"});
+
+export function publishedDockerBackend(backend) {
+  if (!Object.hasOwn(backendPorts, backend)) throw new Error("Unsupported Docker backend");
+  return { url: `http://127.0.0.1:${backendPorts[backend]}`, runtime: runtimeNames[backend] };
+}
+
+async function checkHttp(url, expectedRuntime, request) {
+  try {
+    const response = await request(url, { signal: AbortSignal.timeout(1500), redirect: "error" });
+    if (response.ok && expectedRuntime) {
+      const value = await response.json();
+      return value?.ok === true && value.runtime === expectedRuntime;
+    }
+    await response.body?.cancel();
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+export function isPublishedDockerBackendReady(backend, request = fetch) {
+  const { url, runtime } = publishedDockerBackend(backend);
+  return checkHttp(`${url}/health`, runtime, request);
+}
+
 async function waitForHttp(url,expectedRuntime,request=fetch){
  const deadline=Date.now()+30000;
  do{
-  try{
-   const response=await request(url,{signal:AbortSignal.timeout(1500),redirect:"error"});
-   if(response.ok){
-    if(!expectedRuntime){await response.body?.cancel();return;}
-    const value=await response.json();
-    if(value.ok===true&&value.runtime===expectedRuntime)return;
-   }else{await response.body?.cancel();}
-  }catch{}
+  if (await checkHttp(url, expectedRuntime, request)) return;
   await new Promise(resolve=>setTimeout(resolve,500));
  }while(Date.now()<deadline);
  throw new Error("Readiness check failed: "+url);

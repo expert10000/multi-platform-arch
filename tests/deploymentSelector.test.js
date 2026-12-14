@@ -16,7 +16,7 @@ test("unsupported storage and native Uno are blocked", () => {
   assert.equal(routeIssue({ environment: "native", host: "electron", backend: "node", storage: "shared" }), "");
 });
 
-test("portable routes support Uno Desktop and MAUI Windows with each native backend", () => {
+test("portable routes support Uno Desktop and MAUI Windows with each backend", () => {
   for (const [host] of CHOICES.host) {
     for (const [backend] of CHOICES.backend) {
       const issue = routeIssue({ environment: "portable", host, backend, storage: "shared" });
@@ -63,19 +63,20 @@ function mountSelector(t, api) {
   return root;
 }
 
-test("portable selector checks packages and launches both hosts with the selected backend", async t => {
+test("portable selector defaults to Docker and launches both hosts with the selected backend", async t => {
   let supported = true;
   const hosts = [
     { key: "uno", state: "missing", detail: "Uno executable is missing." },
     { key: "maui", state: "available", detail: "MAUI executable found." }
   ];
   const launches = [];
+  let nativeStorageChecks = 0;
   const root = mountSelector(t, {
     getPortableStatus: async () => ({ supported, hosts: hosts.map(host => ({ ...host })) }),
-    getStorageMode: async () => ({ mode: "shared" }),
-    launchPortableHost: async (key, backend) => {
-      launches.push([key, backend]);
-      Object.assign(hosts.find(host => host.key === key), { state: "running", backend });
+    getStorageMode: async () => { nativeStorageChecks++; return { mode: "shared" }; },
+    launchPortableHost: async (key, backend, backendSource) => {
+      launches.push([key, backend, backendSource]);
+      Object.assign(hosts.find(host => host.key === key), { state: "running", backend, backendSource });
       return { status: "running", detail: "Verify the backend in the application window." };
     }
   });
@@ -89,20 +90,28 @@ test("portable selector checks packages and launches both hosts with the selecte
   assert.equal(root.find("deployment-launch").disabled, true);
 
   root.find("deployment-host-maui").click();
-  root.find("deployment-backend-python").click();
+  root.find("deployment-backend-spring").click();
   assert.equal(root.find("deployment-launch").textContent, "Launch MAUI Windows");
   await root.find("deployment-launch").click();
-  assert.match(root.text, /Process running.*Backend: Python/);
+  assert.match(root.text, /Process running.*Backend: Docker Desktop · Spring Boot/);
   assert.match(root.text, /Verify the backend in the application window/);
   assert.equal(root.find("deployment-launch").disabled, true);
 
   Object.assign(hosts[0], { state: "available", detail: "Uno executable found." });
   root.find("deployment-host-uno").click();
-  root.find("deployment-backend-aspnet").click();
+  root.find("deployment-backend-node").click();
   await root.find("deployment-packages-refresh").click();
   assert.equal(root.find("deployment-launch").disabled, false);
   await root.find("deployment-launch").click();
-  assert.deepEqual(launches, [["maui", "python"], ["uno", "aspnet"]]);
+  assert.deepEqual(launches, [["maui", "spring", "docker"], ["uno", "node", "docker"]]);
+  assert.equal(nativeStorageChecks, 0);
+
+  hosts[0].state = "available";
+  root.find("deployment-backendSource-native").click();
+  await root.find("deployment-packages-refresh").click();
+  await root.find("deployment-launch").click();
+  assert.deepEqual(launches[2], ["uno", "node", "native"]);
+  assert.equal(nativeStorageChecks, 1);
 
   supported = false;
   await root.find("deployment-packages-refresh").click();
