@@ -148,6 +148,7 @@ export function mountDeploymentSelector(root, {
         const location = backendLocationName(row.backendSource);
         item.append(el("small", "", "Backend: " + (location ? location + " · " : "") + backend));
       }
+      if(row?.connection)item.append(el("small","","Connection: "+(row.connection.connected?row.connection.runtime+" · "+row.connection.backendUrl:"Not connected")));
       if (row?.detail) item.append(el("small", "", row.detail));
       list.append(item);
     }
