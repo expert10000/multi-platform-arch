@@ -233,7 +233,7 @@ export function createServer(
       }
       if (method === "POST" && path === "/runtime/hosts/electron/open") {
         if(electronMutation) return sendJson(response,409,{error:"Electron maintenance in progress."});
-        return sendJson(response, 202, await electronHostController.launchElectronHost({ backendUrl: selectedDocumentBackendUrl(await readJson(request), requestBaseUrl(request)), adminUrl: "http://127.0.0.1:"+request.socket.localPort }));
+        return sendJson(response, 202, await electronHostController.launchElectronHost({ backendUrl: selectedDocumentBackendUrl(await readJson(request), requestBaseUrl(request)), ...(electronHostController.acceptReport ? {adminUrl: "http://127.0.0.1:"+request.socket.localPort} : {}) }));
       }
 
       if (method === "POST" && path === "/runtime/hosts/electron/close") {
