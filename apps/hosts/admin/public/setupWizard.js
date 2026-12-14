@@ -130,6 +130,7 @@ export function createSetupWizard({
   let launchedHostRoute = null;
   let confirmedHostRoute = null;
   let electronProcess = null;
+  let mauiProcess = null;
   let focusedTool = null;
   let advancedOpen = false;
   let compactTab = "setup";
@@ -169,9 +170,11 @@ export function createSetupWizard({
       ? await api.getStorageMode().catch(() => null)
       : null;
     electronProcess = api.getElectronHostStatus ? await api.getElectronHostStatus().catch(()=>null) : null;
+    mauiProcess = api.getMauiHostStatus ? await api.getMauiHostStatus().catch(()=>null) : null;
     if (launchedHostRoute?.host === "electron" && electronProcess?.state !== "running") {
       launchedHostRoute=null; confirmedHostRoute=null;
     }
+    if (launchedHostRoute?.host === "maui" && mauiProcess?.state !== "running") { launchedHostRoute=null; confirmedHostRoute=null; }
     const previousStatuses = statuses;
     statuses = Object.fromEntries(SETUP_TOOLS.map((tool, i) => [tool.key, values[i]]));
     for (const tool of SETUP_TOOLS) {
@@ -1091,11 +1094,12 @@ export function createSetupWizard({
       else check("Host prerequisites",hostReady?"ready":"unknown",hostReady?"Prerequisites detected":"Not qualified");
       check("Backend HTTP health",backendRunning?"ready":"unknown",backendRunning?backend.name+" connected":"Not verified");
       if(host){
-        check("Native process",selectedHost==="electron"&&electronProcess?.state==="running"?"ready":"unknown",selectedHost==="electron"?(electronProcess?.state||"Unknown"):"Automatic observation unavailable");
+        const observedHost=selectedHost==="electron"?electronProcess:selectedHost==="maui"?mauiProcess:null;
+        check("Native process",observedHost?.state==="running"?"ready":"unknown",observedHost?.state||"Automatic observation unavailable");
         check("Native window",hostConfirmed?"completed":"unknown",hostConfirmed?"Manually confirmed by user":"Not confirmed");
-        const connection=selectedHost==="electron"?electronProcess?.connection:null;
+        const connection=observedHost?.connection;
         const matching=connection?.connected===true&&connection.backendUrl==="http://127.0.0.1:"+backend.port&&connection.runtime===backend.runtime;
-        check("Host-to-backend connection",matching?"ready":connection?"failed":"unknown",connection?(connection.runtime+" · "+connection.backendUrl+(matching?" · Renderer HTTP verified":" · Selected route not verified")):"No fresh desktop connection evidence");
+        check("Host-to-backend connection",matching?"ready":connection?"failed":"unknown",connection?(connection.runtime+" · "+connection.backendUrl+(matching?" · Host HTTP verified":" · Selected route not verified")):"No fresh desktop connection evidence");
       }
       content.append(panel);
     }
