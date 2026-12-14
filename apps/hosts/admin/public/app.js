@@ -1,5 +1,5 @@
 import { mountDeploymentSelector } from "/admin/deploymentSelector.js";
-import { mountDockerDeployment } from "/admin/dockerDeployment.js";
+import { mountRuntimeDashboard } from "/admin/runtimeDashboard.js";
 import { createPlatformApi, platformApi } from "/shared/apiClient.js";
 import { createSetupWizard } from "/admin/setupWizard.js";
 import { createLocalSetupNavigation } from "/admin/localSetupNavigation.js";
@@ -388,7 +388,8 @@ elements.implementationTabs.addEventListener("click", (event) => {
   renderImplementations();
 });
 
-mountDeploymentSelector(document.querySelector("#deploymentSelector"),{onNative:openArchitectureSetup,api:platformApi});
+const runtimeDashboard = mountRuntimeDashboard(document.querySelector("#dockerDeployment"),{onNative:openArchitectureSetup,api:platformApi});
+mountDeploymentSelector(document.querySelector("#deploymentSelector"),{onNative:openArchitectureSetup,api:platformApi,onRouteChange:route=>runtimeDashboard.setRoute(route)});
 await initialize();
 window.setInterval(() => {
   runAction(async () => {
@@ -1930,5 +1931,4 @@ async function runAction(action) {
   }
 }
 
-mountDockerDeployment(document.querySelector("#dockerDeployment"));
 for(const button of document.querySelectorAll("[data-dashboard-nav]")) button.addEventListener("click",()=>document.querySelector(`[data-central-section="${button.dataset.dashboardNav}"]`)?.click());
