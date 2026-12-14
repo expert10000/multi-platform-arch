@@ -388,7 +388,7 @@ elements.implementationTabs.addEventListener("click", (event) => {
   renderImplementations();
 });
 
-const runtimeDashboard = mountRuntimeDashboard(document.querySelector("#dockerDeployment"),{onNative:openArchitectureSetup,api:platformApi});
+const runtimeDashboard = mountRuntimeDashboard(document.querySelector("#dockerDeployment"),{onNative:openArchitectureSetup,api:platformApi,evidenceRoot:document.querySelector("#dashboardEvidence")});
 mountDeploymentSelector(document.querySelector("#deploymentSelector"),{onNative:openArchitectureSetup,api:platformApi,onRouteChange:route=>runtimeDashboard.setRoute(route)});
 await initialize();
 window.setInterval(() => {
