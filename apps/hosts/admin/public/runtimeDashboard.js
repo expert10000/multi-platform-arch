@@ -17,18 +17,18 @@ export function mountRuntimeDashboard(root,{api,onNative,evidenceRoot=null,reque
  if(!root)return {setRoute(){}};
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
  const button=(label,fn)=>{const n=el("button",label,"ghost");n.type="button";n.onclick=fn;return n;};
- const local=el("div"),docker=el("div");root.append(local,docker);docker.hidden=true;
+ const local=el("div",undefined,"dashboard-native-runtime"),docker=el("div");root.append(local,docker);docker.hidden=true;
  let route={environment:"native",host:"electron",backend:"spring",backendSource:"docker"},epoch=0,controller=null,busy=false,checking=false,snapshot=null,notice="",events=[];
  const record=(message)=>{events.unshift({time:new Date().toLocaleTimeString(),message,environment:route.environment});events=events.slice(0,30);renderEvidence();};
  function renderEvidence(){if(!evidenceRoot)return;evidenceRoot.replaceChildren(el("h3","Logs & evidence"),el("p","Observed status changes and lifecycle requests in this session.","dashboard-observation"));const relevant=events.filter(e=>e.environment===route.environment);if(!relevant.length)evidenceRoot.append(el("p","No changes observed yet.","dashboard-observation"));for(const event of relevant.slice(0,5)){const line=el("div",undefined,"dashboard-log-row");line.append(el("small",event.time),el("strong",event.message));evidenceRoot.append(line);}}
- const labels={connected:"HTTP connected",running:"Process observed",stopped:"Not running / not tracked",starting:"Starting",failed:"Failed",available:"Package found",webReady:"Available",missing:"Missing",unknown:"Unknown",unsupported:"Unsupported",unavailable:"Unavailable"};
+ const labels={connected:"HTTP connected",running:"Process observed",stopped:"Not running",starting:"Starting",failed:"Failed",available:"Package found",webReady:"Available",missing:"Missing",unknown:"Unknown",unsupported:"Unsupported",unavailable:"Unavailable"};
  function card(row,actions=[]){
   const n=el("article",undefined,"dashboard-runtime-card"+(row.selected?" route-selected":""));
-  const title=el("div",undefined,"dashboard-runtime-title");title.append(technologyIcon(row.key),el("strong",row.name));n.append(title,el("span",labels[row.state]||row.state,"dashboard-state "+(["connected","running"].includes(row.state)?"online":row.state==="failed"?"error":"neutral")));
-  if(row.selected)n.append(el("small","Selected route","dashboard-selected-label"));
+  const title=el("div",undefined,"dashboard-runtime-title");title.append(technologyIcon(row.key),el("strong",row.name));const state=el("span",labels[row.state]||row.state,"dashboard-state "+(["connected","running"].includes(row.state)?"online":row.state==="failed"?"error":"neutral"));if(row.state==="stopped")state.title="Not running or not tracked by this Central Admin";n.append(title,state);
+  if(row.selected){n.setAttribute("aria-label",row.name+" — selected route");title.title="Selected route";}
   if(row.port)n.append(el("small","Port "+row.port));
-  if(row.detail)n.append(el("small",row.detail));
-  for(const [label,value] of row.checks||[]){const line=el("div",undefined,"dashboard-check");line.append(el("small",label),el("strong",value));n.append(line);}
+  if(row.detail){const detail=el("small",row.detail,"dashboard-card-detail");detail.title=row.detail;n.append(detail);}
+  for(const [label,value] of row.checks||[]){const line=el("div",undefined,"dashboard-check");line.append(el("small",label),el("strong",value));line.title=label+": "+value;n.append(line);}
   const controls=el("div",undefined,"dashboard-runtime-actions");for(const a of actions)controls.append(a);n.append(controls);return n;
  }
  function panel(title,rows,actions,kind){const p=el("section",undefined,"panel dashboard-runtime-panel");p.append(el("h3",title));const g=el("div",undefined,"dashboard-runtime-grid");g.setAttribute("data-card-count",String(rows.length));for(const row of rows)g.append(card({...row,selected:row.key===route[kind]},actions(row)));p.append(g);return p;}
@@ -47,7 +47,7 @@ export function mountRuntimeDashboard(root,{api,onNative,evidenceRoot=null,reque
   local.append(el("p",snapshot?"Observed "+snapshot.time:"Checking selected environment…","dashboard-observation"));
   const rows=context.backendSource==="docker"?nativeBackends.map(([key,name,,icon])=>{
     const row=snapshot?.docker?.find(x=>x.service===key);return {key,name,port:dockerPorts[key],icon,state:snapshot?.docker?(row?.state||"Not created"):"unknown",detail:"Container state; HTTP identity not verified here"};
-  }):nativeBackendRows(snapshot?.node,snapshot?.managed).map(row=>({...row,detail:row.key==="node"?"Central Admin":row.managed?"Managed by this session":row.state==="connected"?"External or untracked backend":"HTTP status"}));
+  }):nativeBackendRows(snapshot?.node,snapshot?.managed).map(row=>({...row,detail:row.key==="node"?"Central Admin":row.managed?"Managed by this session":row.state==="connected"?"External / untracked":"HTTP status"}));
   local.append(panel(context.backendSource==="docker"?"Docker backend status":"Native backend status",rows,row=>{
    if(context.backendSource==="docker")return [];
    const a=[];
@@ -60,7 +60,7 @@ export function mountRuntimeDashboard(root,{api,onNative,evidenceRoot=null,reque
    local.append(panel("Portable application hosts",hosts,()=>[],"host"));
   }else{
    const h=snapshot?.electron;
-   const hosts=[{key:"web",name:"Web",icon:"◎",state:snapshot?.node?.ok===true&&snapshot.node.runtime==="node"?"webReady":"unknown",detail:"Browser window not monitored"},{key:"electron",name:"Electron",state:h?.state||"unknown",detail:h?.error||(h?.managed?"Managed process":"No managed process confirmed"),checks:[["Installation",snapshot?.electronInstall?.qualification?.state==="ready"?"Verified":snapshot?.electronInstall?.qualification?.state||"Unknown"],["Backend connection","Not verified"]]},{key:"maui",name:"MAUI Windows",state:"unknown",detail:"Native window observation unavailable"}];
+   const hosts=[{key:"web",name:"Web",icon:"◎",state:snapshot?.node?.ok===true&&snapshot.node.runtime==="node"?"webReady":"unknown",detail:"Browser window not monitored"},{key:"electron",name:"Electron",state:h?.state||"unknown",detail:h?.error||(h?.managed?"Managed process":"Not tracked by Admin"),checks:[["Installed",snapshot?.electronInstall?.qualification?.state==="ready"?"Verified":snapshot?.electronInstall?.qualification?.state||"Unknown"],["Connection","Not verified"]]},{key:"maui",name:"MAUI Windows",state:"unknown",detail:"Window not monitored"}];
    local.append(panel("Native application hosts",hosts,row=>{
     const actions=[button("Configure",()=>onNative({host:row.key,backend:route.backend}))];
     if(row.key==="electron"&&h?.managed){const control=button("Close",()=>stop("closeElectronHost","Electron"));control.disabled=busy;actions.push(control);}
