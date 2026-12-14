@@ -52,3 +52,23 @@
 .deployment-package-list small{overflow-wrap:anywhere;color:#526477}
 .deployment-package-setup{font-size:13px;color:#526477}
 .deployment-package-setup pre{white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:0}
+
+/* Compact technology cards; selection is independent of observed runtime health. */
+.dashboard-grid .deployment-icon{display:inline-flex;width:29px;height:29px;align-items:center;justify-content:center}
+.dashboard-tech-icon{display:inline-flex;width:23px;height:23px;flex:none;align-items:center;justify-content:center}
+.dashboard-tech-icon svg,.deployment-icon svg{width:100%;height:100%;display:block}
+.dashboard-grid .deployment-contract{display:flex;align-items:center;justify-content:center;gap:8px}
+.dashboard-runtime-card{padding:9px;gap:5px;font-size:12px}
+.dashboard-runtime-card.route-selected{border-color:#16836b;background:#eaf5ef;box-shadow:inset 0 0 0 1px #16836b}
+.dashboard-selected-label{font-size:10px;font-weight:700;color:#146d68}
+.dashboard-runtime-title{font-size:12px;line-height:1.3}
+.dashboard-runtime-card small{line-height:1.35;overflow-wrap:anywhere}
+.dashboard-runtime-grid[data-card-count="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.dashboard-runtime-grid[data-card-count="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dashboard-check{display:flex;flex-direction:column;gap:2px;width:100%;padding-top:4px;border-top:1px solid #d5e0e6;font-size:11px}
+.dashboard-check small{color:#526477}
+.dashboard-state{display:inline-flex;align-items:center;gap:5px;line-height:1.3}
+.dashboard-state::before{content:"";width:6px;height:6px;flex:none;border-radius:50%;background:currentColor}
+.dashboard-column>.dashboard-evidence{margin-top:0}
+.dashboard-log-row{grid-template-columns:70px minmax(0,1fr);align-items:start}
+@media(max-width:650px){.dashboard-runtime-grid[data-card-count="3"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
