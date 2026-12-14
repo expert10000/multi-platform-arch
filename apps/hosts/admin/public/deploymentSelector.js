@@ -1,3 +1,4 @@
+import {technologyIcon} from "./technologyIcons.js";
 // The launch card is an interactive entry point, not a static diagram.
 export const CHOICES = Object.freeze({
   environment: [["native", "Native Windows", "▣"], ["docker", "Docker Desktop", "▦"], ["portable", "Portable Windows", "▧"]],
@@ -78,7 +79,7 @@ export function mountDeploymentSelector(root, {
       button.type = "button";
       button.disabled = busy;
       button.setAttribute("aria-pressed", String(active));
-      button.append(el("span", "deployment-icon", icon), el("strong", "", choiceName(key, id, name)));
+      button.append(technologyIcon(id,"deployment-icon"), el("strong", "", choiceName(key, id, name)));
       if (active) button.append(el("small", "deployment-selected", "✓ Selected"));
       if (key === "storage" && id === "independent") button.append(el("small", "", "Planned across runtimes"));
       if (key === "host" && route.environment === "native" && id === "uno") button.append(el("small", "", "Portable or Docker"));
@@ -228,6 +229,7 @@ export function mountDeploymentSelector(root, {
     }
   }
 
+  function contractBand(){const band=el("div","deployment-contract");band.append(technologyIcon("contract"),el("span","","Shared OpenAPI contract"));return band;}
   function render() {
     const focused = document.activeElement;
     const focusedId = focused?.id && root.contains(focused) ? focused.id : null;
@@ -236,7 +238,7 @@ export function mountDeploymentSelector(root, {
     root.classList.toggle("deployment-portable", portable);
     root.append(el("p", "eyebrow", "DZONE / SHARED PLATFORM EXPLORER"), el("h2", "", "Application deployment"),
       section("environment", "01 / Deployment environment"), section("host", "02 / Application host"),
-      el("div", "deployment-contract", "▤  Shared OpenAPI contract"));
+      contractBand());
     if (portable) root.append(section("backendSource", "Backend location", BACKEND_LOCATIONS));
     root.append(section("backend", "03 / Backend runtime"), section("storage", "04 / Storage"));
     const summary = el("div", "deployment-summary");
@@ -258,7 +260,7 @@ export function mountDeploymentSelector(root, {
     button.disabled = busy || !!issue || (portable && !canLaunchPortable());
     button.onclick = launch;
     root.append(button);
-    let instruction = "Select a route, then launch. Docker images must be built before first use.";
+    let instruction = route.environment==="native" ? "Select a route, then configure missing prerequisites and launch locally." : "Select a route, then launch. Docker images must be built before first use.";
     if (portable) {
       const state = portableStatus?.hosts?.find(item => item.key === route.host)?.state;
       if (state === "running") instruction = "Close the running app and refresh packages to launch it with another backend.";
