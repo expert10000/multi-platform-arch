@@ -22,6 +22,7 @@ export function mountRuntimeDashboard(root,{api,onNative,evidenceRoot=null,reque
  const record=(message)=>{events.unshift({time:new Date().toLocaleTimeString(),message,environment:route.environment});events=events.slice(0,30);renderEvidence();};
  function renderEvidence(){if(!evidenceRoot)return;evidenceRoot.replaceChildren(el("h3","Logs & evidence"),el("p","Observed status changes and lifecycle requests in this session.","dashboard-observation"));const relevant=events.filter(e=>e.environment===route.environment);if(!relevant.length)evidenceRoot.append(el("p","No changes observed yet.","dashboard-observation"));for(const event of relevant.slice(0,5)){const line=el("div",undefined,"dashboard-log-row");line.append(el("small",event.time),el("strong",event.message));evidenceRoot.append(line);}}
  const labels={connected:"HTTP connected",running:"Process observed",stopped:"Not running",starting:"Starting",failed:"Failed",available:"Package found",webReady:"Available",missing:"Missing",unknown:"Unknown",unsupported:"Unsupported",unavailable:"Unavailable"};
+ function connectionLabel(connection){return connection?.connected===true?connection.runtime+" :"+new URL(connection.backendUrl).port:connection?"Not connected":"Not verified";}
  function card(row,actions=[]){
   const n=el("article",undefined,"dashboard-runtime-card"+(row.selected?" route-selected":""));
   const title=el("div",undefined,"dashboard-runtime-title");title.append(technologyIcon(row.key),el("strong",row.name));const state=el("span",labels[row.state]||row.state,"dashboard-state "+(["connected","running"].includes(row.state)?"online":row.state==="failed"?"error":"neutral"));if(row.state==="stopped")state.title="Not running or not tracked by this Central Admin";n.append(title,state);
@@ -56,11 +57,11 @@ export function mountRuntimeDashboard(root,{api,onNative,evidenceRoot=null,reque
    return a;
   },"backend"));
   if(context.portable){
-   const hosts=[["uno","Uno Desktop"],["maui","MAUI Windows"]].map(([key,name])=>{const h=snapshot?.portable?.find(x=>x.key===key);return {key,name,state:h?.state||"unknown",detail:h?.detail||"Package and process not checked"};});
+   const hosts=[["uno","Uno Desktop"],["maui","MAUI Windows"]].map(([key,name])=>{const h=snapshot?.portable?.find(x=>x.key===key);return {key,name,state:h?.state||"unknown",detail:h?.detail||"Package and process not checked",checks:[["Connection",connectionLabel(h?.connection)]]};});
    local.append(panel("Portable application hosts",hosts,()=>[],"host"));
   }else{
    const h=snapshot?.electron;
-   const hosts=[{key:"web",name:"Web",icon:"◎",state:snapshot?.node?.ok===true&&snapshot.node.runtime==="node"?"webReady":"unknown",detail:"Browser window not monitored"},{key:"electron",name:"Electron",state:h?.state||"unknown",detail:h?.error||(h?.managed?"Managed process":"Not tracked by Admin"),checks:[["Installed",snapshot?.electronInstall?.qualification?.state==="ready"?"Verified":snapshot?.electronInstall?.qualification?.state||"Unknown"],["Connection",h?.connection?.connected===true?h.connection.runtime+" :"+new URL(h.connection.backendUrl).port:h?.connection?"Not connected":"Not verified"]]},{key:"maui",name:"MAUI Windows",state:"unknown",detail:"Window not monitored"}];
+   const hosts=[{key:"web",name:"Web",icon:"◎",state:snapshot?.node?.ok===true&&snapshot.node.runtime==="node"?"webReady":"unknown",detail:"Browser window not monitored"},{key:"electron",name:"Electron",state:h?.state||"unknown",detail:h?.error||(h?.managed?"Managed process":"Not tracked by Admin"),checks:[["Installed",snapshot?.electronInstall?.qualification?.state==="ready"?"Verified":snapshot?.electronInstall?.qualification?.state||"Unknown"],["Connection",h?.connection?.connected===true?h.connection.runtime+" :"+new URL(h.connection.backendUrl).port:h?.connection?"Not connected":"Not verified"]]},{key:"maui",name:"MAUI Windows",state:snapshot?.maui?.state||"unknown",detail:snapshot?.maui?.error||(snapshot?.maui?.managed?"Managed launcher":"Not tracked by Admin"),checks:[["Connection",connectionLabel(snapshot?.maui?.connection)]]}];
    local.append(panel("Native application hosts",hosts,row=>{
     const actions=[button("Configure",()=>onNative({host:row.key,backend:route.backend}))];
     if(row.key==="electron"&&h?.managed){const control=button("Close",()=>stop("closeElectronHost","Electron"));control.disabled=busy;actions.push(control);}
@@ -74,20 +75,23 @@ export function mountRuntimeDashboard(root,{api,onNative,evidenceRoot=null,reque
   checking=true;const version=epoch,context=dashboardContext(route);
   const safely=fn=>Promise.resolve().then(fn).catch(()=>null);
   try{
-   const [node,managed,electron,portable,dockerStatus,electronInstall]=await Promise.all([
+   const [node,managed,electron,portable,dockerStatus,electronInstall,maui]=await Promise.all([
     context.backendSource==="native"?safely(()=>api.getHealth()):null,
     context.backendSource==="native"?safely(()=>api.getManagedBackendStatus()):null,
     !context.portable?safely(()=>api.getElectronHostStatus()):null,
     context.portable?safely(()=>api.getPortableStatus()):null,
     context.backendSource==="docker"?safely(async()=>{const res=await request("/runtime/docker/status");if(!res.ok)throw Error("Docker status unavailable");return res.json();}):null,
-    !context.portable?safely(()=>api.getElectronDependenciesStatus()):null
+    !context.portable?safely(()=>api.getElectronDependenciesStatus()):null,
+    !context.portable?safely(()=>api.getMauiHostStatus()):null
    ]);
    if(version===epoch){
     const previous=snapshot;
-    snapshot={node,managed:managed?.backends,electron,electronInstall,portable:portable?.hosts,docker:dockerStatus?.services,time:new Date().toLocaleTimeString()};
+    snapshot={node,managed:managed?.backends,electron,electronInstall,maui,portable:portable?.hosts,docker:dockerStatus?.services,time:new Date().toLocaleTimeString()};
     if(!context.portable&&electron?.state&&previous?.electron?.state!==electron.state)record("Electron process: "+electron.state);
     const signature=c=>c?`${c.connected}:${c.backendUrl}`:"unverified";
     if(!context.portable&&signature(previous?.electron?.connection)!==signature(electron?.connection))record("Electron connection: "+(electron?.connection?.connected?electron.connection.runtime+" "+electron.connection.backendUrl:electron?.connection?"Not connected":"Not verified"));
+    if(!context.portable&&signature(previous?.maui?.connection)!==signature(maui?.connection))record("MAUI connection: "+connectionLabel(maui?.connection));
+    if(context.portable)for(const h of portable?.hosts||[]){const old=previous?.portable?.find(x=>x.key===h.key);if(old?.state!==h.state)record(h.key+" process/package: "+h.state);if(signature(old?.connection)!==signature(h.connection))record(h.key+" connection: "+connectionLabel(h.connection));}
     if(context.backendSource==="native")for(const row of nativeBackendRows(node,managed?.backends)){
       const old=previous&&nativeBackendRows(previous.node,previous.managed).find(x=>x.key===row.key);
       if(row.state!=="unknown"&&old?.state!==row.state)record(row.name+": "+row.state);
