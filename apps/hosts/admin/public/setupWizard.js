@@ -1093,7 +1093,9 @@ export function createSetupWizard({
       if(host){
         check("Native process",selectedHost==="electron"&&electronProcess?.state==="running"?"ready":"unknown",selectedHost==="electron"?(electronProcess?.state||"Unknown"):"Automatic observation unavailable");
         check("Native window",hostConfirmed?"completed":"unknown",hostConfirmed?"Manually confirmed by user":"Not confirmed");
-        check("Host-to-backend connection","unknown","No automatic desktop connection evidence");
+        const connection=selectedHost==="electron"?electronProcess?.connection:null;
+        const matching=connection?.connected===true&&connection.backendUrl==="http://127.0.0.1:"+backend.port&&connection.runtime===backend.runtime;
+        check("Host-to-backend connection",matching?"ready":connection?"failed":"unknown",connection?(connection.runtime+" · "+connection.backendUrl+(matching?" · Renderer HTTP verified":" · Selected route not verified")):"No fresh desktop connection evidence");
       }
       content.append(panel);
     }
