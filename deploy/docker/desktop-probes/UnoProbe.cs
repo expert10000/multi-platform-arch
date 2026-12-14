@@ -67,6 +67,23 @@ public sealed class UnoProbe : StackPanel {
   workspaces.SelectionChanged+=async(_,_)=>{if(!busy&&workspaces.SelectedIndex>=0)await Run(()=>Load(SelectedWorkspace().Id));};
   documents.SelectionChanged+=(_,_)=>{if(documents.SelectedIndex>=0&&data!=null&&documents.SelectedIndex<data.Documents.Length){var d=SelectedDoc();title.Text=d.Title;tags.Text=string.Join(", ",d.Tags??Array.Empty<string>());status.SelectedItem=d.Status;}};
 
+#if DZONE_HOST_REPORTING
+  // Health reporting is independent of the editor-safe document refresh.
+  var reportTimer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(4)};
+  bool reporting=false;
+  async Task ReportConnection(){
+    if(reporting||!Dzone.Shared.HostStatusReporter.Enabled)return;
+    reporting=true;var target=api.BaseUrl;bool ok=false;string? runtime=null;
+    try{using var client=new System.Net.Http.HttpClient{Timeout=TimeSpan.FromSeconds(3)};
+      using var response=await client.GetAsync(target+"/health");
+      if(response.IsSuccessStatusCode){using var json=System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());ok=json.RootElement.GetProperty("ok").GetBoolean();runtime=json.RootElement.GetProperty("runtime").GetString();}
+    }catch{}
+    finally{if(target==api.BaseUrl)await Dzone.Shared.HostStatusReporter.ReportAsync(target,ok,runtime);reporting=false;}
+  }
+  reportTimer.Tick+=async(_,_)=>await ReportConnection();
+  Loaded+=async(_,_)=>{reportTimer.Start();await ReportConnection();};
+  Unloaded+=(_,_)=>reportTimer.Stop();
+#endif
   var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(4)};
   timer.Tick+=async(_,_)=>{if(!busy&&connected&&documents.SelectedIndex<0&&string.IsNullOrEmpty(title.Text)&&string.IsNullOrEmpty(name.Text)&&string.IsNullOrEmpty(tags.Text))await Run(Load);};
   Loaded+=async(_,_)=>{timer.Start();if(loaded)return;loaded=true;await Run(Load);};Unloaded+=(_,_)=>{timer.Stop();loaded=false;};
