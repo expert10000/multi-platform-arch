@@ -3107,3 +3107,59 @@ body { line-height: 1.45; }
 .deployment-launch {justify-self:start;min-width:220px;padding:12px 20px;}
 .deployment-message {margin:0;color:#526477;font-size:13px;}
 @media(max-width:720px){.deployment-host,.deployment-backend{grid-template-columns:repeat(2,minmax(0,1fr));}.deployment-selector{padding:12px;}}
+
+
+/* Guided setup only: fixed route and tabs, independently scrolling content. */
+#architectureSetupDialog[open] {
+  display:flex; flex-direction:column; width:min(940px,calc(100vw - 28px));
+  height:min(730px,calc(100dvh - 28px)); max-height:calc(100dvh - 28px); overflow:hidden;
+}
+#architectureSetupDialog .architecture-setup-header {position:static; flex:none; padding:12px 20px; align-items:center; gap:12px;}
+#architectureSetupDialog .architecture-setup-header .eyebrow {font-size:10px; margin:0 0 3px;}
+#architectureSetupDialog .architecture-setup-header h2 {font-size:21px; margin:0 0 3px; letter-spacing:-.02em;}
+#architectureSetupDialog .architecture-setup-header p:last-child {font-size:12px; line-height:1.4;}
+#architectureSetupDialog #closeArchitectureSetup {min-height:36px; padding:7px 14px; font-size:13px;}
+#architectureSetupDialog .architecture-setup-body,
+#architectureSetupDialog .architecture-setup-body > .wizard-shell {display:flex; flex-direction:column; min-height:0; flex:1; overflow:hidden;}
+#architectureSetupDialog .architecture-setup-body {padding:12px 20px 14px;}
+#architectureSetupDialog .compact-route-setup {display:flex; flex-direction:column; flex:1; min-height:0; gap:10px;}
+#architectureSetupDialog .compact-route-heading h3 {font-size:17px; margin:0; letter-spacing:0;}
+#architectureSetupDialog .compact-route-selectors {gap:12px; flex:none;}
+#architectureSetupDialog .compact-route-field {gap:5px;}
+#architectureSetupDialog .compact-route-field span {font-size:10px;}
+#architectureSetupDialog .compact-route-field select {min-height:40px; font-size:15px; padding:7px 30px 7px 11px;}
+#architectureSetupDialog .compact-setup-tabs {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0; flex:none; border:1px solid #d5e0e6; border-radius:9px 9px 0 0; background:#f3f6f9; overflow:hidden;}
+#architectureSetupDialog .compact-setup-tab {display:flex; align-items:center; justify-content:center; gap:8px; min-height:43px; padding:8px 6px; border:0; border-radius:0; border-bottom:3px solid transparent; background:transparent; color:#49616f; font:inherit; font-size:13px; font-weight:700; cursor:pointer;}
+#architectureSetupDialog .compact-setup-tab + .compact-setup-tab {border-left:1px solid #d5e0e6;}
+#architectureSetupDialog .compact-setup-tab[aria-pressed="true"] {background:white; border-bottom-color:#146d68; color:#146d68;}
+#architectureSetupDialog .compact-setup-tab:focus-visible {outline:2px solid #3977ab; outline-offset:-3px;}
+#architectureSetupDialog .compact-setup-tab::before {content:""; width:17px; height:17px; flex:none; background:currentColor; mask-position:center; mask-repeat:no-repeat; mask-size:contain;}
+#architectureSetupDialog .compact-tab-setup::before {mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3Ccircle cx='8' cy='6' r='2' fill='white'/%3E%3Ccircle cx='16' cy='12' r='2' fill='white'/%3E%3Ccircle cx='10' cy='18' r='2' fill='white'/%3E%3C/svg%3E");}
+#architectureSetupDialog .compact-tab-output::before {mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 6 6-6 6m9 0h7'/%3E%3C/svg%3E");}
+#architectureSetupDialog .compact-tab-verification::before {mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6zM8 12l3 3 5-6'/%3E%3C/svg%3E");}
+#architectureSetupDialog .compact-tab-content {display:flex; flex-direction:column; flex:1; min-height:0; overflow:auto; gap:10px; padding:1px 5px 6px 1px; overscroll-behavior:contain;}
+#architectureSetupDialog .compact-route-status {gap:10px;}
+#architectureSetupDialog .compact-route-state {padding:10px 12px; gap:4px;}
+#architectureSetupDialog .compact-route-state span {font-size:13px;}
+#architectureSetupDialog .compact-route-action {gap:7px; padding:12px; flex:none;}
+#architectureSetupDialog .compact-lifecycle {background:#f5f8fa; border-color:#d5e0e6;}
+#architectureSetupDialog .compact-lifecycle[data-process-state="running"] {border-color:#9fd0c0;}
+#architectureSetupDialog .compact-lifecycle .wizard-note {margin:0; font-size:12px;}
+#architectureSetupDialog .compact-next-action {order:-1;}
+#architectureSetupDialog .compact-route-hint {font-size:14px;}
+#architectureSetupDialog .compact-route-buttons {gap:7px;}
+#architectureSetupDialog .compact-route-buttons button {min-height:36px; padding:7px 12px; font-size:12px;}
+#architectureSetupDialog .compact-route-details {padding:0; border:0; display:grid; gap:8px;}
+#architectureSetupDialog .compact-route-details h4,#architectureSetupDialog .compact-verification h4 {margin:0; font-size:15px;}
+#architectureSetupDialog .compact-route-output {max-height:300px; min-height:100px; margin:0; font-size:12px; user-select:text;}
+#architectureSetupDialog .compact-operation-history {border-top:1px solid #d5e0e6; padding-top:8px;}
+#architectureSetupDialog .compact-verification {display:grid; gap:7px;}
+#architectureSetupDialog .compact-verification-row {display:grid; grid-template-columns:1fr auto; gap:4px 10px; border:1px solid #d5e0e6; border-radius:8px; padding:9px 11px; font-size:13px;}
+#architectureSetupDialog .compact-verification-row p {grid-column:1/-1; margin:0; overflow-wrap:anywhere;}
+@media(max-width:620px){
+  #architectureSetupDialog[open] {width:calc(100vw - 12px); height:calc(100dvh - 12px); max-height:calc(100dvh - 12px);}
+  #architectureSetupDialog .architecture-setup-body {padding:10px;}
+  #architectureSetupDialog .architecture-setup-header {padding:10px;}
+  #architectureSetupDialog .compact-setup-tab {font-size:11px; gap:4px;}
+  #architectureSetupDialog .compact-route-buttons button {flex:0 1 auto;}
+}
