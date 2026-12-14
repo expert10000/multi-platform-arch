@@ -1,12 +1,13 @@
+import {technologyIcon} from "./technologyIcons.js";
 const groups=[
  ["Runtime status",[["node","Node.js",13400,"JS"],["spring","Spring Boot",13200,"Java"],["aspnet","ASP.NET Core",13300,".NET"],["python","Python",13100,"Py"]]],
  ["Application hosts",[["electron","Electron",16081,"▱"],["maui","MAUI GTK4",16082,"▧"],["uno","Uno Desktop",16084,"▣"],["uno-wasm","Uno WASM",16083,"◎"]]]
 ];
-export function mountDockerDeployment(root,{request=fetch,confirmAction=message=>window.confirm(message)}={}){
+export function mountDockerDeployment(root,{evidenceRoot=null,request=fetch,confirmAction=message=>window.confirm(message)}={}){
  if(!root)return;
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
  const button=(label,fn)=>{const n=el("button",label,"ghost");n.type="button";n.onclick=fn;return n;};
- let busy=false,observed=null,auto=true,last="",message="",logs=[];
+ let busy=false,observed=null,auto=true,last="",message="",logs=[],route={};
  const cards=el("div",undefined,"dashboard-runtime-groups");
  const status=el("p","Checking Docker status…","dashboard-observation");
  status.setAttribute("role","status");
@@ -15,7 +16,7 @@ export function mountDockerDeployment(root,{request=fetch,confirmAction=message=
  const header=el("div",undefined,"dashboard-section-header");header.append(el("h3","Docker deployment"),toggleLabel,button("Refresh",()=>refresh()));
  const evidence=el("div",undefined,"dashboard-log-list");
  const evidencePanel=el("section",undefined,"panel dashboard-evidence");evidencePanel.append(el("h3","Logs & evidence"),el("p","Observed lifecycle commands and selected container logs. HTTP/GUI qualification is separate.","dashboard-observation"),evidence);
- const listLogs=()=>{evidence.replaceChildren();if(!logs.length)evidence.append(el("p","No lifecycle activity recorded in this session.","dashboard-observation"));for(const item of logs.slice(-5).reverse()){const row=el("div",undefined,"dashboard-log-row");row.append(el("small",item.time),el("strong",item.title));if(item.output){const detail=el("details");detail.append(el("summary","Details"),el("pre",item.output));row.append(detail);}evidence.append(row);}};
+ const listLogs=()=>{if(root.hidden)return;if(evidenceRoot){evidenceRoot.replaceChildren(el("h3","Logs & evidence"),el("p","Docker lifecycle requests and container logs.","dashboard-observation"),evidence);}evidence.replaceChildren();if(!logs.length)evidence.append(el("p","No lifecycle activity recorded in this session.","dashboard-observation"));for(const item of logs.slice(-5).reverse()){const row=el("div",undefined,"dashboard-log-row");row.append(el("small",item.time),el("strong",item.title));if(item.output){const detail=el("details");detail.append(el("summary","Details"),el("pre",item.output));row.append(detail);}evidence.append(row);}};
  async function call(action,service){
   if(action==="status"){const res=await request("/runtime/docker/status");const data=await res.json();if(!res.ok)throw Error(data.error||"Status unavailable");return data;}
   const session=await request("/runtime/admin-session");if(!session.ok)throw Error("Use native Central Admin");
@@ -30,7 +31,7 @@ export function mountDockerDeployment(root,{request=fetch,confirmAction=message=
    for(const [key,name,port,symbol] of targets){
     const item=el("article",undefined,"dashboard-runtime-card");const row=observed?.find(x=>x.service===key);const running=row?.state==="running";
     const state=!observed?"Unknown":!row?"Not created":running?(row.health==="healthy"?"Healthy":row.health==="unhealthy"?"Unhealthy":row.health==="starting"?"Starting":"Running"):row.state||"Unknown";
-    const title=el("div",undefined,"dashboard-runtime-title");title.append(el("span",symbol,"dashboard-tech-icon"),el("strong",name));item.append(title,el("span",state,"dashboard-state "+(state==="Healthy"||state==="Running"?"online":state==="Unhealthy"?"error":"neutral")),el("small","Port "+port));
+    const title=el("div",undefined,"dashboard-runtime-title");title.append(technologyIcon(key),el("strong",name));item.append(title,el("span",state,"dashboard-state "+(state==="Healthy"||state==="Running"?"online":state==="Unhealthy"?"error":"neutral")),el("small","Port "+port));if(selected)item.append(el("small","Selected route","dashboard-selected-label"));
     const actions=el("div",undefined,"dashboard-runtime-actions");
     for(const [action,label] of [[running?"stop":"start",running?"Stop":"Start"],["restart","Restart"],["logs","Logs"]]){const control=button(label,()=>run(action,key));control.disabled=busy||!observed||(!row&&action!=="start");actions.append(control);}
     if(running){const link=el("a",port<16000?"Health ↗":"Open ↗","dashboard-open");link.href="http://127.0.0.1:"+port+(port<16000?"/health":"/");link.target="_blank";link.rel="noopener noreferrer";actions.append(link);}
@@ -54,7 +55,7 @@ export function mountDockerDeployment(root,{request=fetch,confirmAction=message=
   catch(e){logs.push({time:new Date().toLocaleTimeString(),title:action+" "+key+" · failed",output:e.message});}
   finally{busy=false;await refresh();}
  }
- root.append(header,status,cards,evidencePanel);render();refresh();
+ root.append(header,status,cards);if(!evidenceRoot)root.append(evidencePanel);render();refresh();
  const timer=window.setInterval(()=>{if(auto&&root.isConnected&&root.getClientRects().length)refresh();},8000);
- return {refresh,dispose:()=>window.clearInterval(timer)};
+ return {refresh,setRoute(next){route={...next};render();},dispose:()=>window.clearInterval(timer)};
 }
