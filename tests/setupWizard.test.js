@@ -217,6 +217,14 @@ test("compact route offers demo rather than reinstalling Maven when Spring is co
     wizard.selectTarget({ host: "web", backend: "spring" });
     wizard.setCompact(true);
     await wizard.refresh();
+    assert.equal(root.find(node => node.textContent === "key is not defined"), null);
+    const verification = root.find(node => node.tagName === "button" && node.textContent === "Verification");
+    assert.ok(verification);
+    verification.click();
+    await wizard.refresh();
+    assert.ok(root.find(node => node.textContent === "Qualification evidence"));
+    root.find(node => node.tagName === "button" && node.textContent === "Setup").click();
+    await wizard.refresh();
     const run = root.find(node => node.tagName === "button" &&
       node.textContent === "Run Document Demo");
     assert.ok(run && !run.disabled, "connected Spring route must offer the demo");
