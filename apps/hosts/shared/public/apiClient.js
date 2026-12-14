@@ -155,6 +155,7 @@ export function createPlatformApi({ baseUrl = "" } = {}) {
       });
     },
 
+    getMauiHostStatus() { return request(baseUrl, "/runtime/hosts/maui/status"); },
     getElectronHostStatus() { return request(baseUrl, "/runtime/hosts/electron/status"); },
     removeElectronDependencies() { return request(baseUrl, "/runtime/setup/electron-deps/remove", {method:"POST"}); },
     closeElectronHost() {
