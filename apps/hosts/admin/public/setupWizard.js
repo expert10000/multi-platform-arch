@@ -179,7 +179,7 @@ export function createSetupWizard({
       const previous = previousStatuses[tool.key];
       if (!current) continue;
       // Record real installer transitions; never claim completion from a launch request.
-      if (compact && !outputPaused && key === focusedTool && current.status !== previous?.status) {
+      if (compact && !outputPaused && tool.key === focusedTool && current.status !== previous?.status) {
         if (["starting","running","failed"].includes(current.status)) compactTab="output";
         if (current.status==="completed" && evaluateTool(tool,current)==="ready") compactTab="setup";
       }
