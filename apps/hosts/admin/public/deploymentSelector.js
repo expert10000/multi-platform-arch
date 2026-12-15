@@ -39,6 +39,7 @@ export function routeIssue(route) {
 
 export function mountDeploymentSelector(root, {
   onNative,
+  onOpenContract,
   onRouteChange = () => {},
   api,
   request = fetch,
@@ -230,7 +231,15 @@ export function mountDeploymentSelector(root, {
     }
   }
 
-  function contractBand(){const band=el("div","deployment-contract");band.append(technologyIcon("contract"),el("span","","Shared OpenAPI contract"));return band;}
+  function contractBand() {
+    const band = el(onOpenContract ? "button" : "div", "deployment-contract");
+    if (onOpenContract) {
+      band.type = "button";
+      band.onclick = onOpenContract;
+    }
+    band.append(technologyIcon("contract"), el("span", "", "Shared OpenAPI contract"));
+    return band;
+  }
   function render() {
     const focused = document.activeElement;
     const focusedId = focused?.id && root.contains(focused) ? focused.id : null;

@@ -22,7 +22,7 @@
     <main class="central-shell">
       <nav class="central-tabs" id="centralTabs" role="tablist" aria-label="Central admin sections">
         <button class="central-tab active" id="centralDashboardTab" type="button" role="tab" aria-controls="centralDashboardView" aria-selected="true" data-central-section="dashboard">Central Admin</button>
-        <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="platform">Architecture Explorer</button>
+        <button class="central-tab" id="centralPlatformTab" type="button" role="tab" aria-controls="centralPlatformView" aria-selected="false" data-central-section="platform">Architecture Explorer</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="setup">Setup &amp; Runtimes</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="flow">Document Flow</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="workspaces">Workspace Data</button>
@@ -55,7 +55,7 @@
         </div>
       </section>
 
-      <section class="central-view" data-central-view="platform" role="tabpanel" hidden>
+      <section class="central-view" id="centralPlatformView" data-central-view="platform" role="tabpanel" aria-labelledby="centralPlatformTab" hidden>
         <section class="panel platform-explorer-shell" id="sharedPlatformExplorer" aria-label="Shared Platform Explorer"></section>
       </section>
 

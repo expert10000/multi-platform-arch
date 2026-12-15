@@ -179,6 +179,9 @@ for exact code locations, qualification commands and limitations.
 
 This repository includes a source-controlled [Paper 5 manuscript](docs/paper5-paper.md) explaining how the shared platform is implemented, a [public source-code viewer](docs/source-viewer/index.html) with a [Node-versus-Spring comparison](docs/source-viewer/compare.html) and a [clean Windows installation guide](docs/paper5-clean-windows-install.md) with curated line-numbered excerpts, and a [publication landing page](docs/index.html).
 
+- [Paper 5 working manuscript PDF](docs/pdfs/Paper5-Repository-Manuscript-2026-12-15.pdf)
+- [Native Windows and Docker evidence PDF](docs/pdfs/Paper5_Native_vs_Docker_Figures_Revised_2026-12-10.pdf)
+
 After GitHub Pages is enabled for the project's workflow, the site is deployed under the repository's GitHub Pages project path. The workflow at [publish-paper5-pages.yml](.github/workflows/publish-paper5-pages.yml) generates a PDF edition from the manuscript. The separate editorial working draft is distributed independently; do not confuse it with the generated source-controlled edition.
 
 **Interactive Central Admin remains local-only.** The static source viewer links public repository files and never runs software or exposes local management controls.

@@ -392,7 +392,19 @@ elements.implementationTabs.addEventListener("click", (event) => {
 });
 
 const runtimeDashboard = mountRuntimeDashboard(document.querySelector("#dockerDeployment"),{onNative:openArchitectureSetup,api:platformApi,evidenceRoot:document.querySelector("#dashboardEvidence")});
-mountDeploymentSelector(document.querySelector("#deploymentSelector"),{onNative:openArchitectureSetup,api:platformApi,onRouteChange:route=>runtimeDashboard.setRoute(route)});
+function openSharedPlatform(layer) {
+  state.activeCentralSection = "platform";
+  renderCentralView();
+  document.querySelector("#centralPlatformTab").scrollIntoView({ block: "nearest" });
+  sharedPlatformExplorer.selectLayer(layer, { reveal: true });
+}
+
+mountDeploymentSelector(document.querySelector("#deploymentSelector"), {
+  onNative: openArchitectureSetup,
+  onOpenContract: () => openSharedPlatform("contract"),
+  api: platformApi,
+  onRouteChange: route => runtimeDashboard.setRoute(route)
+});
 await initialize();
 window.setInterval(() => {
   runAction(async () => {
@@ -1934,5 +1946,14 @@ async function runAction(action) {
   }
 }
 
-for(const button of document.querySelectorAll("[data-dashboard-nav]")) button.addEventListener("click",()=>document.querySelector(`[data-central-section="${button.dataset.dashboardNav}"]`)?.click());
+for (const button of document.querySelectorAll("[data-dashboard-nav]")) {
+  button.addEventListener("click", () => {
+    const section = button.dataset.dashboardNav;
+    if (section === "platform") {
+      openSharedPlatform("overview");
+      return;
+    }
+    document.querySelector(`[data-central-section="${section}"]`)?.click();
+  });
+}
 
