@@ -34,7 +34,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install PDF renderer
-        run: python -m pip install reportlab==4.2.5
+        run: python -m pip install reportlab==4.2.5 resvg-py==0.3.2
       - name: Assemble Paper 5 site
         run: |
           mkdir -p _site/source-viewer
