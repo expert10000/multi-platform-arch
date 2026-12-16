@@ -1,0 +1,59 @@
+name: Paper 5 portable Windows acceptance tooling
+on:
+  pull_request:
+    paths:
+      - "scripts/*portable*.ps1"
+      - "tests/portableWindowsAcceptance.test.js"
+      - "tests/portableHosts.test.js"
+      - "tests/sqlitePersistence.test.js"
+      - ".github/workflows/paper5-portable-windows-acceptance.yml"
+  workflow_dispatch:
+    inputs:
+      build_bundle:
+        description: "Build transfer bundle (not clean VM acceptance)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  harness-check:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Parse Windows PowerShell acceptance scripts
+        shell: powershell
+        run: |
+          foreach ($script in @('scripts/export-portable-windows-acceptance.ps1','scripts/test-portable-windows-acceptance.ps1')) {
+            $tokens = $null
+            $errors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $script).Path,[ref]$tokens,[ref]$errors)
+            if ($errors.Count -ne 0) { $errors | Out-String | Write-Error; exit 1 }
+          }
+      - name: Verify controller and backend-only restart fixture
+        run: node --test tests/portableWindowsAcceptance.test.js tests/portableHosts.test.js tests/sqlitePersistence.test.js
+
+  build-transfer-bundle:
+    if: github.event_name == 'workflow_dispatch' && inputs.build_bundle
+    needs: harness-check
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish both archives and build transfer manifest
+        shell: powershell
+        run: |
+          & scripts/export-portable-windows-acceptance.ps1 -OutputPath (Join-Path $env:RUNNER_TEMP Paper5Transfer)
+          if (-not (Test-Path (Join-Path $env:RUNNER_TEMP 'Paper5Transfer/manifest.json'))) { throw 'Manifest was not produced.' }
+      - name: Upload bundle for independent VM testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: paper5-portable-windows-transfer
+          path: ${{ runner.temp }}/Paper5Transfer/
+          if-no-files-found: error
+          retention-days: 14
