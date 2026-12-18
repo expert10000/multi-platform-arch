@@ -17,7 +17,10 @@ export function mountRuntimeDashboard(root,{api,onNative,onSelectHost,evidenceRo
  if(!root)return {setRoute(){}};
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
  const button=(label,fn)=>{const n=el("button",label,"ghost");n.type="button";n.onclick=fn;return n;};
- const local=el("div",undefined,"dashboard-native-runtime"),docker=el("div");root.append(local,docker);docker.hidden=true;
+ const local=el("div",undefined,"dashboard-runtime-view dashboard-native-runtime");
+ const docker=el("div",undefined,"dashboard-runtime-view");
+ docker.hidden=true;
+ root.append(local,docker);
  let route={environment:"native",host:"electron",backend:"spring",backendSource:"docker"},epoch=0,controller=null,busy=false,checking=false,snapshot=null,notice="",events=[];
  const record=(message)=>{events.unshift({time:new Date().toLocaleTimeString(),message,environment:route.environment});events=events.slice(0,30);renderEvidence();};
  function renderEvidence(){if(!evidenceRoot)return;evidenceRoot.replaceChildren(el("h3","Logs & evidence"),el("p","Observed status changes and lifecycle requests in this session.","dashboard-observation"));const relevant=events.filter(e=>e.environment===route.environment);if(!relevant.length)evidenceRoot.append(el("p","No changes observed yet.","dashboard-observation"));for(const event of relevant.slice(0,5)){const line=el("div",undefined,"dashboard-log-row");line.append(el("small",event.time),el("strong",event.message));evidenceRoot.append(line);}}
@@ -43,7 +46,7 @@ export function mountRuntimeDashboard(root,{api,onNative,onSelectHost,evidenceRo
   if(route.environment==="docker")return;
   local.replaceChildren();
   const context=dashboardContext(route), header=el("div",undefined,"dashboard-section-header");
-  header.append(el("h3",context.portable?"Portable deployment":"Native Windows deployment"),button("Refresh",refresh));local.append(header);
+  header.append(el("h2",context.portable?"Portable deployment":"Native Windows deployment"),button("Refresh",refresh));local.append(header);
   if(notice)local.append(el("p",notice,"dashboard-observation"));
   local.append(el("p",snapshot?"Observed "+snapshot.time:"Checking selected environment…","dashboard-observation"));
   const rows=context.backendSource==="docker"?nativeBackends.map(([key,name,,icon])=>{
@@ -108,7 +111,13 @@ export function mountRuntimeDashboard(root,{api,onNative,onSelectHost,evidenceRo
   route={...next};const changed=previous.environment!==current.environment||previous.backendSource!==current.backendSource;
   if(changed){epoch++;snapshot=null;notice="";}
   docker.hidden=route.environment!=="docker";local.hidden=!docker.hidden;
-  if(route.environment==="docker"){if(!controller)controller=mountDockerDeployment(docker,{evidenceRoot});else {controller.setRoute?.(route);if(changed)controller.refresh();}controller.setRoute?.(route);}
+  if(route.environment==="docker"){
+   if(!controller)controller=mountDockerDeployment(docker,{evidenceRoot,request,confirmAction,initialRoute:route});
+   else{
+    controller.setRoute(route);
+    if(changed)controller.refresh();
+   }
+  }
   else{render();renderEvidence();if(changed||!snapshot)refresh();}
  }
  const timer=window.setInterval(()=>{if(root.isConnected&&root.getClientRects().length)refresh();},4000);

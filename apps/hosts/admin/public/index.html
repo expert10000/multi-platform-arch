@@ -48,15 +48,17 @@
             <div class="dashboard-view-options">
               <button type="button" class="ghost dashboard-density-toggle" aria-pressed="false" aria-controls="dashboard-status-column" aria-label="Compact runtime status panel">Compact</button>
             </div>
-            <section id="dockerDeployment" aria-label="Selected environment runtime status"></section>
-            <section class="panel dashboard-shortcuts">
-              <h3>Runtime Experiment Lab</h3>
-              <p>Run contract scenarios and inspect measured evidence.</p>
-              <button class="primary" data-dashboard-nav="experiment">Open Experiment Lab →</button>
-              <button class="ghost" id="openCrossRuntimeReadback">Cross-runtime readback →</button>
-              <button class="ghost" data-dashboard-nav="flow">Document Flow →</button>
-            </section>
-            <section id="dashboardEvidence" class="panel dashboard-evidence" aria-label="Logs and evidence"></section>
+            <div class="panel dashboard-status-shell">
+              <section id="dockerDeployment" aria-label="Selected environment runtime status"></section>
+              <section class="panel dashboard-shortcuts">
+                <h3>Runtime Experiment Lab</h3>
+                <p>Run contract scenarios and inspect measured evidence.</p>
+                <button class="primary" data-dashboard-nav="experiment">Open Experiment Lab →</button>
+                <button class="ghost" id="openCrossRuntimeReadback">Cross-runtime readback →</button>
+                <button class="ghost" data-dashboard-nav="flow">Document Flow →</button>
+              </section>
+              <section id="dashboardEvidence" class="panel dashboard-evidence" aria-label="Logs and evidence"></section>
+            </div>
           </div>
         </div>
       </section>

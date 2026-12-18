@@ -157,6 +157,42 @@ async function fakeDom(action) {
   }
 }
 
+test("right status panel follows the selected deployment across Docker and native", async () => fakeDom(async root => {
+  const { mountRuntimeDashboard } = await import("../apps/hosts/admin/public/runtimeDashboard.js");
+  const priorWindow = globalThis.window;
+  globalThis.window = { setInterval, clearInterval };
+  let dashboard;
+  try {
+    dashboard = mountRuntimeDashboard(root, {
+      api: { getHealth: async () => ({ ok: true, runtime: "node" }) },
+      request: async () => ({ ok: true, json: async () => ({
+        services: [{ service: "spring", state: "running" }, { service: "uno", state: "running" }]
+      }) })
+    });
+    dashboard.setRoute({ environment: "docker", backend: "spring", host: "web" });
+    await new Promise(resolve => setImmediate(resolve));
+    const [nativeView, dockerView] = root.children;
+    assert.equal(nativeView.hidden, true);
+    assert.equal(dockerView.hidden, false);
+    assert.ok(dockerView.find(item => item.textContent === "Docker application hosts"));
+    assert.ok(dockerView.find(item => item.attributes["aria-label"] === "Spring Boot — selected route"));
+    const web = dockerView.find(item => item.attributes["aria-label"] === "Web — selected route");
+    assert.equal(web.find(item => item.tagName === "a").href, "http://127.0.0.1:13200/web/");
+    dashboard.setRoute({ environment: "native", backend: "node", host: "uno" });
+    assert.equal(nativeView.hidden, false);
+    assert.equal(dockerView.hidden, true);
+    assert.ok(nativeView.find(item => item.textContent === "Native application hosts"));
+    dashboard.setRoute({ environment: "docker", backend: "node", host: "uno" });
+    assert.equal(root.children.length, 2);
+    assert.ok(dockerView.find(item => item.attributes["aria-label"] === "Uno Desktop — selected route"));
+    await new Promise(resolve => setImmediate(resolve));
+  } finally {
+    dashboard?.dispose();
+    if (priorWindow === undefined) delete globalThis.window;
+    else globalThis.window = priorWindow;
+  }
+}));
+
 function choose(root, label) {
   const choice = root.find(item => item.tagName === "button" &&
     item.children.some(child => child.tagName === "strong" && child.textContent === label));
