@@ -82,8 +82,25 @@ powershell -NoProfile -File scripts/setup-portable-windows.ps1
 Start `npm run start:admin` and open [Central Admin](http://127.0.0.1:3400/).
 The dashboard lists native source launch options, the partial Docker Compose
 deployment and Windows x64 portable packages for Uno Desktop and MAUI Windows.
-Choose a host, backend and storage
-mode, then use **Refresh status** to check local runtime or container state.
+Choose the environment, host, backend, and storage on the left. The right panel
+shows backend and host status for the selected environment, along with experiment
+shortcuts and logs. Each panel has its own **Compact** toggle.
+
+![Central Admin with the deployment selector on the left and native runtime status, experiment tools, and logs on the right](docs/figures/paper5-central-admin-native-dashboard.jpg)
+
+<details>
+<summary>View the compact panels at full size</summary>
+
+**Left panel · Deployment selector**
+
+![Compact deployment selector with three environments, four native hosts, the shared OpenAPI contract, four backend runtimes, and SQLite storage options](docs/images/central-admin-deployment-panel.png)
+
+**Right panel · Runtime status and evidence**
+
+![Compact runtime status panel with four native backends, four native hosts, experiment shortcuts, and session logs](docs/images/central-admin-status-panel.png)
+
+</details>
+
 See the [deployment dashboard guide](docs/central-admin-deployments.md) for the
 supported combinations, Compose profile URLs and limits of each status check.
 
@@ -179,7 +196,7 @@ for exact code locations, qualification commands and limitations.
 
 This repository includes a source-controlled [Paper 5 manuscript](docs/paper5-paper.md) explaining how the shared platform is implemented, a [public source-code viewer](docs/source-viewer/index.html) with a [Node-versus-Spring comparison](docs/source-viewer/compare.html) and a [clean Windows installation guide](docs/paper5-clean-windows-install.md) with curated line-numbered excerpts, and a [publication landing page](docs/index.html).
 
-- [Paper 5 working manuscript PDF](docs/pdfs/Paper5-Repository-Manuscript-2026-12-15.pdf)
+- [Paper 5 working manuscript PDF (18 December 2026)](docs/pdfs/Paper5-Repository-Manuscript-2026-12-18.pdf)
 - [Native Windows and Docker evidence PDF](docs/pdfs/Paper5_Native_vs_Docker_Figures_Revised_2026-12-10.pdf)
 
 After GitHub Pages is enabled for the project's workflow, the site is deployed under the repository's GitHub Pages project path. The workflow at [publish-paper5-pages.yml](.github/workflows/publish-paper5-pages.yml) generates a PDF edition from the manuscript. The separate editorial working draft is distributed independently; do not confuse it with the generated source-controlled edition.

@@ -1,19 +1,25 @@
 # Building a Runtime-Independent Enterprise Platform
 *From architecture to working code, with an interactive Explorer, Guided Setup, and a reproducible document workflow*
 
-**DZONE-2027 · Paper 5 · repository manuscript · 7 December 2026**
+**DZONE-2027 · Paper 5 · repository manuscript · revised 18 December 2026**
 
 > This is the source-controlled article companion to the full 29-page PDF draft. It links the exact public implementation files. Figures and clean-VM results remain subject to visual/runtime acceptance before publication.
 
 ## The question: what is truly shared?
 
-Four backends—Node.js, Spring Boot, ASP.NET Core, and Python—implement the same conceptual document-management application. Web, Electron, and optional .NET MAUI clients can select among them. This is **one logical platform**, not one binary library loaded across four languages.
+Four backends implement the same document-management application through a common HTTP API. The supported runtimes are Node.js, Spring Boot, ASP.NET Core, and Python. Web, Electron, and the portable Windows builds of Uno Desktop and .NET MAUI can connect to a selected backend. Uno WASM is a separate Docker host profile.
 
 The shared elements are a versioned **OpenAPI 3.1** contract, domain behavior, document lifecycle vocabulary, common test cases, and—under the default same-machine configuration—one **SQLite metadata file**. Node directly reuses the JavaScript `DocumentService`; Java, C#, and Python implement compatible services in their own languages.
 
 ![Shared Platform architecture](../apps/hosts/admin/public/diagrams/shared-platform-overview.svg)
 
-The image distinguishes three selectable application hosts from the client contract, four HTTP/service/repository adapters, and shared local storage. Clicking a rectangle in the local Architecture Explorer selects a route and opens the Guided Setup overlay.
+*Figure 1a. The original route diagram shows the host and backend choices, the HTTP contract, and local SQLite storage. Host and backend boxes open Guided Setup.*
+
+![Figure 1b. Shared Platform component diagram](./figures/paper5-shared-platform-components.svg)
+
+*Figure 1b. Publication view of the component diagram in Central Admin. The diagram follows the JavaScript and C# clients through the OpenAPI specification, application services, runtime-specific repositories, and local SQLite metadata.*
+
+In **Central Admin → Architecture Explorer**, clicking **Shared Platform** on the route diagram opens the component diagram on the right. Each component opens a source excerpt and a link to its repository file. The **Table** view shows the layer, implementation, and purpose of each component and retains the selected excerpt when switching views. The [explorer implementation](../apps/hosts/admin/public/sharedPlatformExplorer.js) and its [source excerpt catalog](../apps/hosts/admin/public/sharedPlatformExamples.js) define the interactive view. The C# excerpt is from the reusable client for Uno and the Docker MAUI probe. The standalone portable Windows MAUI host has its own HTTP client code.
 
 ## Follow a real request through the platform
 
@@ -149,6 +155,12 @@ A MAUI window should be tested against a running backend and its selected API UR
 
 ## Explorer → selected route → demo
 
+![Figure 3. Compact Central Admin dashboard showing four Native Windows host choices and their live status cards](./figures/paper5-central-admin-native-dashboard.jpg)
+
+*Figure 3. Central Admin with both panels in Compact view. The left panel selects Native Windows, Uno Desktop, Node.js, and Shared SQLite. On the right, the runtime panel shows the observed Uno process and its connection to Node.js on port 3400, above the experiment shortcuts and logs.*
+
+The four Native Windows hosts shown in the dashboard are Web, Electron, .NET MAUI, and Uno Desktop. Uno runs from the installed Windows package and uses the selected native backend. Each panel has its own **Compact** toggle. The deployment panel retains the route controls, and the runtime panel retains backend health, host connection status, and actions.
+
 A reader selects **Host: Web** and **Backend: Spring Boot** directly on the diagram. A compact Guided Setup overlay then shows only those choices, observed readiness, the one missing installation/launch action, and **Run Document Demo**. Installations and launches require individual approval. Setup logs report requested actions and observed status; they are not fabricated success records.
 
 The [document runner](../apps/hosts/admin/public/guidedDocumentDemo.js) uses a fixed local backend allowlist and **two independent HTTP client instances** for the selected backend. Its seven stages are:
@@ -173,7 +185,7 @@ The capture script is a real executable test, not a visual simulation. It checks
 npm run evidence:paper5 -- --execute --output data/runtime/paper5-spring-node-evidence.json
 ```
 
-The existing full Windows/Linux four-runtime CI checks passed for the implementation milestone. A **clean Windows VM** run of this new evidence procedure and a separate native MAUI UI readback remain outstanding; do not describe them as completed.
+The existing full Windows/Linux four-runtime CI checks passed for the implementation milestone. A clean Windows VM run of the native-process evidence procedure and a MAUI-host readback against a native Windows backend remain open. The portable Windows MAUI route in CA-19 uses a Docker-hosted Spring Boot backend.
 
 ### Actual Windows and Linux execution evidence
 
@@ -236,13 +248,38 @@ The ten common operations sum to **310 ms native** and **500 ms Docker**. These 
 
 **Publication requirements still open:** record exact Docker/Desktop versions and Git SHA; preserve raw report JSON and build/start logs; perform a final screenshot/layout check of the source-controlled PDF with the native/Docker comparison integrated. A native MAUI click-through remains outside this API-only test's scope.
 
+## Four-runtime Docker and portable-host verification
+
+On 15 December 2026, the local Windows checkout at [`0ef55f2`](https://github.com/expert10000/multi-platform-arch/commit/0ef55f2e294d8b6879c1bb828f0f387690d53df7) ran the four Docker backends against the same checkout-local SQLite store. The [checkout Compose override](../deploy/docker/checkout.compose.yaml) bind-mounts `data/docker` at `/data`, with metadata in `/data/platform.sqlite`. This is a separate configuration from the earlier Node and Spring named-volume experiment in Figure 6.
+
+### CA-18. Docker cross-runtime readback
+
+In **Experiment Lab → Cross-runtime readback**, the **Docker Desktop** environment queried Node.js, Spring Boot, ASP.NET Core, and Python. All **4 of 4** endpoints passed the health and runtime identity checks and returned the same document ID, workspace ID, title, status, and tags for *Spring verification file*. The document was in `draft` status with an empty tag list. Central Admin exported the result as Docker-specific JSON. The [readback implementation](../apps/hosts/admin/public/crossRuntimeReadback.js) uses read-only requests and fixed endpoints for each environment. Its [focused tests](../tests/crossRuntimeReadback.test.js) passed **8 of 8**.
+
+### CA-19. Cross-host interoperability
+
+Four host windows displayed the same Docker document. Each row represents one observed host-to-backend route. The matching API readback supplied the identifier and metadata checks for all routes. Uno also displayed the full document ID in its window.
+
+| Host | Docker backend | Port | Observed in the host |
+| --- | --- | --- | --- |
+| Web | Node.js | 13400 | Title, draft status, and the 18-byte upload |
+| Electron for Windows | Python | 13100 | Selected backend URL, title, draft status, and upload |
+| Uno Desktop (portable) | ASP.NET Core | 13300 | Backend identity, full document ID, title, and draft status |
+| .NET MAUI (portable Windows) | Spring Boot | 13200 | Backend identity, title, workspace, and draft status |
+
+All **4 of 4** tested routes passed. The verification covered one route per host. Uno WASM and the remaining host/backend combinations were outside this run.
+
+### CA-20. Persistence after a Docker restart
+
+The restart check took a baseline, restarted the existing Node.js, Spring Boot, ASP.NET Core, and Python Compose containers, and waited for their health endpoints to recover. All four container start times advanced while their container IDs and the checkout data mount stayed the same. All **4 of 4** backends again returned the original document ID, workspace ID, title, status, and tags. The 18-byte `spring-smoke.txt` upload also retained the same SHA-256 checksum. This result covers a restart of the existing containers with the same bind mount.
+
 ## Reproduction and publication evidence
 
 For publication, preserve a clean Windows 11 VM baseline, prerequisite versions, exact build/start commands, Maven and .NET output, observed installer/launch logs, the selected backend URL, document IDs, operation statuses, and a final cleanup result.
 
-The strongest Paper 5 figure sequence is: **(1) architecture diagram → (2) Node/Spring `updateDocument` code comparison → (3) selected route and guided setup → (4) real document update and readback → (5) reproducible commands and evidence**.
+Figures 1a and 1b establish the route choices and the source-backed component structure. Figure 2 follows a real operation across two implementations. Figure 6 shows the earlier Docker deployment, and CA-18 through CA-20 report the four-runtime readback, portable-host routes, and restart persistence.
 
-**Verification boundary:** repository tests establish important contracts and implementation invariants. A new clean-VM result and native MAUI document readback must be recorded before claiming those environment-specific acceptance gates passed.
+The local four-runtime verification documents the tested checkout and routes. Clean-VM deployment and MAUI readback against a native Windows backend are separate acceptance checks.
 
 ---
 
@@ -253,4 +290,5 @@ The strongest Paper 5 figure sequence is: **(1) architecture diagram → (2) Nod
 - [Full backend implementation map](./cross-runtime-document-services.md)
 - [Manual Windows installation from scratch](./paper5-clean-windows-install.md)
 - [Node and Spring code comparison](./source-viewer/compare.html)
-- [Source Figure 1](../apps/hosts/admin/public/diagrams/shared-platform-overview.svg)
+- [Source Figure 1a](../apps/hosts/admin/public/diagrams/shared-platform-overview.svg)
+- [Source Figure 1b](./figures/paper5-shared-platform-components.svg)

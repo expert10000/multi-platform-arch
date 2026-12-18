@@ -391,7 +391,7 @@ elements.implementationTabs.addEventListener("click", (event) => {
   renderImplementations();
 });
 
-const runtimeDashboard = mountRuntimeDashboard(document.querySelector("#dockerDeployment"),{onNative:openArchitectureSetup,api:platformApi,evidenceRoot:document.querySelector("#dashboardEvidence")});
+const runtimeDashboard = mountRuntimeDashboard(document.querySelector("#dockerDeployment"),{onNative:openArchitectureSetup,onSelectHost:host=>deploymentSelector.selectHost(host),api:platformApi,evidenceRoot:document.querySelector("#dashboardEvidence")});
 function openSharedPlatform(layer) {
   state.activeCentralSection = "platform";
   renderCentralView();
@@ -399,12 +399,19 @@ function openSharedPlatform(layer) {
   sharedPlatformExplorer.selectLayer(layer, { reveal: true });
 }
 
-mountDeploymentSelector(document.querySelector("#deploymentSelector"), {
+const deploymentSelector = mountDeploymentSelector(document.querySelector("#deploymentSelector"), {
   onNative: openArchitectureSetup,
   onOpenContract: () => openSharedPlatform("contract"),
   api: platformApi,
   onRouteChange: route => runtimeDashboard.setRoute(route)
 });
+for (const toggle of document.querySelectorAll(".dashboard-density-toggle")) {
+  const panel = document.getElementById(toggle.getAttribute("aria-controls"));
+  toggle.addEventListener("click", () => {
+    const compact = panel.classList.toggle("dashboard-compact");
+    toggle.setAttribute("aria-pressed", String(compact));
+  });
+}
 await initialize();
 window.setInterval(() => {
   runAction(async () => {

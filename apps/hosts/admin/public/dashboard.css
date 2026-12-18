@@ -5,9 +5,53 @@
 .dashboard-topbar .eyebrow{font-size:11px;letter-spacing:.08em}
 .dashboard-grid{display:grid;grid-template-columns:minmax(0,1.04fr) minmax(0,1fr);gap:14px;align-items:start;margin-bottom:18px}
 .dashboard-column{display:grid;gap:12px;min-width:0}
+.dashboard-view-options{display:flex;justify-content:flex-end}
+.dashboard-density-toggle[aria-pressed="true"]{border-color:#16836b;background:#eaf5ef;color:#075363}
+.dashboard-grid .deployment-native .deployment-host{grid-template-columns:repeat(4,minmax(0,1fr))}
+.dashboard-grid .deployment-native .deployment-package-list{grid-template-columns:minmax(0,1fr)}
+.dashboard-grid .dashboard-compact{gap:7px}
+.dashboard-column.dashboard-compact .deployment-selector{padding:10px;gap:5px}
+.dashboard-column.dashboard-compact .deployment-selector h2{font-size:21px}
+.dashboard-column.dashboard-compact .deployment-layer{padding:5px}
+.dashboard-column.dashboard-compact .deployment-layer h3{margin-bottom:4px;font-size:13px}
+.dashboard-column.dashboard-compact .deployment-choice{min-height:44px;padding:4px}
+.dashboard-column.dashboard-compact .deployment-choice.selected{padding:3px}
+.dashboard-column.dashboard-compact .deployment-icon{width:18px;height:18px}
+.dashboard-column.dashboard-compact .deployment-contract,.dashboard-column.dashboard-compact .deployment-summary{padding:5px}
+.dashboard-column.dashboard-compact .dashboard-runtime-grid{grid-auto-rows:auto}
+.dashboard-column.dashboard-compact .dashboard-runtime-card{height:auto;min-height:0;padding:6px;gap:3px;overflow:visible}
+.dashboard-column.dashboard-compact .dashboard-runtime-actions button{min-height:24px;padding:3px 5px}
+.dashboard-column.dashboard-compact .dashboard-runtime-panel,.dashboard-column.dashboard-compact .dashboard-evidence,.dashboard-column.dashboard-compact .dashboard-shortcuts{padding:8px}
+.dashboard-column.dashboard-compact .dashboard-runtime-panel h3{font-size:15px;margin-bottom:5px}
+.dashboard-column.dashboard-compact .dashboard-observation{margin:3px 0 5px}
+.dashboard-column.dashboard-compact .dashboard-log-row{padding:4px 0}
+.dashboard-column.dashboard-compact .dashboard-runtime-actions:empty{display:none}
+@media(max-width:720px){.dashboard-grid .deployment-native .deployment-host{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 .dashboard-grid .panel{border:1px solid #cedce5;border-radius:12px;box-shadow:none;background:#fff;min-width:0}
 .dashboard-grid .deployment-selector{max-width:none;margin:0;padding:16px;gap:8px}
-.dashboard-grid .deployment-selector h2{font-size:27px;margin:0}
+.dashboard-grid .deployment-selector h2,.dashboard-status-shell h2{font-size:27px;color:#162b42;margin:0}
+.dashboard-status-shell{display:grid;gap:8px;padding:16px}
+.dashboard-runtime-view{display:grid;gap:8px}
+.dashboard-runtime-view[hidden]{display:none}
+.dashboard-status-shell .dashboard-section-header{flex-wrap:wrap;margin:0}
+.dashboard-status-shell .dashboard-section-header h2{flex:1}
+.dashboard-status-shell .dashboard-runtime-groups{gap:8px}
+.dashboard-status-shell .dashboard-runtime-panel,.dashboard-status-shell .dashboard-shortcuts,.dashboard-status-shell .dashboard-evidence{padding:8px;border-color:#d3dfe8;margin:0}
+.dashboard-status-shell .dashboard-runtime-panel h3,.dashboard-status-shell .dashboard-shortcuts h3,.dashboard-status-shell .dashboard-evidence h3{font-size:15px;margin-bottom:8px}
+.dashboard-status-shell .dashboard-observation{margin:0}
+.dashboard-status-shell .dashboard-runtime-card{border-color:#b9cbd9;background:#f3f7fb;text-align:center;align-items:center}
+.dashboard-status-shell .dashboard-runtime-card.route-selected{border-color:#14796f;background:#e2f3ea}
+.dashboard-status-shell .dashboard-runtime-title{flex-direction:column;justify-content:center;min-height:44px;text-align:center}
+.dashboard-status-shell .dashboard-runtime-actions{justify-content:center;padding-top:4px}
+.dashboard-status-shell .dashboard-runtime-actions:empty{display:none}
+.dashboard-status-shell .dashboard-runtime-grid[data-card-count="5"]{grid-template-columns:repeat(5,minmax(0,1fr))}
+.dashboard-column.dashboard-compact .dashboard-status-shell{padding:10px;gap:5px}
+.dashboard-column.dashboard-compact .dashboard-status-shell h2{font-size:21px}
+.dashboard-column.dashboard-compact .dashboard-runtime-view,.dashboard-column.dashboard-compact .dashboard-runtime-groups{gap:5px}
+.dashboard-column.dashboard-compact .dashboard-status-shell .dashboard-runtime-title{min-height:25px;flex-direction:row}
+.dashboard-column.dashboard-compact .dashboard-status-shell .dashboard-tech-icon{width:18px;height:18px}
+@media(max-width:720px){.dashboard-status-shell .dashboard-runtime-grid[data-card-count="5"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .dashboard-grid .deployment-layer{padding:8px;border-color:#d3dfe8}
 .dashboard-grid .deployment-layer h3{font-size:15px;margin:0 0 8px}
 .dashboard-grid .deployment-choice{min-height:77px;padding:6px;gap:3px;font-size:12px}
@@ -74,13 +118,7 @@
 @media(max-width:650px){.dashboard-runtime-grid[data-card-count="3"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 
-/* Equal-height native runtime cards. Compact verification without hiding evidence. */
-.dashboard-native-runtime .dashboard-runtime-grid {
-  grid-auto-rows: minmax(158px, auto);
-}
-.dashboard-native-runtime .dashboard-runtime-card {
-  box-sizing:border-box; min-height:158px; padding:9px; gap:4px;
-}
+/* Native process and installation details use the full card width. */
 .dashboard-native-runtime .dashboard-check {
   display:flex; flex-direction:row; align-items:baseline; justify-content:space-between;
   flex-wrap:wrap; gap:3px 6px; padding-top:3px; font-size:11px; line-height:1.25;
@@ -92,12 +130,5 @@
 }
 .dashboard-native-runtime .dashboard-runtime-title {min-height:23px;}
 .dashboard-native-runtime .dashboard-runtime-actions {padding-top:2px;}
-@media (min-width:1101px) {
-  .dashboard-native-runtime .dashboard-runtime-grid {grid-auto-rows:180px;}
-  .dashboard-native-runtime .dashboard-runtime-card {height:180px; overflow:auto;}
-}
-@media (max-width:650px) {
-  .dashboard-native-runtime .dashboard-runtime-grid {grid-auto-rows:minmax(158px,auto);}
-}
 
 #crossRuntimeReadback{margin-bottom:14px;display:grid;gap:12px;padding:18px}.readback-fields{display:grid;grid-template-columns:1fr 2fr;gap:12px}.readback-field{display:grid;gap:5px;min-width:0}.readback-field select{width:100%;min-width:0;padding:8px}.readback-id{overflow-wrap:anywhere;font-size:12px}@media(max-width:700px){.readback-fields{grid-template-columns:1fr}}
