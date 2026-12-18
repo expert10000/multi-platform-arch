@@ -159,7 +159,7 @@ A MAUI window should be tested against a running backend and its selected API UR
 
 *Figure 3. Central Admin with both panels in Compact view. The left panel selects Native Windows, Uno Desktop, Node.js, and Shared SQLite. On the right, the runtime panel shows the observed Uno process and its connection to Node.js on port 3400, above the experiment shortcuts and logs.*
 
-The four Native Windows hosts shown in the dashboard are Web, Electron, .NET MAUI, and Uno Desktop. Uno runs from the installed Windows package and uses the selected native backend. Each panel has its own **Compact** toggle. The deployment panel retains the route controls, and the runtime panel retains backend health, host connection status, and actions.
+The four Native Windows hosts shown in the dashboard are Web, Electron, .NET MAUI, and Uno Desktop. Uno runs from the installed Windows package and uses the selected native backend. Each panel has its own **Compact** toggle. The deployment panel retains the route controls, and the runtime panel retains backend health, host connection status, and actions. Figures A1 and A2 in the appendix show the two panels at a larger scale.
 
 A reader selects **Host: Web** and **Backend: Spring Boot** directly on the diagram. A compact Guided Setup overlay then shows only those choices, observed readiness, the one missing installation/launch action, and **Run Document Demo**. Installations and launches require individual approval. Setup logs report requested actions and observed status; they are not fabricated success records.
 
@@ -292,3 +292,13 @@ The local four-runtime verification documents the tested checkout and routes. Cl
 - [Node and Spring code comparison](./source-viewer/compare.html)
 - [Source Figure 1a](../apps/hosts/admin/public/diagrams/shared-platform-overview.svg)
 - [Source Figure 1b](./figures/paper5-shared-platform-components.svg)
+
+## Appendix. Central Admin compact panels
+
+![Figure A1. Compact deployment selector showing the selected Native Windows route](./images/central-admin-deployment-panel.png)
+
+*Figure A1. Left panel in Compact view. The selected route uses Uno Desktop, Node.js, and shared SQLite on Native Windows. The panel retains the shared OpenAPI contract link and the Uno package controls.*
+
+![Figure A2. Compact runtime status and evidence for the selected Native Windows route](./images/central-admin-status-panel.png)
+
+*Figure A2. Right panel in Compact view. Central Admin observed the Uno Desktop process and its connection to Node.js on port 3400. Four backend cards and four native host cards appear above the experiment shortcuts and session logs.*

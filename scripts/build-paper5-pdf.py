@@ -177,11 +177,15 @@ def main():
                 image = Image(BytesIO(bytes(png)))
             else:
                 image = Image(str(figure))
-            scale = min((doc.width - 12) / image.imageWidth, 365 / image.imageHeight)
+            portrait = image.imageHeight > image.imageWidth
+            # Leave room for the heading and caption on portrait figure pages.
+            max_height = doc.height - 110 if portrait else 365
+            scale = min((doc.width - 12) / image.imageWidth, max_height / image.imageHeight)
             image.drawWidth = image.imageWidth * scale
             image.drawHeight = image.imageHeight * scale
             image.spaceBefore = 4
             image.spaceAfter = 8
+            image.keepWithNext = portrait
             blocks.append(image)
         elif trimmed.startswith("|"):
             flush()
