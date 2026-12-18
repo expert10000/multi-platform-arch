@@ -5,7 +5,7 @@ services:
       context: ../..
       dockerfile: deploy/docker/electron.Dockerfile
     environment:
-      DZONE_BACKEND_URL: http://node:3400
+      DZONE_BACKEND_URL: ${DZONE_SELECTED_BACKEND_URL:-http://node:3400}
       DISPLAY: ":99"
       DZONE_DISPLAY_RESOLUTION: ${DZONE_DISPLAY_RESOLUTION:-1920x1080}
     ports:
@@ -30,6 +30,7 @@ services:
         HOST_KIND: maui
     environment:
       HOST_KIND: maui
+      DZONE_BACKEND_URL: ${DZONE_SELECTED_BACKEND_URL:-http://node:3400}
       DISPLAY: ":99"
       DZONE_DISPLAY_RESOLUTION: ${DZONE_DISPLAY_RESOLUTION:-1920x1080}
     ports:
@@ -50,6 +51,7 @@ services:
         INSTALL_WASM: "false"
     environment:
       HOST_KIND: uno
+      DZONE_BACKEND_URL: ${DZONE_SELECTED_BACKEND_URL:-http://node:3400}
       DISPLAY: ":99"
       DZONE_DISPLAY_RESOLUTION: ${DZONE_DISPLAY_RESOLUTION:-1920x1080}
     ports:
@@ -70,6 +72,7 @@ services:
         INSTALL_WASM: "true"
     environment:
       HOST_KIND: wasm
+      DZONE_SELECTED_BACKEND: ${DZONE_SELECTED_BACKEND:-node}
       DISPLAY: ":99"
       DZONE_DISPLAY_RESOLUTION: ${DZONE_DISPLAY_RESOLUTION:-1920x1080}
     ports:

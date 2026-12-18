@@ -1,8 +1,9 @@
 import {
-  PLATFORM_LAYERS, getPlatformLayer, sourceUrl, mapTraceStep, layerEvidence
+  getPlatformLayer, sourceUrl, mapTraceStep, layerEvidence
 } from "./sharedPlatformModel.js";
 import { runBackendExperiment } from "./runtimeExperimentCore.js";
-import { MODULE_EXAMPLES, NODE_RESPONSIBILITY_MAP, getModuleExample, evidenceForModule } from "./sharedPlatformExamples.js";
+import { technologyIcon } from "./technologyIcons.js";
+import { PLATFORM_COMPONENTS, NODE_RESPONSIBILITY_MAP, getLayerSources, getModuleExample, evidenceForModule } from "./sharedPlatformExamples.js";
 
 function el(tag, className = "", value) {
   const node = document.createElement(tag);
@@ -17,6 +18,23 @@ function clickButton(title, callback, options = {}) {
   node.disabled = Boolean(options.disabled);
   node.addEventListener("click", callback);
   return node;
+}
+
+const COMPONENT_MARKS = {
+  javascript: "JS",
+  csharp: "C#",
+  domain: "◇",
+  services: "⚙",
+  worker: "↻",
+  verification: "✓"
+};
+
+function componentMark(key) {
+  const icon = { specification: "contract", repositories: "independent", storage: "shared" }[key];
+  if (icon) return technologyIcon(icon, "platform-component-mark");
+  const mark = el("span", "platform-component-mark", COMPONENT_MARKS[key]);
+  mark.setAttribute("aria-hidden", "true");
+  return mark;
 }
 
 function sourceLink(path) {
@@ -41,6 +59,10 @@ export function createSharedPlatformExplorer({
   }
 
   let selected = "overview";
+  let componentsOpen = false;
+  let componentView = "diagram";
+  let selectedComponent = null;
+  const selectedSources = new Map();
   let selectedHost = "web";
   let selectedBackend = "node";
   let running = false;
@@ -95,15 +117,29 @@ export function createSharedPlatformExplorer({
     }
   }
 
+  function showComponents(layer, component, reveal = true) {
+    selected = layer;
+    selectedComponent = component;
+    componentsOpen = true;
+    const target = render();
+    if (reveal) {
+      target.focus?.({ preventScroll: true });
+      target.scrollIntoView?.({ block: "nearest" });
+    }
+  }
+
+  function selectLayer(key, { reveal = false } = {}) {
+    if (!getPlatformLayer(key)) throw new Error("Unknown layer.");
+    const component = key === "overview" ? null : PLATFORM_COMPONENTS.find(item => item.layer === key);
+    showComponents(key, component ?? null, reveal);
+  }
+
   function renderHeader() {
     const header = el("header", "platform-explorer-header");
     const text = el("div");
     text.append(
-      el("p", "eyebrow", "Shared Platform · Interactive control center"),
-      el("h2", "", "Explore, prepare and run"),
-      el("p", "platform-explorer-muted",
-        "Choose a host and backend on the diagram, prepare the selected route, then run a document demo. " +
-        "Explore the actual contract, implementation, workspace and evidence from one place.")
+      el("h2", "", "Shared Platform"),
+      el("p", "platform-explorer-muted", "Select a host or backend to configure it. Select Shared Platform on the diagram to browse its components.")
     );
     header.append(text);
     const actions = el("div", "platform-explorer-header-actions");
@@ -158,6 +194,8 @@ export function createSharedPlatformExplorer({
     const image = el("img", "platform-explorer-diagram");
     image.src = "/admin/diagrams/shared-platform-overview.svg";
     image.alt = "Web, Electron and MAUI are three selectable application hosts; a separate shared client contract represents API calls and DTOs. The OpenAPI specification connects hosts to four backend implementations and shared SQLite metadata.";
+    image.width = 1440;
+    image.height = 1060;
     image.loading = "lazy";
     const stage = el("div", "platform-diagram-interactive");
     stage.append(image);
@@ -167,22 +205,39 @@ export function createSharedPlatformExplorer({
       { kind: "host", key: "web", label: "Select Web host", x: 70, y: 185, w: 295, h: 73 },
       { kind: "host", key: "electron", label: "Select Electron host", x: 388, y: 185, w: 295, h: 73 },
       { kind: "host", key: "maui", label: "Select MAUI native host", x: 706, y: 185, w: 295, h: 73 },
+      { kind: "layer", key: "contract", label: "Inspect shared OpenAPI contract", x: 184, y: 306, w: 1072, h: 75 },
+      { kind: "layer", key: "overview", label: "Inspect Shared Platform", x: 60, y: 417, w: 1320, h: 104 },
       { kind: "backend", key: "node", label: "Select Node.js backend", x: 88, y: 527, w: 293, h: 221 },
       { kind: "backend", key: "spring", label: "Select Spring Boot backend", x: 411, y: 527, w: 293, h: 221 },
       { kind: "backend", key: "aspnet", label: "Select ASP.NET Core backend", x: 735, y: 527, w: 293, h: 221 },
-      { kind: "backend", key: "python", label: "Select Python backend", x: 1059, y: 527, w: 293, h: 221 }
+      { kind: "backend", key: "python", label: "Select Python backend", x: 1059, y: 527, w: 293, h: 221 },
+      { kind: "layer", key: "repository", component: "storage", label: "Inspect shared SQLite metadata", x: 260, y: 854, w: 920, h: 107 }
     ];
+    const selection = { host: selectedHost, backend: selectedBackend, layer: selected };
     for (const item of hotspots) {
-      const active = item.kind === "host" ? selectedHost === item.key : selectedBackend === item.key;
+      const isPlatform = item.key === "overview";
+      const active = item.kind === "layer"
+        ? componentsOpen && (isPlatform || (item.component ? selectedComponent?.key === item.component : selected === item.key))
+        : selection[item.kind] === item.key;
       const control = clickButton(item.label, () => {
+        if (item.kind === "layer") {
+          if (item.component) {
+            showComponents(item.key, PLATFORM_COMPONENTS.find(component => component.key === item.component));
+          } else {
+            selectLayer(item.key, { reveal: true });
+          }
+          return;
+        }
         if (item.kind === "host") selectedHost = item.key;
         else selectedBackend = item.key;
         onSelectRuntime({ host: selectedHost, backend: selectedBackend });
         render();
       });
-      control.className = "platform-diagram-hotspot" + (active ? " selected" : "");
-      control.setAttribute("aria-pressed", String(active));
-      control.setAttribute("title", item.label + " and open its setup");
+      control.className = "platform-diagram-hotspot" + (isPlatform ? " platform-components-hotspot" : "") +
+        (active ? " selected" : "");
+      control.setAttribute(isPlatform ? "aria-expanded" : "aria-pressed", String(active));
+      control.setAttribute("title", item.kind === "layer" ? item.label : item.label + " and open its setup");
+      if (item.kind === "layer") control.setAttribute("aria-controls", "platformComponents");
       control.setAttribute("style", [
         "left:" + (item.x / 1440 * 100) + "%",
         "top:" + (item.y / 1060 * 100) + "%",
@@ -215,52 +270,189 @@ export function createSharedPlatformExplorer({
     return figure;
   }
 
-  function renderIntro() {
-    const section = el("section", "platform-explorer-intro");
-    section.append(
-      el("h3", "", "The shared platform is more than an API"),
-      el("p", "platform-explorer-muted",
-        "The four core responsibilities—domain, application service, HTTP contract and repository abstraction—" +
-        "are complemented by worker protocols, backend implementations and application hosts.")
-    );
-    const parts = el("div", "platform-explorer-intro-grid");
-    for (const [name, subtitle] of [
-      ["Domain model", "Valid states and IDs"],
-      ["Application service", "Business use cases"],
-      ["OpenAPI boundary", "Language-neutral HTTP"],
-      ["Repository ports", "Storage-agnostic operations"],
-      ["Worker protocol", "Queued job lifecycle"]
-    ]) {
-      const item = el("div", "platform-explorer-intro-card");
-      item.append(el("strong", "", name), el("span", "", subtitle));
-      parts.append(item);
-    }
-    section.append(parts);
-    return section;
+  function toggleComponent(component) {
+    if (selectedComponent === component) showComponents("overview", null);
+    else showComponents(component.layer, component);
   }
 
-  function renderNavigation() {
-    const nav = el("nav", "platform-explorer-layer-nav");
-    nav.setAttribute("aria-label", "Shared platform layers");
-    for (const layer of PLATFORM_LAYERS) {
-      const button = clickButton(layer.title, () => {
-        selected = layer.key;
-        render();
-      }, { secondary: selected !== layer.key });
-      button.classList.add("platform-explorer-layer-option");
-      button.setAttribute("aria-pressed", String(selected === layer.key));
-      nav.append(button);
+  function componentButton(component, className) {
+    const button = el("button", className + " component-" + component.key);
+    button.type = "button";
+    button.setAttribute("aria-label", component.title);
+    button.append(componentMark(component.key), el("span", "platform-component-name", component.title));
+    const active = selectedComponent === component;
+    button.setAttribute("aria-expanded", String(active));
+    if (active) button.setAttribute("aria-controls", "platformLayerDetail");
+    button.addEventListener("click", () => toggleComponent(component));
+    return button;
+  }
+
+  function renderComponentTable(detail) {
+    const table = el("table", "platform-component-table");
+    const header = el("thead");
+    const headings = el("tr");
+    for (const label of ["Layer", "Implementation (repository)", "Purpose"]) {
+      const cell = el("th", "", label);
+      cell.scope = "col";
+      headings.append(cell);
     }
-    return nav;
+    header.append(headings);
+    const body = el("tbody");
+    for (const component of PLATFORM_COMPONENTS) {
+      const active = selectedComponent === component;
+      const row = el("tr", "platform-component-row" + (active ? " active" : ""));
+      const name = el("th");
+      name.scope = "row";
+      name.append(componentButton(component, "platform-component-button"));
+      const implementation = el("td");
+      implementation.append(el("code", "", component.implementation));
+      row.append(name, implementation, el("td", "", component.purpose));
+      row.addEventListener("click", event => {
+        if (!event.target.closest("button")) toggleComponent(component);
+      });
+      body.append(row);
+      if (active && detail) {
+        const expandedRow = el("tr", "platform-component-detail-row");
+        const cell = el("td");
+        cell.colSpan = 3;
+        cell.append(detail);
+        expandedRow.append(cell);
+        body.append(expandedRow);
+      }
+    }
+    table.append(header, body);
+    return table;
+  }
+
+  function renderComponentDiagram() {
+    const diagram = el("div", "platform-component-diagram");
+    diagram.setAttribute("role", "group");
+    diagram.setAttribute("aria-label", "Shared platform component diagram");
+
+    function card(key, caption) {
+      const component = PLATFORM_COMPONENTS.find(item => item.key === key);
+      const button = componentButton(component, "platform-component-card");
+      button.append(el("small", "", caption));
+      button.setAttribute("aria-description", caption);
+      return button;
+    }
+
+    function connector() {
+      const line = el("div", "platform-component-connector");
+      line.setAttribute("aria-hidden", "true");
+      return line;
+    }
+
+    const clients = el("div", "platform-component-lanes");
+    clients.append(card("javascript", "Web · Electron · Admin"), card("csharp", "Uno · Docker MAUI probe"));
+    const application = el("div", "platform-component-application");
+    const responsibilities = el("div", "platform-component-lanes");
+    responsibilities.append(card("domain", "States and validation"), card("worker", "Processing jobs"));
+    application.append(card("services", "Node.js · Spring Boot · ASP.NET Core · Python"), responsibilities);
+    diagram.append(
+      clients, connector(), card("specification", "OpenAPI 3.1"),
+      connector(), application, connector(), card("repositories", "SQLite adapters per runtime"),
+      connector(), card("storage", "Shared SQLite metadata"), card("verification", "Checks across layers")
+    );
+    return diagram;
+  }
+
+  function renderComponents(detail) {
+    const panel = el("section", "platform-components");
+    panel.id = "platformComponents";
+    panel.tabIndex = -1;
+    panel.hidden = !componentsOpen;
+    panel.setAttribute("aria-labelledby", "platformComponentsTitle");
+    const header = el("header", "platform-components-header");
+    const title = el("h3", "", "Components of the Shared Platform");
+    title.id = "platformComponentsTitle";
+    const views = el("div", "platform-component-views");
+    views.setAttribute("role", "group");
+    views.setAttribute("aria-label", "Component view");
+    for (const [view, label] of [["diagram", "Diagram"], ["table", "Table"]]) {
+      const id = "platformComponentView-" + view;
+      const button = clickButton(label, () => {
+        componentView = view;
+        render();
+        root.querySelector?.("#" + id)?.focus();
+      }, { secondary: true });
+      button.id = id;
+      button.setAttribute("aria-pressed", String(componentView === view));
+      views.append(button);
+    }
+    header.append(title, views);
+    const isDiagram = componentView === "diagram";
+    panel.append(header, isDiagram ? renderComponentDiagram() : renderComponentTable(detail));
+    if (detail && (isDiagram || !selectedComponent)) panel.append(detail);
+
+    const characteristics = el("section", "platform-component-characteristics");
+    const list = el("ul");
+    for (const text of [
+      "One OpenAPI contract across all runtimes",
+      "Reusable JavaScript and C# HTTP clients",
+      "Four independent implementations of the document workflow",
+      "Shared SQLite metadata in the Docker deployment"
+    ]) list.append(el("li", "", text));
+    characteristics.append(el("h4", "", "Key characteristics"), list);
+    panel.append(characteristics);
+    return panel;
+  }
+
+  function renderCodeExplorer() {
+    const sourceKey = selectedComponent?.key ?? selected;
+    const sources = selectedComponent?.sources ?? getLayerSources(selected);
+    const panel = el("section", "platform-source-browser");
+    panel.append(el("h4", "", "Source code"));
+    const controls = el("div", "platform-source-options");
+    controls.setAttribute("role", "group");
+    controls.setAttribute("aria-label", "Source excerpts");
+    const codePanel = el("div", "platform-explorer-code-sample");
+    codePanel.id = "platformSourceExcerpt";
+    codePanel.setAttribute("aria-live", "polite");
+    const buttons = [];
+
+    function showExcerpt(index) {
+      const source = sources[index];
+      selectedSources.set(sourceKey, index);
+      buttons.forEach((button, position) => {
+        button.setAttribute("aria-pressed", String(position === index));
+      });
+      const heading = el("div", "platform-source-file");
+      heading.append(sourceLink(source.source), el("span", "", source.language));
+      const pre = el("pre");
+      pre.tabIndex = 0;
+      pre.setAttribute("aria-label", source.label + " source excerpt");
+      pre.append(el("code", "language-" + source.language, source.code));
+      codePanel.replaceChildren(heading, pre);
+    }
+
+    if (sources.length > 1) {
+      for (const [index, source] of sources.entries()) {
+        const button = clickButton(source.label, () => showExcerpt(index), { secondary: true });
+        button.setAttribute("aria-controls", "platformSourceExcerpt");
+        controls.append(button);
+        buttons.push(button);
+      }
+      panel.append(controls);
+    }
+    showExcerpt(selectedSources.get(sourceKey) ?? 0);
+    panel.append(codePanel);
+    return panel;
   }
 
   function renderLayer() {
     const layer = getPlatformLayer(selected);
     const panel = el("section", "platform-explorer-layer");
-    panel.append(
-      el("p", "eyebrow", selected === "overview" ? "Architecture map" : "Architectural responsibility"),
-      el("h3", "", layer.title),
-      el("p", "platform-explorer-subtitle", layer.subtitle),
+    panel.id = "platformLayerDetail";
+    panel.tabIndex = -1;
+    panel.setAttribute("aria-labelledby", "platformLayerTitle");
+    const title = el("h4", "", selectedComponent?.title ?? layer.title);
+    title.id = "platformLayerTitle";
+    panel.append(title, renderCodeExplorer());
+
+    const notes = el("details", "platform-source-references");
+    notes.append(
+      el("summary", "", "Layer notes and verification"),
       el("p", "platform-explorer-description", layer.description)
     );
 
@@ -273,29 +465,26 @@ export function createSharedPlatformExplorer({
     const right = el("div", "platform-explorer-limit");
     right.append(el("h4", "", "Important boundary"), el("p", "", layer.limitation));
     responsibilities.append(left, right);
-    panel.append(responsibilities);
+    notes.append(responsibilities);
 
-    panel.append(el("h4", "", "Open the implementation"));
     const files = el("div", "platform-explorer-files");
     for (const path of layer.files) files.append(sourceLink(path));
-    panel.append(files);
+    notes.append(el("h4", "", "Related repository files"), files);
 
     const verification = el("div", "platform-explorer-test");
     verification.append(el("div", "platform-explorer-test-title", "Runnable verification (from repository root)"));
     verification.append(el("code", "", layer.test));
     verification.append(clickButton("Copy command", () => copyCommand(layer.test), { secondary: true }));
-    panel.append(verification);
+    notes.append(verification);
 
     if (evidence) {
       const related = layerEvidence(selected, evidence);
-      panel.append(el("p", "platform-explorer-evidence-summary",
+      notes.append(el("p", "platform-explorer-evidence-summary",
         "Last Node scenario: " + evidence.outcome.toUpperCase() + " · " +
         related.steps.length + " related operation(s) · " + related.passed +
         " passed · " + related.failed + " failed · cleanup " + related.cleanup));
-    } else {
-      panel.append(el("p", "platform-explorer-muted",
-        "Run the example below to see API operations mapped to this layer. The mapping reflects code responsibilities, not instrumented calls."));
     }
+    panel.append(notes);
     return panel;
   }
 
@@ -325,10 +514,8 @@ export function createSharedPlatformExplorer({
     section.append(heading);
     const map = el("div", "platform-explorer-responsibility-map");
     for (const entry of NODE_RESPONSIBILITY_MAP) {
-      const button = clickButton(entry.title, () => {
-        selected = entry.key;
-        render();
-      }, { secondary: selected !== entry.key });
+      const button = clickButton(entry.title, () =>
+        selectLayer(entry.key, { reveal: true }), { secondary: selected !== entry.key });
       button.classList.add("platform-explorer-responsibility");
       button.setAttribute("aria-pressed", String(selected === entry.key));
       button.append(el("small", "", entry.description));
@@ -368,18 +555,6 @@ export function createSharedPlatformExplorer({
     significance.append(el("p", "", example.significance));
     grid.append(input, significance);
     panel.append(grid);
-
-    const codePanel = el("div", "platform-explorer-code-sample");
-    const heading = el("div", "platform-explorer-section-head");
-    heading.append(
-      el("strong", "", "Implementation excerpt from this repository"),
-      sourceLink(example.source)
-    );
-    codePanel.append(heading);
-    const pre = el("pre");
-    pre.append(el("code", "", example.code));
-    codePanel.append(pre);
-    panel.append(codePanel);
 
     const exercise = el("div", "platform-explorer-example-exercise");
     exercise.append(el("strong", "", "Verify the example"));
@@ -457,10 +632,8 @@ export function createSharedPlatformExplorer({
         const owners = el("div", "platform-explorer-trace-owners");
         for (const key of step.layerKeys) {
           const layer = getPlatformLayer(key);
-          owners.append(clickButton(layer.title, () => {
-            selected = key;
-            render();
-          }, { secondary: selected !== key }));
+          owners.append(clickButton(layer.title, () =>
+            selectLayer(key, { reveal: true }), { secondary: selected !== key }));
         }
         node.append(owners);
         list.append(node);
@@ -474,19 +647,19 @@ export function createSharedPlatformExplorer({
   }
 
   function render() {
-    root.replaceChildren();
-    root.append(renderHeader(), renderQuickAccess(), renderDiagram(), renderIntro(),
-      renderDocumentJourney(), renderNavigation(), renderLayer(), renderModuleExample(), renderTrace());
+    const workspace = el("div", "platform-architecture-workspace" + (componentsOpen ? " components-open" : ""));
+    const detail = selectedComponent || selected !== "overview" ? renderLayer() : null;
+    const components = renderComponents(detail);
+    workspace.append(renderDiagram(), components);
+    root.replaceChildren(renderHeader(), workspace, renderQuickAccess(),
+      renderDocumentJourney(), renderModuleExample(), renderTrace());
+    return detail ?? components;
   }
 
   render();
   return {
     render,
-    selectLayer: (key) => {
-      if (!getPlatformLayer(key)) throw new Error("Unknown layer.");
-      selected = key;
-      render();
-    },
+    selectLayer,
     selectedLayer: () => selected,
     getEvidence: () => evidence,
     runExample,

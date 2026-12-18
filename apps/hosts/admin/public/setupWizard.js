@@ -58,6 +58,9 @@ const PHASES = [
 export function evaluateTool(tool, status) {
   if (!status) return "unknown";
   if (["starting", "running"].includes(status.status)) return "installing";
+  if (tool.key === "electron" && status.qualification) {
+    return status.qualification.state === "ready" ? "ready" : status.qualification.state === "source-missing" ? "source-missing" : status.qualification.state === "missing" ? "missing" : "failed";
+  }
   if (status.status === "failed") return "failed";
   if (tool.fields.length === 0) {
     // The existing MAUI runner reports process outcome, not a current
@@ -102,6 +105,9 @@ function detailsForTool(tool, result) {
   for (const key of tool.fields) {
     lines.push(`${key}: ${result?.[key] ?? "unknown"}`);
   }
+  if (result?.qualification) {
+    lines.push(...result.qualification.steps.map(step => `${step.name}: ${step.ok ? "PASS" : "FAIL"} (${step.detail})`));
+  }
   if (result?.status) lines.push(`installer: ${result.status}`);
   if (result?.exitCode !== undefined && result?.exitCode !== null) {
     lines.push(`exit: ${result.exitCode}`);
@@ -123,8 +129,12 @@ export function createSetupWizard({
   let selectedHost = "web";
   let launchedHostRoute = null;
   let confirmedHostRoute = null;
+  let electronProcess = null;
+  let mauiProcess = null;
   let focusedTool = null;
   let advancedOpen = false;
+  let compactTab = "setup";
+  let outputPaused = false;
   let compact = false;
   let phase = 0;
   let busy = false;
@@ -159,6 +169,12 @@ export function createSetupWizard({
     storage = api.getStorageMode
       ? await api.getStorageMode().catch(() => null)
       : null;
+    electronProcess = api.getElectronHostStatus ? await api.getElectronHostStatus().catch(()=>null) : null;
+    mauiProcess = api.getMauiHostStatus ? await api.getMauiHostStatus().catch(()=>null) : null;
+    if (launchedHostRoute?.host === "electron" && electronProcess?.state !== "running") {
+      launchedHostRoute=null; confirmedHostRoute=null;
+    }
+    if (launchedHostRoute?.host === "maui" && mauiProcess?.state !== "running") { launchedHostRoute=null; confirmedHostRoute=null; }
     const previousStatuses = statuses;
     statuses = Object.fromEntries(SETUP_TOOLS.map((tool, i) => [tool.key, values[i]]));
     for (const tool of SETUP_TOOLS) {
@@ -166,6 +182,10 @@ export function createSetupWizard({
       const previous = previousStatuses[tool.key];
       if (!current) continue;
       // Record real installer transitions; never claim completion from a launch request.
+      if (compact && !outputPaused && tool.key === focusedTool && current.status !== previous?.status) {
+        if (["starting","running","failed"].includes(current.status)) compactTab="output";
+        if (current.status==="completed" && evaluateTool(tool,current)==="ready") compactTab="setup";
+      }
       if (previous && current.status !== previous.status &&
           ["starting", "running", "completed", "failed"].includes(current.status)) {
         logAction(current.status === "failed" ? "error" :
@@ -189,7 +209,7 @@ export function createSetupWizard({
   }
 
   async function refresh() {
-    if (busy) return;
+    if (busy || (compact && outputPaused)) return;
     if (refreshRequest) return refreshRequest;
     refreshRequest = readStatus()
       .then(() => update())
@@ -207,7 +227,9 @@ export function createSetupWizard({
       update({ error: `Install ${tool.prerequisite} before installing ${tool.name}.` });
       return;
     }
-    if (!window.confirm(`Run the allowlisted local installation for ${tool.name}?\n\n${tool.command}\n\nThis can download software and request Windows elevation.`)) {
+    const recoveringSource = tool.key === "electron" && statuses[tool.key]?.qualification?.state === "source-missing";
+    const sourceNotice = tool.key === "electron" ? "\n\nIf required, missing tracked Electron files will be restored from local Git HEAD. Existing source files are not overwritten by source recovery." : "";
+    if (!window.confirm(`Run the allowlisted local installation for ${tool.name}?\n\n${tool.command}\n\nThis can download software and request Windows elevation.${sourceNotice}`)) {
       lastAction = tool.name + ": installation was not approved; no changes were made.";
       logAction("warning", "Installation declined", tool.name);
       render();
@@ -217,7 +239,8 @@ export function createSetupWizard({
     update();
     try {
       focusedTool = tool.key;
-      logAction("running", "Installing " + tool.name, tool.command);
+      if (compact) { compactTab="output"; outputPaused=false; }
+      logAction("running", (recoveringSource ? "Restoring & repairing " : "Installing ") + tool.name, tool.command);
       const result = await api[tool.install]();
       statuses[tool.key] = result;
       logAction("info", "Installer request returned", tool.name + ": " + (result.status || "requested"));
@@ -289,6 +312,10 @@ export function createSetupWizard({
     try {
       logAction("running", "Launch requested", runtime.name + (runtime.runtime ? "" : " → " + selectedBackend));
       const result = await api[runtime.launch](runtime.runtime ? undefined : selectedBackend);
+      if (!runtime.runtime && !["starting", "running"].includes(result?.status)) {
+        launchedHostRoute = null; confirmedHostRoute = null;
+        throw new Error(result?.error || "Host startup was not verified.");
+      }
       if (!runtime.runtime && ["starting", "running"].includes(result?.status)) {
         launchedHostRoute = { host: runtime.key, backend: selectedBackend };
         confirmedHostRoute = null;
@@ -391,7 +418,7 @@ export function createSetupWizard({
       card.append(nodeElement("p", "wizard-meta", detailsForTool(tool, result)));
       const needParent = tool.prerequisite && !runtimeReadiness({ launch: tool.install, prerequisite: tool.prerequisite }, statuses);
       const installDisabled = busy || !safeToInstall() || !!needParent || status === "ready" || status === "installing";
-      card.append(actionButton(status === "failed" ? "Retry installation" : "Install / repair", () => install(tool), { disabled: installDisabled }));
+      card.append(actionButton(status === "source-missing" ? "Restore & repair installation" : status === "failed" ? "Retry installation" : "Install / repair", () => install(tool), { disabled: installDisabled }));
       if (result?.lastOutput || result?.logPath) {
         const log = nodeElement("details", "wizard-log");
         log.append(nodeElement("summary", "", "Installer output"));
@@ -648,6 +675,7 @@ export function createSetupWizard({
           title: "Installation still running", detail: tool.name + ": inspect output below, then refresh.",
           action: "Refresh"
         };
+        if (state === "source-missing") return { title: "Electron source missing", detail: "Restore absent tracked files from local Git HEAD, then install dependencies.", action: "Restore & repair Electron" };
         return { title: "Install " + tool.name,
           detail: "Missing prerequisite; installation requires explicit confirmation.",
           action: "Install " + tool.name };
@@ -844,9 +872,7 @@ export function createSetupWizard({
   function renderCompactSetup() {
     const section = nodeElement("section", "compact-route-setup");
     const header = nodeElement("div", "compact-route-heading");
-    header.append(nodeElement("h3", "", "Selected application route"),
-      nodeElement("p", "wizard-note",
-        "Choose a host and backend. Install only missing tools, launch, then run the document demo."));
+    header.append(nodeElement("h3", "", "Application route"));
     section.append(header);
 
     const backend = RUNTIME_CHOICES.find(item => item.key === selectedBackend);
@@ -896,6 +922,22 @@ export function createSetupWizard({
         })
     );
     section.append(routes);
+    const tabs=nodeElement("nav","compact-setup-tabs");
+    tabs.setAttribute("aria-label","Setup sections");
+    for(const [key,name] of [["setup","Setup"],["output","Installation output"],["verification","Verification"]]){
+      const button=actionButton(name,()=>{compactTab=key;outputPaused=false;render();refresh();},{secondary:key!==compactTab});
+      button.id="compact-tab-"+key;
+      button.className="compact-setup-tab compact-tab-"+key;
+      button.setAttribute("aria-pressed",String(key===compactTab));
+      button.setAttribute("aria-controls","compact-tab-content");
+      tabs.append(button);
+    }
+    section.append(tabs);
+    const content = nodeElement("div","compact-tab-content");
+    content.id="compact-tab-content";
+    content.setAttribute("role","region");
+    content.setAttribute("aria-labelledby","compact-tab-"+compactTab);
+    if(compactTab==="setup"){
 
     const summary = nodeElement("div", "compact-route-status");
     for (const [label, passed, description] of [
@@ -909,9 +951,33 @@ export function createSetupWizard({
         nodeElement("span", "", description));
       summary.append(item);
     }
-    section.append(summary);
+    content.append(summary);
+    if(selectedHost==="electron"){
+      const lifecycle=nodeElement("div","compact-route-action compact-lifecycle");
+      lifecycle.setAttribute("data-process-state",electronProcess?.state||"unknown");
+      lifecycle.append(nodeElement("strong","","Electron process · "+(electronProcess?.state||"unknown")));
+      lifecycle.append(nodeElement("p","wizard-note","Process observation is separate from window and connection confirmation."));
+      if(electronProcess?.error)lifecycle.append(nodeElement("p","wizard-error",electronProcess.error));
+      const controls=nodeElement("div","compact-route-buttons");
+      async function maintain(reinstall){
+        if(!window.confirm((reinstall?"Reinstall":"Remove")+" Electron dependencies? Close all Electron windows first. Source and documents are retained."))return;
+        busy=true;render();
+        try{await api.removeElectronDependencies();launchedHostRoute=null;confirmedHostRoute=null;await readStatus();}
+        catch(e){lastError=e.message;return;}
+        finally{busy=false;render();}
+        if(reinstall)await install(SETUP_TOOLS.find(t=>t.key==="electron"));
+      }
+      const removable=electronProcess?.state==="stopped"&&!["starting","running"].includes(statuses.electron?.status);
+      if(api.removeElectronDependencies){
+        controls.append(actionButton("Uninstall dependencies",()=>maintain(false),{secondary:true,disabled:busy||!removable}));
+        controls.append(actionButton("Reinstall Electron",()=>maintain(true),{secondary:true,disabled:busy||!removable}));
+      }
+      controls.append(actionButton("Close managed Electron",async()=>{if(!window.confirm("Close Electron? Save edits first."))return;busy=true;try{await api.closeElectronHost();await readStatus();}catch(e){lastError=e.message;}finally{busy=false;render();}},{secondary:true,disabled:busy||!electronProcess?.managed}));
+      controls.append(actionButton("Run API demo (no desktop required)",()=>onRunBackendDemo(backend.key,"web"),{secondary:true,disabled:busy||!backendRunning}));
+      lifecycle.append(controls);content.append(lifecycle);
+    }
 
-    const main = nodeElement("div", "compact-route-action");
+    const main = nodeElement("div", "compact-route-action compact-next-action");
     main.append(nodeElement("span", "compact-route-kicker", "NEXT ACTION"));
     let label = "Refresh connection";
     let action = refresh;
@@ -931,10 +997,11 @@ export function createSetupWizard({
       }
       if (installing) {
         label = "Refresh installation status";
-        hint = installing.name + " installation is running. Check installer output below.";
+        hint = installing.name + " installation is running. Check the Installation output tab.";
       } else if (nextTool) {
-        label = "Install " + nextTool.name;
-        hint = "Confirmation required; only the selected prerequisite is installed.";
+        const missingSource = evaluateTool(nextTool, statuses[nextTool.key]) === "source-missing";
+        label = missingSource ? "Restore & repair Electron" : "Install " + nextTool.name;
+        hint = missingSource ? "Application source missing. Restore absent tracked files from local Git HEAD, then install and verify dependencies. Confirmation required." : "Confirmation required; only the selected prerequisite is installed.";
         action = () => install(nextTool);
       } else if (!backendRunning) {
         label = observed?.state === "starting" ? "Refresh backend status" :
@@ -956,8 +1023,8 @@ export function createSetupWizard({
           render();
         };
       } else {
-        label = "Run Document Demo";
-        hint = "Ready: choose Reuse, New or Temporary and verify document operations.";
+        label = selectedHost === "web" ? "Run Document Demo" : "Run Document Demo (HTTP)";
+        hint = "Host manually confirmed. Demo verifies HTTP operations, not desktop interaction.";
         action = () => onRunBackendDemo(backend.key, selectedHost);
       }
     }
@@ -968,39 +1035,100 @@ export function createSetupWizard({
     }));
     actions.append(actionButton("Refresh checks", refresh,
       { secondary: true, disabled: busy }));
-    if (ready && label !== "Run Document Demo") {
+    if (ready && !label.startsWith("Run Document Demo")) {
       actions.append(actionButton("Run Demo", () =>
         onRunBackendDemo(backend.key, selectedHost)));
     }
     main.append(actions);
-    section.append(main);
-
-    const information = nodeElement("details", "compact-route-details");
-    information.append(nodeElement("summary", "",
-      "Installation output and operation history"));
+    content.append(main);
+    }
+    if(compactTab==="output"){
+    const information = nodeElement("section", "compact-route-details compact-tab-output");
+    information.append(nodeElement("h4", "", "Current installation output"));
     const items = nodeElement("ol", "compact-route-history");
     for (const entry of activity.slice(0, 8)) {
       items.append(nodeElement("li", "",
         entry.at + " · " + entry.message + (entry.detail ? " — " + entry.detail : "")));
     }
-    information.append(items);
+    const tools = nodeElement("div","compact-route-buttons");
+    const feedback = nodeElement("span","wizard-meta","");
+    const snapshot = () => Array.from(information.querySelectorAll("pre")).map(n=>n.textContent).join("\n\n");
+    tools.append(actionButton(outputPaused ? "Resume live refresh" : "Pause live refresh",()=>{
+      outputPaused=!outputPaused;render();if(!outputPaused)refresh();
+    },{secondary:true}));
+    tools.append(actionButton("Copy output",async()=>{
+      const text=snapshot();
+      try {await navigator.clipboard.writeText(text);feedback.textContent="Output copied.";}
+      catch {outputPaused=true;const pre=information.querySelector("pre");if(pre){const range=document.createRange();range.selectNodeContents(pre);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);}feedback.textContent="Refresh paused. Press Ctrl+C to copy selected output.";}
+    },{secondary:true}));
+    tools.append(actionButton("Save output",()=>{
+      const url=URL.createObjectURL(new Blob([snapshot()],{type:"text/plain;charset=utf-8"}));
+      const link=document.createElement("a");link.href=url;link.download="installer-output.txt";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    },{secondary:true}));
+    information.append(tools,feedback);
     const relevant = [focusedTool, host?.prerequisite, backend.prerequisite].filter(Boolean);
     for (const key of new Set(relevant)) {
       const result = statuses[key];
-      if (!result?.lastOutput) continue;
+      if (!result) continue;
       information.append(nodeElement("strong", "", key + " installer output"));
-      information.append(nodeElement("pre", "compact-route-output", result.lastOutput));
+      information.append(nodeElement("p", "wizard-meta", detailsForTool(SETUP_TOOLS.find(tool => tool.key === key), result)));
+      information.append(nodeElement("pre", "compact-route-output", result.lastOutput || "No output reported yet."));
       if (result.logPath) information.append(nodeElement("p", "wizard-note",
         "Full log: " + result.logPath));
     }
-    section.append(information);
-    if (lastError) section.append(nodeElement("p", "wizard-error", lastError));
+    const history=nodeElement("details","compact-operation-history");
+    history.append(nodeElement("summary","","Operation history"),items);
+    information.append(history);
+    content.append(information);
+    }
+    if(compactTab==="verification"){
+      const panel=nodeElement("section","compact-verification");
+      panel.append(nodeElement("h4","","Qualification evidence"));
+      function check(name,state,detail){
+        const row=nodeElement("div","compact-verification-row");
+        row.append(nodeElement("strong","",name),statusBadge(state),nodeElement("p","wizard-meta",detail));
+        panel.append(row);
+      }
+      const qualification=host?.prerequisite && statuses[host.prerequisite]?.qualification;
+      if(qualification)for(const step of qualification.steps)check(step.name,step.ok?"ready":"failed",step.detail);
+      else check("Host prerequisites",hostReady?"ready":"unknown",hostReady?"Prerequisites detected":"Not qualified");
+      check("Backend HTTP health",backendRunning?"ready":"unknown",backendRunning?backend.name+" connected":"Not verified");
+      if(host){
+        const observedHost=selectedHost==="electron"?electronProcess:selectedHost==="maui"?mauiProcess:null;
+        check("Native process",observedHost?.state==="running"?"ready":"unknown",observedHost?.state||"Automatic observation unavailable");
+        check("Native window",hostConfirmed?"completed":"unknown",hostConfirmed?"Manually confirmed by user":"Not confirmed");
+        const connection=observedHost?.connection;
+        const matching=connection?.connected===true&&connection.backendUrl==="http://127.0.0.1:"+backend.port&&connection.runtime===backend.runtime;
+        check("Host-to-backend connection",matching?"ready":connection?"failed":"unknown",connection?(connection.runtime+" · "+connection.backendUrl+(matching?" · Host HTTP verified":" · Selected route not verified")):"No fresh desktop connection evidence");
+      }
+      content.append(panel);
+    }
+    if (lastError) content.append(nodeElement("p", "wizard-error", lastError));
+    section.append(content);
     root.append(section);
   }
 
   function render() {
+    // Capture the live DOM state synchronously before polling replaces it.
+    const previousOutput = root.querySelector?.(".compact-route-details");
+    const previousPanel = root.querySelector?.(".compact-tab-content");
+    const previousTab = previousPanel?.getAttribute("aria-labelledby");
+    const panelScroll = previousPanel?.scrollTop ?? 0;
+    const focusedTab = document.activeElement?.id?.startsWith("compact-tab-") ? document.activeElement.id : null;
+    const scrollPositions = Array.from((root.querySelectorAll?.(".compact-route-output") ?? []), node => ({top:node.scrollTop, left:node.scrollLeft}));
+    const selection = window.getSelection?.();
+    if (compact && compactTab==="output" && previousOutput && selection && !selection.isCollapsed && previousOutput.contains(selection.anchorNode)) return;
     root.replaceChildren();
-    if (compact) { renderCompactSetup(); return; }
+    if (compact) {
+      renderCompactSetup();
+      const nextPanel = root.querySelector?.(".compact-tab-content");
+      if(nextPanel && nextPanel.getAttribute("aria-labelledby")===previousTab) nextPanel.scrollTop=panelScroll;
+      if(focusedTab) root.querySelector?.("#"+focusedTab)?.focus({preventScroll:true});
+      (root.querySelectorAll?.(".compact-route-output") ?? []).forEach((node,index) => {
+        if (scrollPositions[index]) { node.scrollTop = scrollPositions[index].top; node.scrollLeft = scrollPositions[index].left; }
+      });
+      return;
+    }
     renderQuickStart();
     const header = nodeElement("div", "wizard-heading");
     const copy = nodeElement("div");
@@ -1047,7 +1175,7 @@ export function createSetupWizard({
   return {
     refresh, render, currentStep: () => phase,
     selection: () => ({ host: selectedHost, backend: selectedBackend }),
-    setCompact: (value) => { compact = Boolean(value); render(); },
+    setCompact: (value) => { compact = Boolean(value); if(!compact){outputPaused=false;compactTab="setup";} render(); },
     storageMode: () => storage?.mode ?? "unknown",
     selectTarget: ({ host, backend } = {}) => {
       if (host !== undefined) {

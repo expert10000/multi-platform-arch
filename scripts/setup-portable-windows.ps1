@@ -3,7 +3,7 @@ param(
     [switch] $SetupOnly,
     [switch] $Rebuild,
     [switch] $Docker,
-    [ValidateSet('electron', 'maui', 'uno', 'uno-wasm')]
+    [ValidateSet('electron', 'maui', 'uno', 'uno-wasm', 'python', 'aspnet')]
     [string[]] $DockerProfile = @()
 )
 
@@ -50,12 +50,15 @@ try {
             throw 'Start Docker Desktop with its Linux engine, then rerun the checkout bootstrap.'
         }
 
-        $composeArguments = @('compose', '--project-name', $env:DZONE_DOCKER_PROJECT,
-            '-f', 'deploy/docker/compose.yaml', '-f', 'deploy/docker/checkout.compose.yaml')
-        if ($DockerProfile.Count -gt 0) {
+        $composeArguments = @('compose', '--project-name', $env:DZONE_DOCKER_PROJECT, '-f', 'deploy/docker/compose.yaml')
+        $extended = $DockerProfile -contains 'python' -or $DockerProfile -contains 'aspnet'
+        if ($DockerProfile | Where-Object { $_ -in @('electron', 'maui', 'uno', 'uno-wasm') }) {
             $composeArguments += @('-f', 'deploy/docker/desktop.compose.yaml')
-            foreach ($profile in $DockerProfile) { $composeArguments += @('--profile', $profile) }
         }
+        if ($extended) { $composeArguments += @('-f', 'deploy/docker/extended.compose.yaml') }
+        $composeArguments += @('-f', 'deploy/docker/checkout.compose.yaml')
+        if ($extended) { $composeArguments += @('-f', 'deploy/docker/checkout-extended.compose.yaml') }
+        foreach ($profile in $DockerProfile) { $composeArguments += @('--profile', $profile) }
         & $dockerCommand.Source @composeArguments up --build -d
         if ($LASTEXITCODE -ne 0) { throw "Docker Compose setup failed with exit code $LASTEXITCODE." }
     }

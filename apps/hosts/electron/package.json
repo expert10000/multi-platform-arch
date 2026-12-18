@@ -5,7 +5,8 @@
   "description": "Electron desktop host for the DZONE shared platform.",
   "main": "main.cjs",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "start:admin": "electron admin.cjs"
   },
   "devDependencies": {
     "electron": "^31.7.7"

@@ -8,6 +8,12 @@ test("deployment dashboard is the initial Central Admin view with separate Archi
   const html = await readFile(new URL("index.html", base), "utf8");
   const script = await readFile(new URL("app.js", base), "utf8");
   assert.match(script, /activeCentralSection:\s*"dashboard"/);
+  assert.match(script, /mountDeploymentSelector/);
+  assert.match(script, /mountRuntimeDashboard/);
+  assert.match(script, /mountCrossRuntimePanel/);
+  assert.match(html, /id="deploymentSelector"/);
+  assert.match(html, /id="crossRuntimeReadback"/);
+  assert.match(html, /data-dashboard-nav="platform"/);
   assert.match(html, /class="central-view active"[^>]+data-central-view="dashboard"/);
   assert.match(html, /class="central-tab active"[^>]+data-central-section="dashboard"/);
   assert.ok(html.indexOf('data-central-section="dashboard"') < html.indexOf('data-central-section="platform"'));
@@ -232,7 +238,7 @@ test("diagram overlay is a compact host/backend gate; full setup stays available
   const script = await readFile(new URL("app.js", base), "utf8");
   const css = await readFile(new URL("styles.css", base), "utf8");
   assert.match(wizard, /function renderCompactSetup\(\)/);
-  assert.match(wizard, /if \(compact\) \{ renderCompactSetup\(\); return; \}/);
+  assert.match(wizard, /if \(compact\) \{\s*renderCompactSetup\(\);[\s\S]*?return;\s*\}/);
   assert.match(wizard, /setCompact: \(value\) =>/);
   assert.match(wizard, /"HOST"/);
   assert.match(wizard, /"BACKEND"/);
@@ -259,3 +265,4 @@ test("Paper 5 docs are public-source-only and static viewer links real source", 
   assert.match(manuscript, /Spring Boot/);
   assert.match(manuscript, /Shared Platform/);
 });
+

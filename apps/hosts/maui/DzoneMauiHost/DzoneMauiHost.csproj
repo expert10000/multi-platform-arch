@@ -78,4 +78,5 @@
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
 	</ItemGroup>
 
+  <ItemGroup><Compile Include="../../shared/dotnet/HostStatusReporter.cs" Link="HostStatusReporter.cs" /></ItemGroup>
 </Project>

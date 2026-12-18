@@ -63,3 +63,4 @@ export function dockerServiceState(item, snapshot) {
   if (!service) return "Not created";
   return service.state === "running" ? "Container running" : service.state || "Unknown";
 }
+

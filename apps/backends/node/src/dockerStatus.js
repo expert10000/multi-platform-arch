@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
-const services = new Set(["node", "spring", "electron", "maui", "uno", "uno-wasm"]);
+const services = new Set(["node", "spring", "python", "aspnet", "electron", "maui", "uno", "uno-wasm"]);
 const defaultProject = "paper5-shared-platform";
 const checkoutProject = "paper5-shared-platform-checkout";
 
@@ -30,3 +30,4 @@ export async function getDockerStatus(execute = run) {
     return { available: false, project, services: [], message: "Docker status unavailable. Check Docker Desktop and CLI access on the Central Admin machine.", checkedAt: new Date().toISOString() };
   }
 }
+

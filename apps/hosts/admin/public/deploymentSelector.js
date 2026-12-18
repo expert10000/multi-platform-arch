@@ -1,0 +1,295 @@
+import {technologyIcon} from "./technologyIcons.js";
+// The launch card is an interactive entry point, not a static diagram.
+export const CHOICES = Object.freeze({
+  environment: [["native", "Native Windows", "▣"], ["docker", "Docker Desktop", "▦"], ["portable", "Portable Windows", "▧"]],
+  host: [["web", "Web", "◎"], ["electron", "Electron", "▱"], ["maui", "MAUI GTK4", "▧"], ["uno", "Uno Desktop", "▣"], ["uno-wasm", "Uno WASM", "◎"]],
+  backend: [["node", "Node.js", "JS"], ["spring", "Spring Boot", "♧"], ["aspnet", "ASP.NET Core", ".NET"], ["python", "Python", "Py"]],
+  storage: [["shared", "Shared SQLite", "▤"], ["independent", "Isolated SQLite", "▤"]]
+});
+
+const PORTABLE_HOSTS = new Map([
+  ["uno", "Uno Desktop"],
+  ["maui", "MAUI Windows"]
+]);
+
+const BACKEND_LOCATIONS = [["docker", "Docker Desktop", "▦"], ["native", "Native Windows", "▣"]];
+
+function backendLocationName(source) {
+  return BACKEND_LOCATIONS.find(([key]) => key === source)?.[1];
+}
+
+const PORTABLE_STATES = new Map([
+  ["available", ["Package ready", "online"]],
+  ["missing", ["Package missing", "neutral"]],
+  ["unavailable", ["Package unreadable", "error"]],
+  ["unsupported", ["Unsupported", "neutral"]],
+  ["starting", ["Starting process", "neutral"]],
+  ["running", ["Process running", "online"]],
+  ["failed", ["Launch failed", "error"]]
+]);
+
+export function routeIssue(route) {
+  if (Object.keys(CHOICES).some(key => !CHOICES[key].some(([id]) => id === route[key]))) return "Unknown configuration.";
+  if (route.storage !== "shared") return "Isolated persistent SQLite is not available across all four runtimes. Use Shared SQLite.";
+  if (route.environment === "portable" && !PORTABLE_HOSTS.has(route.host)) return "Portable Windows packages are available for Uno Desktop and MAUI Windows.";
+  if (route.environment === "native" && route.host === "uno") return "This native Uno route is not implemented. Select Portable Windows or Docker Desktop.";
+  if (route.environment === "native" && route.host === "uno-wasm") return "This native Uno route is not implemented. Select Docker Desktop.";
+  return "";
+}
+
+export function mountDeploymentSelector(root, {
+  onNative,
+  onOpenContract,
+  onRouteChange = () => {},
+  api,
+  request = fetch,
+  confirmLaunch = message => window.confirm(message),
+  openWindow = () => window.open("about:blank", "_blank")
+}) {
+  if (!root) return;
+  const route = { environment: "native", host: "electron", backend: "spring", backendSource: "docker", storage: "shared" };
+  let busy = false;
+  let feedback = "";
+  let launchUrl = "";
+  let checkingPackages = false;
+  let portableStatus = null;
+  let portableError = "";
+
+  function el(tag, className, value) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (value !== undefined) node.textContent = value;
+    return node;
+  }
+
+  function choiceName(key, id, name) {
+    if (key !== "host") return name;
+    if (route.environment === "portable") return PORTABLE_HOSTS.get(id);
+    return id === "maui" && route.environment === "native" ? ".NET MAUI (Windows)" : name;
+  }
+
+  function section(key, title, choices = CHOICES[key]) {
+    const block = el("section", "deployment-layer");
+    block.append(el("h3", "", title));
+    const grid = el("div", "deployment-choices deployment-" + key);
+    for (const [id, name, icon] of choices) {
+      if (key === "host" && route.environment === "portable" && !PORTABLE_HOSTS.has(id)) continue;
+      const active = route[key] === id;
+      const button = el("button", "deployment-choice" + (active ? " selected" : ""));
+      button.id = "deployment-" + key + "-" + id;
+      button.type = "button";
+      button.disabled = busy;
+      button.setAttribute("aria-pressed", String(active));
+      button.append(technologyIcon(id,"deployment-icon"), el("strong", "", choiceName(key, id, name)));
+      if (active) button.append(el("small", "deployment-selected", "✓ Selected"));
+      if (key === "storage" && id === "independent") button.append(el("small", "", "Planned across runtimes"));
+      if (key === "host" && route.environment === "native" && id === "uno") button.append(el("small", "", "Portable or Docker"));
+      if (key === "host" && route.environment === "native" && id === "uno-wasm") button.append(el("small", "", "Docker only for now"));
+      button.onclick = () => select(key, id);
+      grid.append(button);
+    }
+    block.append(grid);
+    return block;
+  }
+
+  function select(key, id) {
+    if (busy) return;
+    const enteringPortable = key === "environment" && id === "portable" && route.environment !== "portable";
+    route[key] = id;
+    feedback = "";
+    launchUrl = "";
+    if (enteringPortable) {
+      if (!PORTABLE_HOSTS.has(route.host)) route.host = "uno";
+      onRouteChange({...route});
+      return checkingPackages ? render() : refreshPortableStatus();
+    }
+    onRouteChange({...route});
+    render();
+  }
+
+  async function refreshPortableStatus() {
+    if (checkingPackages || busy) return;
+    checkingPackages = true;
+    portableStatus = null;
+    portableError = "";
+    render();
+    try {
+      portableStatus = await api.getPortableStatus();
+    } catch (error) {
+      portableError = error.message || "Unable to check portable packages.";
+    } finally {
+      checkingPackages = false;
+      if (route.environment === "portable") render();
+    }
+  }
+
+  function portablePackages() {
+    const block = el("section", "deployment-layer deployment-packages");
+    block.setAttribute("aria-labelledby", "deployment-packages-heading");
+    const header = el("div", "deployment-packages-header");
+    const heading = el("h3", "", "Portable packages");
+    heading.id = "deployment-packages-heading";
+    const refresh = el("button", "ghost", "Refresh packages");
+    refresh.id = "deployment-packages-refresh";
+    refresh.type = "button";
+    refresh.disabled = checkingPackages || busy;
+    refresh.onclick = refreshPortableStatus;
+    header.append(heading, refresh);
+    block.append(header);
+
+    const list = el("ul", "deployment-package-list");
+    for (const [key, name] of PORTABLE_HOSTS) {
+      const row = portableStatus?.hosts?.find(item => item.key === key);
+      const [state, style] = PORTABLE_STATES.get(row?.state)
+        ?? [checkingPackages ? "Checking…" : "Unknown", "neutral"];
+      const item = el("li", "dashboard-runtime-card");
+      const backend = CHOICES.backend.find(([id]) => id === row?.backend)?.[1];
+      item.append(el("strong", "", name), el("span", "dashboard-state " + style, state));
+      if (backend) {
+        const location = backendLocationName(row.backendSource);
+        item.append(el("small", "", "Backend: " + (location ? location + " · " : "") + backend));
+      }
+      if(row?.connection)item.append(el("small","","Connection: "+(row.connection.connected?row.connection.runtime+" · "+row.connection.backendUrl:"Not connected")));
+      if (row?.detail) item.append(el("small", "", row.detail));
+      list.append(item);
+    }
+    block.append(list);
+    if (portableError || portableStatus?.supported === false) {
+      block.append(el("p", "deployment-message", portableError || "Open Central Admin on a Windows x64 machine to launch portable packages."));
+    }
+    if (portableStatus?.supported && portableStatus.hosts?.some(item => item.state === "missing")) {
+      const setup = el("details", "deployment-package-setup");
+      setup.append(el("summary", "", "Build the portable packages from this checkout"),
+        el("pre", "", "powershell -NoProfile -File scripts/setup-portable-windows.ps1 -SetupOnly"));
+      block.append(setup);
+    }
+    return block;
+  }
+
+  function canLaunchPortable() {
+    const state = portableStatus?.hosts?.find(item => item.key === route.host)?.state;
+    return portableStatus?.supported && (state === "available" || state === "failed");
+  }
+
+  async function launch() {
+    const portable = route.environment === "portable";
+    if (busy || routeIssue(route) || (portable && !canLaunchPortable())) return;
+    const chosen = { ...route };
+    if (chosen.environment !== "docker") {
+      busy = true;
+      if (portable) feedback = "Starting " + PORTABLE_HOSTS.get(chosen.host) + "…";
+      render();
+      try {
+        if (!portable || chosen.backendSource === "native") {
+          const storage = await api.getStorageMode();
+          if (storage.mode !== "shared") throw Error("Switch native storage to Shared SQLite in Setup & Runtimes first.");
+        }
+        if (portable) {
+          const result = await api.launchPortableHost(chosen.host, chosen.backend, chosen.backendSource);
+          feedback = result?.detail || "Launch requested. Verify the selected backend in the application window.";
+        } else {
+          onNative({ host: chosen.host, backend: chosen.backend });
+        }
+      } catch (error) {
+        feedback = error.message;
+      } finally {
+        busy = false;
+        if (portable) await refreshPortableStatus();
+        else render();
+      }
+      return;
+    }
+    if (!confirmLaunch("Launch the selected Docker host and backend? Changing the backend can recreate the host container; save unsaved edits first. Images must already be built.")) return;
+    const tab = openWindow();
+    if (tab) tab.opener = null;
+    busy = true;
+    feedback = "Starting selected backend and host…";
+    launchUrl = "";
+    render();
+    try {
+      const session = await request("/runtime/admin-session");
+      if (!session.ok) throw Error("Open native Central Admin.");
+      const { token } = await session.json();
+      const result = await request("/runtime/docker/action", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-dzone-admin-token": token },
+        body: JSON.stringify({ action: "launch", service: chosen.host, backend: chosen.backend, storage: chosen.storage })
+      });
+      const data = await result.json();
+      if (!result.ok) throw Error(data.error || "Launch failed");
+      launchUrl = data.url;
+      if (typeof launchUrl !== "string" || !/^http:\/\/127\.0\.0\.1:(13100|13200|13300|13400|16081|16082|16083|16084)\/(web\/)?$/.test(launchUrl)) throw Error("Invalid local launch address");
+      if (tab) tab.location.href = launchUrl;
+      feedback = "Launch requested. Open the application and verify its runtime indicator.";
+    } catch (error) {
+      if (tab) tab.close();
+      launchUrl = "";
+      feedback = error.message;
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
+  function contractBand() {
+    const band = el(onOpenContract ? "button" : "div", "deployment-contract");
+    if (onOpenContract) {
+      band.type = "button";
+      band.onclick = onOpenContract;
+    }
+    band.append(technologyIcon("contract"), el("span", "", "Shared OpenAPI contract"));
+    return band;
+  }
+  function render() {
+    const focused = document.activeElement;
+    const focusedId = focused?.id && root.contains(focused) ? focused.id : null;
+    const portable = route.environment === "portable";
+    root.replaceChildren();
+    root.classList.toggle("deployment-portable", portable);
+    root.append(el("p", "eyebrow", "DZONE / SHARED PLATFORM EXPLORER"), el("h2", "", "Application deployment"),
+      section("environment", "01 / Deployment environment"), section("host", "02 / Application host"),
+      contractBand());
+    if (portable) root.append(section("backendSource", "Backend location", BACKEND_LOCATIONS));
+    root.append(section("backend", "03 / Backend runtime"), section("storage", "04 / Storage"));
+    const summary = el("div", "deployment-summary");
+    const selected = Object.keys(CHOICES).map(key => {
+      const [id, name] = CHOICES[key].find(([id]) => id === route[key]);
+      if (portable && key === "backend") return backendLocationName(route.backendSource) + " · " + name;
+      return choiceName(key, id, name);
+    });
+    summary.append(el("small", "", "Selected configuration"), el("strong", "", selected.join(" → ")));
+    root.append(summary);
+    if (portable) root.append(portablePackages());
+
+    const issue = routeIssue(route);
+    const launchLabel = portable ? "Launch " + PORTABLE_HOSTS.get(route.host)
+      : route.environment === "native" ? "Configure & launch" : "Launch application";
+    const button = el("button", "primary deployment-launch", launchLabel);
+    button.id = "deployment-launch";
+    button.type = "button";
+    button.disabled = busy || !!issue || (portable && !canLaunchPortable());
+    button.onclick = launch;
+    root.append(button);
+    let instruction = route.environment==="native" ? "Select a route, then configure missing prerequisites and launch locally." : "Select a route, then launch. Docker images must be built before first use.";
+    if (portable) {
+      const state = portableStatus?.hosts?.find(item => item.key === route.host)?.state;
+      if (state === "running") instruction = "Close the running app and refresh packages to launch it with another backend.";
+      else if (route.backendSource === "docker") instruction = "Choose a running backend from Docker deployment. Central Admin supplies its address to the app.";
+      else instruction = "Start the selected backend in Setup & Runtimes, then verify its connection in the application window.";
+    }
+    const message = el("p", "deployment-message", issue || feedback || instruction);
+    message.setAttribute("role", "status");
+    root.append(message);
+    if (launchUrl) {
+      const link = el("a", "", "Open launched application");
+      link.href = launchUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      root.append(link);
+    }
+    if (focusedId) root.querySelector("#" + focusedId)?.focus({ preventScroll: true });
+  }
+
+  render();
+  onRouteChange({...route});
+}

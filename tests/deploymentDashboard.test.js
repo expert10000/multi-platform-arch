@@ -112,7 +112,7 @@ test("Docker status is available through the shared client as a same-origin read
     assert.equal(unknownMethod.status, 404);
     assert.equal(checks, 0);
 
-    const status = await createPlatformApi({ baseUrl }).getDockerStatus();
+    const status = await createPlatformApi({ baseUrl }).getLegacyDockerStatus();
     assert.deepEqual(status, snapshot);
     assert.equal(checks, 1);
   } finally {
@@ -337,3 +337,4 @@ test("switching environments ignores late status and an unavailable Docker check
   assert.equal(link(root, "Open application"), null);
   assert.ok(root.find(item => item.textContent.includes("Docker status unavailable.")));
 }));
+

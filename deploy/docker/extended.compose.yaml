@@ -1,0 +1,25 @@
+services:
+  python:
+    profiles: ["python"]
+    build:
+      context: ../..
+      dockerfile: deploy/docker/python.Dockerfile
+    ports: ["127.0.0.1:13100:3100"]
+    volumes: ["metadata:/data"]
+    depends_on:
+      volume-init:
+        condition: service_completed_successfully
+    init: true
+    security_opt: ["no-new-privileges:true"]
+  aspnet:
+    profiles: ["aspnet"]
+    build:
+      context: ../..
+      dockerfile: deploy/docker/aspnet.Dockerfile
+    ports: ["127.0.0.1:13300:3300"]
+    volumes: ["metadata:/data"]
+    depends_on:
+      volume-init:
+        condition: service_completed_successfully
+    init: true
+    security_opt: ["no-new-privileges:true"]

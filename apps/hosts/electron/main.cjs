@@ -6,6 +6,16 @@ const backendUrl = configuredBackendUrl || "http://localhost:3400";
 const browserPaths = new Set(["/admin/", "/web/"]);
 const hasSingleInstanceLock = app.requestSingleInstanceLock({ backendUrl });
 let mainWindow = null;
+const reportToken=process.env.DZONE_HOST_TOKEN;
+const reportAdmin=process.env.DZONE_HOST_ADMIN_URL;
+ipcMain.handle("report-host-health",async(event,payload)=>{
+ if(!mainWindow||event.sender!==mainWindow.webContents||event.senderFrame!==mainWindow.webContents.mainFrame)return false;
+ if(!reportToken||!/^http:\/\/127\.0\.0\.1:[0-9]{1,5}$/.test(reportAdmin||""))return false;
+ try{
+  const result=await fetch(reportAdmin+"/runtime/hosts/electron/report",{method:"POST",headers:{"content-type":"application/json","x-dzone-host-token":reportToken},body:JSON.stringify({pid:process.pid,backendUrl:payload.backendUrl,ok:payload.ok===true,runtime:payload.runtime,visible:mainWindow.isVisible()}),signal:AbortSignal.timeout(2000),redirect:"error"});
+  return result.ok;
+ }catch{return false;}
+});
 
 function browserUrl(baseUrl, routePath) {
   if (!browserPaths.has(routePath)) {

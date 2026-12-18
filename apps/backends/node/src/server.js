@@ -1,10 +1,16 @@
+import {createHostStatusRegistry} from "./hostStatusRegistry.js";
+import { qualifyElectron } from "./runtimeQualification.js";
 import { createServer as createHttpServer } from "node:http";
 import { spawn } from "node:child_process";
+import {
+  createDockerController, services as dockerServices, deploymentPlan,
+  publishedDockerBackend, isPublishedDockerBackendReady
+} from "./dockerController.js";
 import { createLocalManagementSecurity } from "./localManagementSecurity.js";
 import { getDockerStatus } from "./dockerStatus.js";
 import { createPortableHostController } from "./portableHosts.js";
 import { existsSync } from "node:fs";
-import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, writeFile, rm, lstat } from "node:fs/promises";
 import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createPlatform, NotFoundError, ValidationError } from "../../../../packages/platform/src/index.js";
@@ -131,8 +137,13 @@ export function createServer(
     logPath: defaultElectronDepsSetupLog,
     checks: { electronDependencies: electronDependenciesState }
   });
+  let electronMutation = false;
   const electronDepsSetup = setupElectronDependencies ?? defaultElectronDepsSetupRunner;
-  const electronDepsSetupStatus = getElectronDependenciesStatus ?? defaultElectronDepsSetupRunner.status;
+  const electronDepsSetupStatus = getElectronDependenciesStatus ?? (async () => {
+    const result = await defaultElectronDepsSetupRunner.status();
+    const qualification = await electronQualification();
+    return { ...result, qualification, electronDependencies: qualification.state === "ready" ? "installed" : qualification.state === "source-missing" ? "source-missing" : qualification.state === "missing" ? "missing" : "incomplete" };
+  });
   const pythonBackendController =
     launchPythonBackend || closePythonBackend
       ? {
@@ -141,7 +152,8 @@ export function createServer(
         }
       : createPythonBackendController();
   const service = platform.services.documents;
-  const localManagementSecurity = createLocalManagementSecurity();
+  const localManagementSecurity = createLocalManagementSecurity({authorizeHostReport:(token,path)=>path==="/runtime/hosts/electron/report"?electronHostController.authorizeReport?.(token)===true:path==="/runtime/hosts/maui/report"?mauiHostController.authorizeReport?.(token)===true:portableHostController.authorizeReport?.(path.split("/")[4],token)===true});
+  const dockerControl = options.dockerControl ?? createDockerController({cwd:repoRoot});
 
   return createHttpServer(async (request, response) => {
     try {
@@ -164,6 +176,41 @@ export function createServer(
         }
       }
 
+      if (path === "/runtime/docker/status" || path === "/runtime/docker/action") {
+        if (process.env.DZONE_ADMIN_MANAGED !== "1" && !options.dockerControl) {
+          return sendJson(response, 403, {error:"Docker control requires native managed Central Admin."});
+        }
+        const input = method === "GET" ? {action:"status"} : await readJson(request);
+        if(method === "POST" && input?.action === "launch") {
+          try { deploymentPlan(input.service,input.backend); } catch { return sendJson(response,400,{error:"Unsupported deployment route."}); }
+          if(input.storage !== "shared") return sendJson(response,400,{error:"Docker isolated storage is not implemented."});
+        } else if(method === "POST" && (!["start","stop","restart","logs"].includes(input?.action) || !dockerServices.includes(input?.service))) {
+          return sendJson(response,400,{error:"Unsupported Docker action or service."});
+        }
+        try { return sendJson(response,200,await dockerControl(input.action,input.service,input.backend)); }
+        catch(error) { return sendJson(response,503,{error:String(error.message).slice(0,1000)}); }
+      }
+
+      const portableReport=/^\/runtime\/deployments\/portable\/(uno|maui)\/report$/.exec(path);
+      if(method==="POST"&&portableReport){const input=await readJson(request);if(!portableHostController.acceptReport?.(portableReport[1],input,request.headers["x-dzone-host-token"]))return sendJson(response,400,{error:"Invalid host report."});return sendJson(response,200,{ok:true});}
+      if (method === "GET" && path === "/runtime/deployments/portable/status") {
+        return sendJson(response, 200, await portableHostController.getStatus());
+      }
+
+      const portableOpen = /^\/runtime\/deployments\/portable\/(uno|maui)\/open$/.exec(path);
+      if (method === "POST" && portableOpen) {
+        const selection = await readPortableBackend(request);
+        if (selection.backendSource === "docker" && !await isPublishedDockerBackendReady(selection.backend, options.dockerBackendRequest)) {
+          return sendJson(response, 503, {
+            error: `The selected Docker backend is not ready at ${selection.backendUrl}. Start it in Docker deployment, then try again.`
+          });
+        }
+        const { state: status, key: host, detail, ...backend } = await portableHostController.open(portableOpen[1], {...selection,adminUrl:"http://127.0.0.1:"+request.socket.localPort});
+        const result = { host, status, detail, ...backend };
+        if (status === "running" || status === "starting") return sendJson(response, 202, result);
+        return sendJson(response, status === "failed" ? 500 : 409, { ...result, error: detail });
+      }
+
       if (method === "OPTIONS") {
         return sendNoContent(response);
       }
@@ -179,8 +226,17 @@ export function createServer(
         return sendJson(response, 200, { ok: true, runtime: "node" });
       }
 
+      if(method==="POST" && path==="/runtime/hosts/electron/report") {
+        const input=await readJson(request);
+        if(!electronHostController.acceptReport?.(input,request.headers["x-dzone-host-token"])) return sendJson(response,400,{error:"Invalid or expired host report."});
+        return sendJson(response,200,{ok:true});
+      }
+      if (method === "GET" && path === "/runtime/hosts/electron/status") {
+        return sendJson(response, 200, electronHostController.getStatus?.() ?? {state:"unknown",managed:false});
+      }
       if (method === "POST" && path === "/runtime/hosts/electron/open") {
-        return sendJson(response, 202, await electronHostController.launchElectronHost({ backendUrl: selectedDocumentBackendUrl(await readJson(request), requestBaseUrl(request)) }));
+        if(electronMutation) return sendJson(response,409,{error:"Electron maintenance in progress."});
+        return sendJson(response, 202, await electronHostController.launchElectronHost({ backendUrl: selectedDocumentBackendUrl(await readJson(request), requestBaseUrl(request)), ...(electronHostController.acceptReport ? {adminUrl: "http://127.0.0.1:"+request.socket.localPort} : {}) }));
       }
 
       if (method === "POST" && path === "/runtime/hosts/electron/close") {
@@ -247,19 +303,6 @@ export function createServer(
         return sendJson(response, 200, await (options.getDockerStatus || getDockerStatus)());
       }
 
-      if (method === "GET" && path === "/runtime/deployments/portable/status") {
-        return sendJson(response, 200, await portableHostController.getStatus());
-      }
-
-      const portableOpen = /^\/runtime\/deployments\/portable\/(uno|maui)\/open$/.exec(path);
-      if (method === "POST" && portableOpen) {
-        const { backend, backendUrl } = await readPortableBackend(request);
-        const { state: status, key: host, detail, ...selection } = await portableHostController.open(portableOpen[1], { backend, backendUrl });
-        const result = { host, status, detail, ...selection };
-        if (status === "running" || status === "starting") return sendJson(response, 202, result);
-        return sendJson(response, status === "failed" ? 500 : 409, { ...result, error: detail });
-      }
-
       if (method === "POST" && path === "/runtime/backends/spring/setup") {
         return sendJson(response, 202, await springSetup());
       }
@@ -284,8 +327,30 @@ export function createServer(
         return sendJson(response, 200, await dotnetSetupStatus());
       }
 
+      if (method === "POST" && path === "/runtime/setup/electron-deps/remove") {
+        if (!getStorageMode().managed) return sendJson(response,403,{error:"Use managed native Central Admin."});
+        if(electronMutation) return sendJson(response,409,{error:"Electron maintenance in progress."});
+        electronMutation=true;
+        try {
+          const status=await electronDepsSetupStatus();
+          const host=electronHostController.getStatus?.();
+          if(["starting","running"].includes(status.status)||!host||host.state!=="stopped") return sendJson(response,409,{error:"Close Electron and finish installation before removing dependencies."});
+          const target=join(electronHostRoot,"node_modules");
+          for(const directory of [join(repoRoot,"apps"),join(repoRoot,"apps","hosts"),electronHostRoot,target]){
+            const info=await lstat(directory).catch(error=>{if(error.code==="ENOENT")return null;throw error;});
+            if(info&&(!info.isDirectory()||info.isSymbolicLink()))return sendJson(response,409,{error:"Unsafe dependency directory."});
+          }
+          await rm(target,{recursive:true,force:true});
+          electronProbe=null; electronProbeAt=0;
+          await appendLog(defaultElectronDepsSetupLog,"\\n[electron] Dependencies removed; source and document data retained.\\n".replaceAll("\\n","\n"));
+          return sendJson(response,200,{status:"removed"});
+        } finally {electronMutation=false;}
+      }
       if (method === "POST" && path === "/runtime/setup/electron-deps") {
-        return sendJson(response, 202, await electronDepsSetup());
+        if(electronMutation) return sendJson(response,409,{error:"Electron maintenance in progress."});
+        electronMutation=true;
+        try {return sendJson(response, 202, await electronDepsSetup());}
+        finally {electronMutation=false;}
       }
 
       if (method === "GET" && path === "/runtime/setup/electron-deps") {
@@ -315,8 +380,10 @@ export function createServer(
         return sendJson(response, 202, await aspNetCoreBackendController.closeAspNetCoreBackend({ backendUrl: "http://localhost:3300" }));
       }
 
+      if(method==="GET"&&path==="/runtime/hosts/maui/status")return sendJson(response,200,mauiHostController.getStatus?.()??{state:"unknown",managed:false});
+      if(method==="POST"&&path==="/runtime/hosts/maui/report"){const input=await readJson(request);if(!mauiHostController.acceptReport?.(input,request.headers["x-dzone-host-token"]))return sendJson(response,400,{error:"Invalid host report."});return sendJson(response,200,{ok:true});}
       if (method === "POST" && path === "/runtime/hosts/maui/open") {
-        return sendJson(response, 202, await mauiHostController.launchMauiHost({ backendUrl: selectedDocumentBackendUrl(await readJson(request), requestBaseUrl(request)) }));
+        return sendJson(response, 202, await mauiHostController.launchMauiHost({ backendUrl: selectedDocumentBackendUrl(await readJson(request), requestBaseUrl(request)), ...(mauiHostController.acceptReport?{adminUrl:"http://127.0.0.1:"+request.socket.localPort}:{}) }));
       }
 
       if (method === "POST" && path === "/runtime/hosts/maui/close") {
@@ -430,20 +497,30 @@ export function createElectronHostController({
   stopProcess = stopChildProcess
 } = {}) {
   let hostProcess = null;
+  let lastError = null;
+  let targetBackend = null;
+  const registry=createHostStatusRegistry();
 
   return {
-    async launchElectronHost({ backendUrl }) {
+    authorizeReport(token){return registry.authorize(token);},
+    acceptReport(input,token){return registry.authorize(token)&&isProcessRunning(hostProcess)&&registry.accept(input,hostProcess.pid);},
+    getStatus() { const live=isProcessRunning(hostProcess);return {state:live?"running":lastError?"failed":"stopped",managed:Boolean(live),backendUrl:targetBackend,error:lastError,guiVerified:false,connection:live?registry.status():null}; },
+    async launchElectronHost({ backendUrl, adminUrl="http://127.0.0.1:3400" }) {
       const command = electronLaunchCommand(hostRoot, fileExists);
 
       if (isProcessRunning(hostProcess)) {
+        registry.invalidate(); targetBackend=backendUrl;
         focusElectronHost(command, hostRoot, backendUrl, spawnProcess);
         return { host: "electron", status: "running", backendUrl };
       }
       hostProcess = null;
 
-      hostProcess = spawnElectronHost(command, hostRoot, backendUrl, spawnProcess);
-      hostProcess.once?.("exit", () => {
-        hostProcess = null;
+      lastError=null; targetBackend=backendUrl;
+      hostProcess = spawnElectronHost(command, hostRoot, backendUrl, spawnProcess,{DZONE_HOST_TOKEN:registry.begin(),DZONE_HOST_ADMIN_URL:adminUrl});
+      const child=hostProcess;
+      child.once?.("error", error=>{if(hostProcess===child){lastError=error.message;hostProcess=null;registry.clear();}});
+      child.once?.("exit", (code) => {
+        if(hostProcess===child){hostProcess=null;registry.clear();if(code)lastError="Electron exited with code "+code;}
       });
       hostProcess.unref();
 
@@ -452,12 +529,12 @@ export function createElectronHostController({
 
     async closeElectronHost({ backendUrl }) {
       if (!isProcessRunning(hostProcess)) {
-        hostProcess = null;
+        hostProcess = null; lastError=null;
         return { host: "electron", status: "stopped", backendUrl };
       }
 
+      registry.clear();
       const processToStop = hostProcess;
-      hostProcess = null;
       stopProcess(processToStop, spawnProcess);
       return { host: "electron", status: "stopping", backendUrl };
     }
@@ -513,9 +590,14 @@ export function createMauiHostController({
   stopProcess = stopChildProcess
 } = {}) {
   let hostProcess = null;
+  let lastError=null;
+  const registry=createHostStatusRegistry();
 
   return {
-    async launchMauiHost({ backendUrl }) {
+    authorizeReport(token){return registry.authorize(token);},
+    acceptReport(input,token){return registry.authorize(token)&&isProcessRunning(hostProcess)&&Number.isInteger(input?.pid)&&input.pid>0&&registry.accept(input,input.pid);}, // dotnet run spawns the actual app as a child; credential binds this launch.
+    getStatus(){const live=isProcessRunning(hostProcess);return {state:live?"running":lastError?"failed":"stopped",managed:Boolean(live),error:lastError,connection:live?registry.status():null};},
+    async launchMauiHost({ backendUrl,adminUrl="http://127.0.0.1:3400" }) {
       const command = mauiLaunchCommand();
 
       if (isProcessRunning(hostProcess)) {
@@ -523,10 +605,11 @@ export function createMauiHostController({
       }
       hostProcess = null;
 
-      hostProcess = spawnRuntimeHost(command, hostRoot, backendUrl, spawnProcess);
-      hostProcess.once?.("exit", () => {
-        hostProcess = null;
-      });
+      lastError=null;
+      hostProcess = spawnRuntimeHost(command, hostRoot, backendUrl, spawnProcess,{DZONE_HOST_TOKEN:registry.begin(),DZONE_HOST_ADMIN_URL:adminUrl,DZONE_HOST_REPORT_PATH:"/runtime/hosts/maui/report"});
+      const child=hostProcess;
+      child.once?.("error",error=>{if(hostProcess===child){lastError=error.message;hostProcess=null;registry.clear();}});
+      child.once?.("exit",code=>{if(hostProcess===child){hostProcess=null;registry.clear();if(code)lastError="MAUI exited with code "+code;}});
       hostProcess.unref();
 
       return { host: "maui-desktop", status: "starting", backendUrl };
@@ -538,6 +621,7 @@ export function createMauiHostController({
         return { host: "maui-desktop", status: "stopped", backendUrl };
       }
 
+      registry.clear();
       const processToStop = hostProcess;
       hostProcess = null;
       stopProcess(processToStop, spawnProcess);
@@ -595,6 +679,10 @@ export function createMauiSetupRunner({
     await appendLog(logPath, `[maui] Setup process started${setupProcess.pid ? ` with pid ${setupProcess.pid}` : ""}\n`);
     captureInstallerOutput(setupProcess.stdout, logPath, (text) => updateLastOutput(text));
     captureInstallerOutput(setupProcess.stderr, logPath, (text) => updateLastOutput(text));
+    setupProcess.once?.("error", (error) => {
+      state = { ...state, status: "failed", lastOutput: String(error.message), finishedAt: now().toISOString() };
+      appendLog(logPath, String(error.message));
+    });
     setupProcess.once?.("close", async (exitCode, signal) => {
       const finishedAt = now().toISOString();
       const status = exitCode === 0 ? "completed" : "failed";
@@ -828,11 +916,12 @@ export function createToolSetupRunner({
     setupProcess = null;
 
     await mkdir(dirname(logPath), { recursive: true });
-    await appendLog(logPath, `\n[${host}] Setup requested at ${now().toISOString()}\n`);
+    const startedAt = now().toISOString();
+    await appendLog(logPath, `\n[${host}] Setup requested at ${startedAt}\n`);
     state = {
       ...state,
       status: "starting",
-      startedAt: now().toISOString(),
+      startedAt,
       finishedAt: null,
       exitCode: null,
       signal: null,
@@ -872,9 +961,14 @@ export function createToolSetupRunner({
       Object.entries(checks).map(async ([key, check]) => [key, await check()])
     );
     const checkState = Object.fromEntries(checkEntries);
-    const lastOutput = await readLogTail(logPath);
+    // The append-only file is historical evidence. Show only this session's attempt.
+    const lastOutput = state.startedAt ? await readFile(logPath, "utf8").then(content => {
+      const marker = `[${host}] Setup requested at ${state.startedAt}`;
+      const offset = content.lastIndexOf(marker);
+      return offset < 0 ? state.lastOutput : content.slice(offset).trim();
+    }).catch(() => state.lastOutput) : "";
     const ready = checkEntries.length > 0 && checkEntries.every(([, value]) => value === "installed");
-    const status = statusOverride ?? (running ? "running" : ready ? "completed" : state.status);
+    const status = statusOverride ?? (running ? "running" : ready ? "completed" : state.status === "completed" ? "failed" : state.status);
     state = {
       ...state,
       ...checkState,
@@ -1037,8 +1131,8 @@ function focusElectronHost(command, hostRoot, backendUrl, spawnProcess) {
   focusProcess.unref();
 }
 
-function spawnElectronHost(command, hostRoot, backendUrl, spawnProcess) {
-  return spawnRuntimeHost(command, hostRoot, backendUrl, spawnProcess);
+function spawnElectronHost(command, hostRoot, backendUrl, spawnProcess, extraEnv) {
+  return spawnRuntimeHost(command, hostRoot, backendUrl, spawnProcess, extraEnv);
 }
 
 function focusRuntimeHost(command, hostRoot, backendUrl, spawnProcess) {
@@ -1046,11 +1140,11 @@ function focusRuntimeHost(command, hostRoot, backendUrl, spawnProcess) {
   focusProcess.unref();
 }
 
-function spawnRuntimeHost(command, hostRoot, backendUrl, spawnProcess) {
+function spawnRuntimeHost(command, hostRoot, backendUrl, spawnProcess, extraEnv={}) {
   return spawnProcess(command.file, command.args, {
     cwd: hostRoot,
     detached: true,
-    env: { ...process.env, DZONE_BACKEND_URL: backendUrl },
+    env: { ...process.env, DZONE_BACKEND_URL: backendUrl, ...extraEnv },
     shell: false,
     stdio: "ignore",
     windowsHide: command.windowsHide
@@ -1197,10 +1291,18 @@ async function aspNetCoreRuntimeState() {
   }
 }
 
+let electronProbe = null;
+let electronProbeAt = 0;
+async function electronQualification() {
+  if (!electronProbe || Date.now() - electronProbeAt > 2500) {
+    electronProbeAt = Date.now();
+    electronProbe = qualifyElectron(electronHostRoot);
+  }
+  return electronProbe;
+}
 async function electronDependenciesState() {
-  return existsSync(join(electronHostRoot, "node_modules", "electron"))
-    ? "installed"
-    : "missing";
+  const result = await electronQualification();
+  return result.state === "ready" ? "installed" : result.state === "source-missing" ? "source-missing" : result.state === "missing" ? "missing" : "incomplete";
 }
 
 function captureInstallerOutput(stream, logPath, onOutput) {
@@ -1475,13 +1577,16 @@ async function readPortableBackend(request) {
     if (!(error instanceof SyntaxError)) throw error;
     throw new ValidationError("Enter a supported local document backend as JSON.");
   }
-  if (!input || Object.keys(input).length !== 1 || typeof input.backend !== "string") {
+  if (!input || typeof input.backend !== "string" || !Object.hasOwn(DOCUMENT_BACKEND_URLS, input.backend) ||
+      Object.keys(input).some(key => key !== "backend" && key !== "backendSource")) {
     throw new ValidationError("Select a supported local document backend.");
   }
-  const backend = input.backend;
+  const { backend, backendSource = "native" } = input;
+  if (backendSource === "docker") return { backend, backendSource, backendUrl: publishedDockerBackend(backend).url };
+  if (backendSource !== "native") throw new ValidationError("Select Docker Desktop or Native Windows for the backend location.");
   const address = request.socket.localAddress === "::1" ? "[::1]" : "127.0.0.1";
-  const backendUrl = backend === "node" ? `http://${address}:${request.socket.localPort}` : selectedDocumentBackendUrl(input);
-  return { backend, backendUrl };
+  const backendUrl = backend === "node" ? "http://" + address + ":" + request.socket.localPort : selectedDocumentBackendUrl(input);
+  return { backend, backendSource, backendUrl };
 }
 
 function requestBaseUrl(request) {
@@ -1516,3 +1621,4 @@ function corsHeaders() {
     "access-control-allow-headers": "content-type, x-file-name"
   };
 }
+

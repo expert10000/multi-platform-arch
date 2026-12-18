@@ -1,2 +1,3 @@
 # Linux entrypoints must retain LF on Windows checkouts.
 *.sh text eol=lf
+docs/pdfs/*.pdf binary

@@ -10,3 +10,5 @@ data/python-files/
 *.log
 /dist/portable/
 /data/docker/
+
+.local/

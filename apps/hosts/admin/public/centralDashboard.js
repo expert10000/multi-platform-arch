@@ -274,7 +274,7 @@ export function createCentralDashboard({ root, api, onConfigure, onNavigate, loc
     try {
       if (selectedEnvironment === "docker") {
         if (sessionEnvironment === "docker") throw new Error("Docker discovery runs from native Central Admin on port 3400. The Docker-hosted admin cannot inspect the Docker engine.");
-        const result = await api.getDockerStatus();
+        const result = await (api.getLegacyDockerStatus ? api.getLegacyDockerStatus() : api.getDockerStatus());
         if (currentGeneration !== generation) return;
         docker = result;
         problem = result.available ? "" : `${result.message || "Docker status unavailable."} Use native Central Admin on localhost:3400 for Docker discovery.`;
@@ -314,3 +314,4 @@ export function createCentralDashboard({ root, api, onConfigure, onNavigate, loc
     }
   };
 }
+

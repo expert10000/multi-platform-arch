@@ -42,6 +42,8 @@ test("portable endpoints require local authorization and launch only the selecte
   const { root, uno, maui } = await packageFixture(t);
   await Promise.all([writeFile(uno, "package fixture"), writeFile(maui, "package fixture")]);
   const launches = [];
+  const dockerChecks = [];
+  const dockerHealth = new Map();
   const portableHostController = createPortableHostController({
     root,
     platform: "win32",
@@ -50,7 +52,7 @@ test("portable endpoints require local authorization and launch only the selecte
       const child = new EventEmitter();
       child.unref = () => {};
       launches.push({ path, args, cwd, backendUrl: env.DZONE_BACKEND_URL, shell, windowsHide, child });
-      if (path === maui) {
+      if (path === maui && env.DZONE_BACKEND_URL === "http://127.0.0.1:3300") {
         queueMicrotask(() => child.emit("error", new Error("fixture launch failure")));
       } else {
         queueMicrotask(() => child.emit("spawn"));
@@ -58,7 +60,16 @@ test("portable endpoints require local authorization and launch only the selecte
       return child;
     }
   });
-  const server = createServer(undefined, { portableHostController });
+  const server = createServer(undefined, {
+    portableHostController,
+    dockerBackendRequest: async (url, options) => {
+      assert.equal(options.redirect, "error");
+      dockerChecks.push(url);
+      const runtime = dockerHealth.get(url);
+      if (!runtime) throw new Error("connection failed");
+      return Response.json({ ok: true, runtime });
+    }
+  });
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
@@ -80,8 +91,11 @@ test("portable endpoints require local authorization and launch only the selecte
   assert.equal((await open("electron", '{"backend":"node"}')).status, 404);
   assert.equal((await open("uno", '{"backend":"http://localhost:9000"}')).status, 400);
   assert.equal((await open("uno", '{"backend":"node","path":"other.exe"}')).status, 400);
+  assert.equal((await open("uno", '{"backend":"node","backendSource":"https://other.example"}')).status, 400);
+  assert.equal((await open("uno", '{"backend":"node","backendSource":"docker","backendUrl":"https://other.example"}')).status, 400);
   assert.equal((await open("uno", "{")).status, 400);
   assert.equal(launches.length, 0);
+  assert.deepEqual(dockerChecks, []);
 
   const results = await Promise.all([api.launchPortableHost("uno", "node"), api.launchPortableHost("uno", "node")]);
   assert.ok(results.every(({ host, status, backend }) => host === "uno" && ["starting", "running"].includes(status) && backend === "node"));
@@ -101,4 +115,21 @@ test("portable endpoints require local authorization and launch only the selecte
   assert.equal(launches[2].path, maui);
   assert.equal(launches[2].backendUrl, "http://127.0.0.1:3300");
   assert.equal((await api.getPortableStatus()).hosts[1].state, "failed");
+
+  await assert.rejects(api.launchPortableHost("uno", "node", "docker"), /not ready at http:\/\/127\.0\.0\.1:13400/);
+  dockerHealth.set("http://127.0.0.1:13200/health", "node");
+  await assert.rejects(api.launchPortableHost("maui", "spring", "docker"), /not ready at http:\/\/127\.0\.0\.1:13200/);
+  assert.equal(launches.length, 3);
+
+  dockerHealth.set("http://127.0.0.1:13400/health", "node");
+  dockerHealth.set("http://127.0.0.1:13200/health", "spring-boot");
+  await api.launchPortableHost("uno", "node", "docker");
+  await api.launchPortableHost("maui", "spring", "docker");
+  assert.deepEqual(launches.slice(3).map(({ path, backendUrl }) => ({ path, backendUrl })), [
+    { path: uno, backendUrl: "http://127.0.0.1:13400" },
+    { path: maui, backendUrl: "http://127.0.0.1:13200" }
+  ]);
+  assert.deepEqual(dockerChecks, ["http://127.0.0.1:13400/health", "http://127.0.0.1:13200/health",
+    "http://127.0.0.1:13400/health", "http://127.0.0.1:13200/health"]);
+  assert.ok((await api.getPortableStatus()).hosts.every(host => host.state === "running" && host.backendSource === "docker"));
 });

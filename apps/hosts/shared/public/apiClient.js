@@ -1,7 +1,8 @@
 // Node Central Admin-only runtime controls; deliberately excluded from the
 // runtime-independent OpenAPI document-operation contract.
 export const localAdminOperations = Object.freeze({
-  getDockerStatus: "GET /runtime/deployments/docker/status",
+  getDockerStatus: "GET /runtime/docker/status",
+  getLegacyDockerStatus: "GET /runtime/deployments/docker/status",
   getPortableStatus: "GET /runtime/deployments/portable/status",
   launchPortableHost: "POST /runtime/deployments/portable/{host}/open",
   getManagedBackendStatus: "GET /runtime/backends/status",
@@ -52,16 +53,19 @@ export const platformApi = createPlatformApi();
 export function createPlatformApi({ baseUrl = "" } = {}) {
   return {
     getDockerStatus() {
+      return request(baseUrl, "/runtime/docker/status");
+    },
+    getLegacyDockerStatus() {
       return request(baseUrl, "/runtime/deployments/docker/status");
     },
     getPortableStatus() {
       return request(baseUrl, "/runtime/deployments/portable/status");
     },
-    async launchPortableHost(host, backend) {
+    async launchPortableHost(host, backend, backendSource = "native") {
       if (host !== "uno" && host !== "maui") throw new Error("Select a supported portable desktop host.");
-      return request(baseUrl, `/runtime/deployments/portable/${host}/open`, {
+      return request(baseUrl, "/runtime/deployments/portable/" + host + "/open", {
         method: "POST",
-        body: { backend }
+        body: { backend, backendSource }
       });
     },
     getHealth() {
@@ -155,6 +159,9 @@ export function createPlatformApi({ baseUrl = "" } = {}) {
       });
     },
 
+    getMauiHostStatus() { return request(baseUrl, "/runtime/hosts/maui/status"); },
+    getElectronHostStatus() { return request(baseUrl, "/runtime/hosts/electron/status"); },
+    removeElectronDependencies() { return request(baseUrl, "/runtime/setup/electron-deps/remove", {method:"POST"}); },
     closeElectronHost() {
       return request(baseUrl, "/runtime/hosts/electron/close", {
         method: "POST"
@@ -356,3 +363,4 @@ async function requestFile(baseUrl, path, file) {
 function encodeId(id) {
   return encodeURIComponent(id);
 }
+

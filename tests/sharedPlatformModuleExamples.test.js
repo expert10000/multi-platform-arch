@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { PLATFORM_LAYERS } from "../apps/hosts/admin/public/sharedPlatformModel.js";
+import { PLATFORM_LAYERS, sourceUrl } from "../apps/hosts/admin/public/sharedPlatformModel.js";
 import {
-  MODULE_EXAMPLES, NODE_RESPONSIBILITY_MAP,
-  getModuleExample, evidenceForModule
+  MODULE_EXAMPLES, NODE_RESPONSIBILITY_MAP, PLATFORM_COMPONENTS,
+  getLayerSources, getModuleExample, evidenceForModule
 } from "../apps/hosts/admin/public/sharedPlatformExamples.js";
 import { demonstrateSharedPlatform } from "../scripts/demo-shared-platform.js";
 
@@ -29,6 +29,29 @@ test("every explorer module uses a source-accurate excerpt from the document app
   assert.equal(getModuleExample("unlisted"), null);
   assert.deepEqual(NODE_RESPONSIBILITY_MAP.map((entry) => entry.key),
     ["hosts", "contract", "backends", "service", "domain", "repository", "worker"]);
+});
+
+test("selectable excerpts match the listed repository files for each layer", async () => {
+  const groups = [
+    ...PLATFORM_LAYERS.map(layer => ({ title: layer.title, layer, sources: getLayerSources(layer.key) })),
+    ...PLATFORM_COMPONENTS.map(component => ({
+      title: component.title,
+      layer: PLATFORM_LAYERS.find(layer => layer.key === component.layer),
+      sources: component.sources
+    }))
+  ];
+  const normalize = value => value.replace(/\s+/g, "");
+  for (const { title, layer, sources } of groups) {
+    assert.ok(sources.length, title + " has an excerpt");
+    for (const excerpt of sources) {
+      assert.ok(layer.files.includes(excerpt.source), excerpt.source);
+      assert.ok(sourceUrl(excerpt.source));
+      const source = await readFile(new URL("../" + excerpt.source, import.meta.url), "utf8");
+      assert.ok(normalize(source).includes(normalize(excerpt.code)), excerpt.source);
+    }
+  }
+  assert.deepEqual(getLayerSources("contract").map(item => item.label), ["OpenAPI", "JavaScript client", "C# client"]);
+  assert.deepEqual(getLayerSources("toString"), []);
 });
 
 test("per-module evidence maps to the actual HTTP step, not an imaginary internal trace", () => {

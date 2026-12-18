@@ -214,6 +214,57 @@ test("clicking diagram rectangle selects a runtime and requests guided setup onl
   } finally { globalThis.document = prior; }
 });
 
+test("diagram Shared Platform opens a component map and both views reveal the same source", () => {
+  const prior = globalThis.document;
+  try {
+    globalThis.document = { createElement: tag => new FakeElement(tag) };
+    const root = new FakeElement("section");
+    const explorer = createSharedPlatformExplorer({
+      root,
+      createApi: () => { throw Error("Source browsing should not contact a backend"); },
+      onSelectRuntime: () => { throw Error("Source browsing should not open setup"); },
+      locationInfo: () => ({ protocol: "http:", hostname: "localhost", port: "3400" })
+    });
+    const button = label => root.find(node => node.tagName === "button" &&
+      (node["aria-label"] === label || node.textContent === label));
+    const diagram = root.find(node => node.className === "platform-explorer-figure");
+    const components = () => root.find(node => node.id === "platformComponents");
+    const detail = () => components().find(node => node.id === "platformLayerDetail");
+    const code = () => detail().find(node => node.id === "platformSourceExcerpt").find(node => node.tagName === "code");
+
+    assert.equal(components().hidden, true);
+    assert.ok(diagram.find(node => node.textContent === "Inspect Shared Platform"));
+    button("Inspect Shared Platform").listeners.click();
+    assert.equal(components().hidden, false);
+    assert.equal(explorer.selectedLayer(), "overview");
+    assert.ok(components().find(node => node["aria-label"] === "Shared platform component diagram"));
+    assert.equal(button("Diagram")["aria-pressed"], "true");
+    assert.equal(detail(), null);
+
+    button("Shared specification").listeners.click();
+    assert.equal(explorer.selectedLayer(), "contract");
+    assert.equal(button("Shared specification")["aria-expanded"], "true");
+    assert.match(code().textContent, /operationId: createDocument/);
+
+    button("Table").listeners.click();
+    assert.equal(button("Table")["aria-pressed"], "true");
+    assert.ok(components().find(node => node.tagName === "table"));
+    assert.equal(button("Shared specification")["aria-expanded"], "true");
+    assert.match(code().textContent, /operationId: createDocument/);
+    button("C# client").listeners.click();
+    assert.equal(button("Shared specification")["aria-expanded"], "false");
+    assert.match(code().textContent, /public Task<Doc> CreateDocument/);
+
+    button("Inspect shared SQLite metadata").listeners.click();
+    assert.equal(button("Persistent metadata")["aria-expanded"], "true");
+    button("Portable data mount").listeners.click();
+    assert.match(code().textContent, /source: ..\/..\/data\/docker/);
+    button("Diagram").listeners.click();
+    assert.equal(button("Persistent metadata")["aria-expanded"], "true");
+    assert.match(code().textContent, /source: ..\/..\/data\/docker/);
+  } finally { globalThis.document = prior; }
+});
+
 test("diagram shows three application hosts and the client contract separately", async () => {
   const svg = await readFile(new URL("../apps/hosts/admin/public/diagrams/shared-platform-overview.svg", import.meta.url), "utf8");
   const explorer = await readFile(new URL("../apps/hosts/admin/public/sharedPlatformExplorer.js", import.meta.url), "utf8");
