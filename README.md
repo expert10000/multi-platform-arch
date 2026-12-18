@@ -87,6 +87,20 @@ shows backend and host status for the selected environment, along with experimen
 shortcuts and logs. Each panel has its own **Compact** toggle.
 
 ![Central Admin with the deployment selector on the left and native runtime status, experiment tools, and logs on the right](docs/figures/paper5-central-admin-native-dashboard.jpg)
+
+<details>
+<summary>View the compact panels at full size</summary>
+
+**Left panel · Deployment selector**
+
+![Compact deployment selector with three environments, four native hosts, the shared OpenAPI contract, four backend runtimes, and SQLite storage options](docs/images/central-admin-deployment-panel.png)
+
+**Right panel · Runtime status and evidence**
+
+![Compact runtime status panel with four native backends, four native hosts, experiment shortcuts, and session logs](docs/images/central-admin-status-panel.png)
+
+</details>
+
 See the [deployment dashboard guide](docs/central-admin-deployments.md) for the
 supported combinations, Compose profile URLs and limits of each status check.
 
