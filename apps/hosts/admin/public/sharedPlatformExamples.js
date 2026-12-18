@@ -174,6 +174,265 @@ export const NODE_RESPONSIBILITY_MAP = Object.freeze([
   { key: "worker", title: "Worker lifecycle", description: "Queued → running → completed / failed" }
 ]);
 
+const LAYER_SOURCES = {
+  contract: [
+    {
+      label: "OpenAPI",
+      source: "contracts/openapi.yaml",
+      language: "yaml",
+      code: `post:
+  operationId: createDocument
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "#/components/schemas/CreateDocumentInput"`
+    },
+    { label: "JavaScript client", ...getModuleExample("contract") },
+    {
+      label: "C# client",
+      source: "deploy/docker/desktop-probes/PlatformClient.cs",
+      language: "csharp",
+      code: "public Task<Doc> CreateDocument(string workspaceId,string title,string[] tags)=>Request<Doc>(HttpMethod.Post,\"/documents\",new{workspaceId,title,tags});"
+    }
+  ],
+  service: [
+    { label: "Node.js", ...getModuleExample("service") },
+    {
+      label: "Spring Boot",
+      source: "apps/backends/spring/src/main/java/com/dzone/platform/DocumentService.java",
+      language: "java",
+      code: `String workspaceId = requireText(input == null ? null : input.workspaceId(), "Workspace id");
+getWorkspace(workspaceId);
+String status = input.status() == null ? "draft" : input.status();
+validateStatus(status);`
+    },
+    {
+      label: "ASP.NET Core",
+      source: "apps/backends/aspnet-core/DocumentService.cs",
+      language: "csharp",
+      code: `var workspaceId = PlatformText.Require(input.WorkspaceId, "Workspace id");
+GetWorkspace(workspaceId);
+var status = string.IsNullOrWhiteSpace(input.Status) ? "draft" : input.Status;
+ValidateStatus(status);`
+    },
+    {
+      label: "Python",
+      source: "apps/backends/python/document_service.py",
+      language: "python",
+      code: `workspace_id = require_text(payload.get("workspaceId"), "Workspace id")
+self.get_workspace(workspace_id)
+title = require_text(payload.get("title"), "Document title")
+status = payload.get("status", "draft")
+validate_status(status)`
+    }
+  ],
+  hosts: [
+    {
+      label: "Web",
+      source: "apps/hosts/web/public/app.js",
+      language: "javascript",
+      code: `const selectedBackend = new URLSearchParams(window.location.search).get("backend") || "node";
+const backendKey = Object.prototype.hasOwnProperty.call(backendUrls, selectedBackend)
+  ? selectedBackend : "node";
+const platformApi = createPlatformApi({ baseUrl: backendUrls[backendKey] });`
+    },
+    {
+      label: "Electron",
+      source: "apps/hosts/electron/renderer/renderer.js",
+      language: "javascript",
+      code: `const query = new URLSearchParams(window.location.search);
+let backendUrl = query.get("backendUrl") || localStorage.getItem(backendStorageKey) || "http://localhost:3400";
+let platformApi = createPlatformApi({ baseUrl: backendUrl });`
+    },
+    {
+      label: "MAUI Windows",
+      source: "apps/hosts/maui/DzoneMauiHost/MainPage.xaml.cs",
+      language: "csharp",
+      code: `private static string GetInitialBackendUrl()
+{
+    var configuredUrl = Environment.GetEnvironmentVariable("DZONE_BACKEND_URL");
+#if !DZONE_PORTABLE
+    configuredUrl ??= Preferences.Default.Get(BackendPreferenceKey, DefaultBackendUrl);
+#endif
+    return (configuredUrl ?? DefaultBackendUrl).TrimEnd('/');
+}`
+    },
+    {
+      label: "Uno Desktop",
+      source: "apps/hosts/uno-desktop/App.xaml.cs",
+      language: "csharp",
+      code: `var configuredBackend = Environment.GetEnvironmentVariable("DZONE_BACKEND_URL");
+var backendUrl = string.IsNullOrWhiteSpace(configuredBackend)
+    ? "http://127.0.0.1:3400"
+    : configuredBackend.Trim().TrimEnd('/');`
+    },
+    {
+      label: "Uno WASM",
+      source: "deploy/docker/desktop-probes/build.sh",
+      language: "bash",
+      code: `if [ "$HOST_KIND" = uno ]; then platform=desktop; framework=net10.0-desktop; else platform=wasm; framework=net10.0-browserwasm; fi
+dotnet new unoapp -n DzoneUno -o /work/generated -platforms "$platform"`
+    }
+  ],
+  backends: [
+    {
+      label: "Node.js",
+      source: "apps/backends/node/src/server.js",
+      language: "javascript",
+      code: `if (method === "GET" && path === "/health") {
+  return sendJson(response, 200, { ok: true, runtime: "node" });
+}`
+    },
+    { label: "Spring Boot", ...getModuleExample("backends") },
+    {
+      label: "ASP.NET Core",
+      source: "apps/backends/aspnet-core/Program.cs",
+      language: "csharp",
+      code: 'app.MapGet("/health", () => new Health(true, "aspnet-core"));'
+    },
+    {
+      label: "Python",
+      source: "apps/backends/python/app.py",
+      language: "python",
+      code: `if method == "GET" and path == "/health":
+    return self.send_json(200, {"ok": True, "runtime": "python"})`
+    }
+  ],
+  repository: [
+    {
+      label: "Node.js",
+      source: "packages/platform/src/repositories/sqliteRepositories.js",
+      language: "javascript",
+      code: `export function createSqliteRepositories(database) {
+  return {
+    workspaces: new SqliteWorkspaceRepository(database),
+    documents: new SqliteDocumentRepository(database),
+    jobs: new SqliteJobRepository(database)
+  };
+}`
+    },
+    {
+      label: "Spring Boot",
+      source: "apps/backends/spring/src/main/java/com/dzone/platform/SqlitePlatformRepository.java",
+      language: "java",
+      code: `@Override public Document findDocument(String id) {
+  return select("SELECT * FROM documents WHERE id=?", SqlitePlatformRepository::document, id)
+    .stream().findFirst().orElse(null);
+}`
+    },
+    {
+      label: "ASP.NET Core",
+      source: "apps/backends/aspnet-core/SqlitePlatformRepository.cs",
+      language: "csharp",
+      code: `public Document? FindDocument(string id) =>
+    First(Query("SELECT * FROM documents WHERE id=$p0", DocumentRow, id));`
+    },
+    {
+      label: "Python",
+      source: "apps/backends/python/sqlite_repository.py",
+      language: "python",
+      code: `def find_document(self, document_id):
+    with self._connect() as db:
+        return self._document(db.execute(
+            "SELECT * FROM documents WHERE id=?", (document_id,)).fetchone())`
+    }
+  ],
+  storage: [
+    {
+      label: "Shared SQLite",
+      source: "deploy/docker/compose.yaml",
+      language: "yaml",
+      code: `DZONE_STORAGE_MODE: shared
+DZONE_SHARED_SQLITE_PATH: /data/platform.sqlite`
+    },
+    {
+      label: "Portable data mount",
+      source: "deploy/docker/checkout.compose.yaml",
+      language: "yaml",
+      code: `x-checkout-metadata: &checkout-metadata
+  type: bind
+  source: ../../data/docker
+  target: /data
+  bind:
+    create_host_path: true`
+    }
+  ]
+};
+
+export function getLayerSources(key) {
+  const example = getModuleExample(key);
+  return example ? (LAYER_SOURCES[key] ?? [{ label: example.title, ...example }]) : [];
+}
+
+const [openApi, javascriptClient, csharpClient] = LAYER_SOURCES.contract;
+
+export const PLATFORM_COMPONENTS = [
+  {
+    key: "specification", layer: "contract", title: "Shared specification",
+    implementation: "contracts/openapi.yaml",
+    purpose: "Defines the workspace, document and job API used by hosts and backends.",
+    sources: [openApi]
+  },
+  {
+    key: "javascript", layer: "contract", title: "JavaScript client",
+    implementation: "apiClient.js",
+    purpose: "Reusable HTTP operations for Web, Electron and Central Admin.",
+    sources: [javascriptClient]
+  },
+  {
+    key: "csharp", layer: "contract", title: "C# client",
+    implementation: "PlatformClient.cs",
+    purpose: "Reusable HTTP client for Uno and the Docker MAUI probe.",
+    sources: [csharpClient]
+  },
+  {
+    key: "domain", layer: "domain", title: "Domain semantics",
+    implementation: "domain.js · DocumentService",
+    purpose: "Defines document states and validation rules.",
+    sources: getLayerSources("domain")
+  },
+  {
+    key: "services", layer: "service", title: "Application services",
+    implementation: "DocumentService",
+    purpose: "Coordinates document operations in Node.js, Spring Boot, ASP.NET Core and Python.",
+    sources: LAYER_SOURCES.service
+  },
+  {
+    key: "repositories", layer: "repository", title: "Repository adapters",
+    implementation: "SQLite repositories",
+    purpose: "Reads and writes SQLite metadata through each runtime’s repository adapter.",
+    sources: LAYER_SOURCES.repository
+  },
+  {
+    key: "worker", layer: "worker", title: "Worker protocol",
+    implementation: "jobWorker.js",
+    purpose: "Tracks queued, running, completed and failed processing jobs.",
+    sources: getLayerSources("worker")
+  },
+  {
+    key: "storage", layer: "repository", title: "Persistent metadata",
+    implementation: "Docker Compose · platform.sqlite",
+    purpose: "Mounts the shared SQLite database in the checkout’s data folder.",
+    sources: LAYER_SOURCES.storage
+  },
+  {
+    key: "verification", layer: "overview", title: "Verification",
+    implementation: "contractCoverage.test.js",
+    purpose: "Checks that the browser client exposes the operations declared in OpenAPI.",
+    sources: [{
+      label: "Contract coverage",
+      source: "tests/contractCoverage.test.js",
+      language: "javascript",
+      code: `assert.deepEqual(
+  Object.keys(apiOperations).sort(),
+  contractOperations.map((operation) => operation.operationId).sort()
+);`
+    }]
+  }
+];
+
 export function getModuleExample(key) {
   return MODULE_EXAMPLES.find((example) => example.key === key) || null;
 }

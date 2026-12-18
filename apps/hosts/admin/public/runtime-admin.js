@@ -180,3 +180,4 @@ function showToast(message) {
     elements.toast.classList.remove("visible");
   }, 2200);
 }
+

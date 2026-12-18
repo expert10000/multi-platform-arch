@@ -1,5 +1,7 @@
+import { mountCrossRuntimePanel } from "/admin/crossRuntimePanel.js";
+import { mountDeploymentSelector } from "/admin/deploymentSelector.js";
+import { mountRuntimeDashboard } from "/admin/runtimeDashboard.js";
 import { createPlatformApi, platformApi } from "/shared/apiClient.js";
-import { createCentralDashboard } from "/admin/centralDashboard.js";
 import { createSetupWizard } from "/admin/setupWizard.js";
 import { createLocalSetupNavigation } from "/admin/localSetupNavigation.js";
 import { createLocalStorageModeControl } from "/admin/localStorageModeControl.js";
@@ -162,20 +164,6 @@ const elements = {
   toast: document.querySelector("#toast")
 };
 
-const centralDashboard = createCentralDashboard({
-  root: document.querySelector("#centralDashboard"),
-  api: platformApi,
-  onConfigure: (route) => openArchitectureSetup(route),
-  onNavigate: (section) => {
-    state.activeCentralSection = section;
-    renderCentralView();
-    if (section === "setup") {
-      localSetupNavigation.show("installers");
-      runAction(() => Promise.all([setupWizard.refresh(), localStorageModeControl.refresh(), backendLifecycleControl.refresh()]));
-    }
-  }
-});
-
 const localSetupNavigation = createLocalSetupNavigation({
   root: document.querySelector('[data-central-view="setup"]')
 });
@@ -235,7 +223,6 @@ function restoreArchitectureSetup() {
   if (typeof sharedPlatformExplorer !== "undefined") {
     sharedPlatformExplorer.setRoute(setupWizard.selection());
   }
-  centralDashboard.setRoute(setupWizard.selection());
   setupWizard.setCompact(false);
 }
 
@@ -268,6 +255,8 @@ const backendLifecycleControl = createBackendLifecycleControl({
   api: platformApi
 });
 
+const readbackPanel = mountCrossRuntimePanel(document.querySelector("#crossRuntimeReadback"),{createApi:createPlatformApi});
+document.querySelector("#openCrossRuntimeReadback")?.addEventListener("click",()=>{document.querySelector('[data-central-section="experiment"]')?.click();readbackPanel?.load();});
 const runtimeExperimentLab = createRuntimeExperimentLab({
   root: document.querySelector("#runtimeExperimentLab"),
   createApi: createPlatformApi
@@ -376,7 +365,6 @@ elements.centralTabs.addEventListener("click", (event) => {
   }
   state.activeCentralSection = button.dataset.centralSection;
   renderCentralView();
-  if (state.activeCentralSection === "dashboard") runAction(() => centralDashboard.refresh());
   if (state.activeCentralSection === "setup") {
     runAction(async () => {
       await Promise.all([setupWizard.refresh(), localStorageModeControl.refresh(),
@@ -403,6 +391,20 @@ elements.implementationTabs.addEventListener("click", (event) => {
   renderImplementations();
 });
 
+const runtimeDashboard = mountRuntimeDashboard(document.querySelector("#dockerDeployment"),{onNative:openArchitectureSetup,api:platformApi,evidenceRoot:document.querySelector("#dashboardEvidence")});
+function openSharedPlatform(layer) {
+  state.activeCentralSection = "platform";
+  renderCentralView();
+  document.querySelector("#centralPlatformTab").scrollIntoView({ block: "nearest" });
+  sharedPlatformExplorer.selectLayer(layer, { reveal: true });
+}
+
+mountDeploymentSelector(document.querySelector("#deploymentSelector"), {
+  onNative: openArchitectureSetup,
+  onOpenContract: () => openSharedPlatform("contract"),
+  api: platformApi,
+  onRouteChange: route => runtimeDashboard.setRoute(route)
+});
 await initialize();
 window.setInterval(() => {
   runAction(async () => {
@@ -430,7 +432,6 @@ window.setInterval(() => {
 }, 2500);
 
 async function initialize() {
-  await centralDashboard.refresh();
   await loadHealth();
   await loadSharedDataStatus();
   await loadRuntimeHealth();
@@ -1944,3 +1945,15 @@ async function runAction(action) {
     showToast(error.message || "Action failed.");
   }
 }
+
+for (const button of document.querySelectorAll("[data-dashboard-nav]")) {
+  button.addEventListener("click", () => {
+    const section = button.dataset.dashboardNav;
+    if (section === "platform") {
+      openSharedPlatform("overview");
+      return;
+    }
+    document.querySelector(`[data-central-section="${section}"]`)?.click();
+  });
+}
+

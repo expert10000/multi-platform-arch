@@ -3,7 +3,16 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 // Local process-control endpoints are deliberately separate from the public document API.
 // Do not extend this list with arbitrary shell commands or user-supplied script paths.
 const runtimeMethods = new Map([
+  ["/runtime/docker/status", new Set(["GET"])],
+  ["/runtime/docker/action", new Set(["POST"])],
   ["/runtime/admin-session", new Set(["GET"])],
+  ["/runtime/hosts/maui/status", new Set(["GET"])],
+  ["/runtime/hosts/maui/report", new Set(["POST"])],
+  ["/runtime/deployments/portable/uno/report", new Set(["POST"])],
+  ["/runtime/deployments/portable/maui/report", new Set(["POST"])],
+  ["/runtime/hosts/electron/report", new Set(["POST"])],
+  ["/runtime/hosts/electron/status", new Set(["GET"])],
+  ["/runtime/setup/electron-deps/remove", new Set(["POST"])],
   ["/runtime/hosts/electron/open", new Set(["POST"])],
   ["/runtime/hosts/electron/close", new Set(["POST"])],
   ["/runtime/hosts/dotnet-desktop/open", new Set(["POST"])],
@@ -56,7 +65,7 @@ function correctReferer(referer, expectedOrigin) {
   }
 }
 
-export function createLocalManagementSecurity() {
+export function createLocalManagementSecurity({authorizeHostReport=()=>false}={}) {
   // A new token is created at each server start; it is never persisted or logged.
   const token = randomBytes(32).toString("hex");
   const tokenBytes = Buffer.from(token, "hex");
@@ -86,6 +95,7 @@ export function createLocalManagementSecurity() {
       return { ok: true };
     }
 
+    if(path.endsWith("/report")) return authorizeHostReport(scalarHeader(request.headers["x-dzone-host-token"]),path) ? {ok:true} : {ok:false,status:401,error:"Host report authorization required."};
     const supplied = scalarHeader(request.headers["x-dzone-admin-token"]);
     if (!supplied || !/^[a-f0-9]{64}$/i.test(supplied)) {
       return { ok: false, status: 401, error: "Local runtime authorization token required." };
@@ -100,3 +110,4 @@ export function createLocalManagementSecurity() {
 
   return { authorize, token };
 }
+

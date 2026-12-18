@@ -499,6 +499,7 @@ test("electron launcher relaunches when the previous desktop process closed", as
 
 test("electron controller stops a running desktop process", async () => {
   const stops = [];
+  const listeners = new Map();
   const controller = createElectronHostController({
     hostRoot: process.platform === "win32" ? "C:\\host" : "/tmp/host",
     fileExists: () => true,
@@ -506,9 +507,7 @@ test("electron controller stops a running desktop process", async () => {
       exitCode: null,
       signalCode: null,
       pid: 123,
-      once() {
-        return undefined;
-      },
+      once(event, listener) { listeners.set(event, listener); },
       unref() {
         return undefined;
       }
@@ -521,6 +520,9 @@ test("electron controller stops a running desktop process", async () => {
 
   const launch = await controller.launchElectronHost({ backendUrl: "http://localhost:3000" });
   const close = await controller.closeElectronHost({ backendUrl: "http://localhost:3000" });
+  assert.equal(controller.getStatus().state, "running", "stop request is not proof of exit");
+  listeners.get("exit")(0);
+  assert.equal(controller.getStatus().state, "stopped");
   const secondClose = await controller.closeElectronHost({ backendUrl: "http://localhost:3000" });
 
   assert.equal(launch.status, "starting");

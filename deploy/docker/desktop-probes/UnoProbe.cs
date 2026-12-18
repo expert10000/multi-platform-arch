@@ -47,7 +47,9 @@ public sealed class UnoProbe : StackPanel {
    body.Children.Add(new TextBlock{Text=OperatingSystem.IsBrowser()?"Uno WebAssembly · shared document API":"Uno Skia · Docker · shared document API",Foreground=Brush(82,100,119)});
    actions.Children.Add(Action("Node.js",async()=>{api.BaseUrl=OperatingSystem.IsBrowser()?"http://127.0.0.1:16083/api/node":"http://node:3400";await Load();}));
    actions.Children.Add(Action("Spring Boot",async()=>{api.BaseUrl=OperatingSystem.IsBrowser()?"http://127.0.0.1:16083/api/spring":"http://spring:3200";await Load();}));
-   if(OperatingSystem.IsBrowser())api.BaseUrl="http://127.0.0.1:16083/api/node";
+   actions.Children.Add(Action("Python",async()=>{api.BaseUrl=OperatingSystem.IsBrowser()?"http://127.0.0.1:16083/api/python":"http://python:3100";await Load();}));
+   actions.Children.Add(Action("ASP.NET Core",async()=>{api.BaseUrl=OperatingSystem.IsBrowser()?"http://127.0.0.1:16083/api/aspnet":"http://aspnet:3300";await Load();}));
+   if(OperatingSystem.IsBrowser())api.BaseUrl="http://127.0.0.1:16083/api/selected";
   }
   actions.Children.Add(Action("Refresh",Load));
   actions.Children.Add(Action("New document",()=>{documents.SelectedIndex=-1;title.Text="";tags.Text="";status.SelectedIndex=0;health.Text="New document · select Create document";return Task.CompletedTask;}));
@@ -65,6 +67,23 @@ public sealed class UnoProbe : StackPanel {
   workspaces.SelectionChanged+=async(_,_)=>{if(!busy&&workspaces.SelectedIndex>=0)await Run(()=>Load(SelectedWorkspace().Id));};
   documents.SelectionChanged+=(_,_)=>{if(documents.SelectedIndex>=0&&data!=null&&documents.SelectedIndex<data.Documents.Length){var d=SelectedDoc();title.Text=d.Title;tags.Text=string.Join(", ",d.Tags??Array.Empty<string>());status.SelectedItem=d.Status;}};
 
+#if DZONE_HOST_REPORTING
+  // Health reporting is independent of the editor-safe document refresh.
+  var reportTimer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(4)};
+  bool reporting=false;
+  async Task ReportConnection(){
+    if(reporting||!Dzone.Shared.HostStatusReporter.Enabled)return;
+    reporting=true;var target=api.BaseUrl;bool ok=false;string? runtime=null;
+    try{using var client=new System.Net.Http.HttpClient{Timeout=TimeSpan.FromSeconds(3)};
+      using var response=await client.GetAsync(target+"/health");
+      if(response.IsSuccessStatusCode){using var json=System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());ok=json.RootElement.GetProperty("ok").GetBoolean();runtime=json.RootElement.GetProperty("runtime").GetString();}
+    }catch{}
+    finally{if(target==api.BaseUrl)await Dzone.Shared.HostStatusReporter.ReportAsync(target,ok,runtime);reporting=false;}
+  }
+  reportTimer.Tick+=async(_,_)=>await ReportConnection();
+  Loaded+=async(_,_)=>{reportTimer.Start();await ReportConnection();};
+  Unloaded+=(_,_)=>reportTimer.Stop();
+#endif
   var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(4)};
   timer.Tick+=async(_,_)=>{if(!busy&&connected&&documents.SelectedIndex<0&&string.IsNullOrEmpty(title.Text)&&string.IsNullOrEmpty(name.Text)&&string.IsNullOrEmpty(tags.Text))await Run(Load);};
   Loaded+=async(_,_)=>{timer.Start();if(loaded)return;loaded=true;await Run(Load);};Unloaded+=(_,_)=>{timer.Stop();loaded=false;};

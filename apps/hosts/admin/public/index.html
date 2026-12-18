@@ -8,9 +8,9 @@
     <link rel="stylesheet" href="/admin/dashboard.css">
   </head>
   <body>
-    <header class="topbar">
+    <header class="topbar dashboard-topbar">
       <div>
-        <p class="eyebrow">DZONE Shared Platform</p>
+        <p class="eyebrow">DZONE / SHARED PLATFORM EXPLORER</p>
         <h1>Central Admin Console</h1>
       </div>
       <div class="topbar-status">
@@ -22,7 +22,7 @@
     <main class="central-shell">
       <nav class="central-tabs" id="centralTabs" role="tablist" aria-label="Central admin sections">
         <button class="central-tab active" id="centralDashboardTab" type="button" role="tab" aria-controls="centralDashboardView" aria-selected="true" data-central-section="dashboard">Central Admin</button>
-        <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="platform">Architecture Explorer</button>
+        <button class="central-tab" id="centralPlatformTab" type="button" role="tab" aria-controls="centralPlatformView" aria-selected="false" data-central-section="platform">Architecture Explorer</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="setup">Setup &amp; Runtimes</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="flow">Document Flow</button>
         <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="workspaces">Workspace Data</button>
@@ -31,10 +31,31 @@
       </nav>
 
       <section class="central-view active" id="centralDashboardView" data-central-view="dashboard" role="tabpanel" aria-labelledby="centralDashboardTab">
-        <div id="centralDashboard"></div>
+        <div class="dashboard-grid">
+          <div class="dashboard-column">
+            <section class="panel deployment-selector" id="deploymentSelector" aria-label="Application deployment"></section>
+            <section class="panel dashboard-shortcuts">
+              <h3>Setup &amp; architecture</h3>
+              <button class="ghost" data-dashboard-nav="setup">Setup &amp; Runtimes →</button>
+              <button class="ghost" data-dashboard-nav="platform">Explore shared platform →</button>
+              <button class="ghost" data-dashboard-nav="runtime">Technical Details →</button>
+            </section>
+          </div>
+          <div class="dashboard-column">
+            <section id="dockerDeployment" aria-label="Selected environment runtime status"></section>
+            <section class="panel dashboard-shortcuts">
+              <h3>Runtime Experiment Lab</h3>
+              <p>Run contract scenarios and inspect measured evidence.</p>
+              <button class="primary" data-dashboard-nav="experiment">Open Experiment Lab →</button>
+              <button class="ghost" id="openCrossRuntimeReadback">Cross-runtime readback →</button>
+              <button class="ghost" data-dashboard-nav="flow">Document Flow →</button>
+            </section>
+            <section id="dashboardEvidence" class="panel dashboard-evidence" aria-label="Logs and evidence"></section>
+          </div>
+        </div>
       </section>
 
-      <section class="central-view" data-central-view="platform" role="tabpanel" hidden>
+      <section class="central-view" id="centralPlatformView" data-central-view="platform" role="tabpanel" aria-labelledby="centralPlatformTab" hidden>
         <section class="panel platform-explorer-shell" id="sharedPlatformExplorer" aria-label="Shared Platform Explorer"></section>
       </section>
 
@@ -116,6 +137,7 @@
       </section>
 
       <section class="central-view" data-central-view="experiment" role="tabpanel" hidden>
+        <section class="panel experiment-shell" id="crossRuntimeReadback" aria-label="Cross-runtime readback"></section>
         <section class="panel experiment-shell" id="runtimeExperimentLab" aria-label="Runtime Experiment Lab"></section>
       </section>
 
@@ -398,3 +420,4 @@
     <script type="module" src="/admin/app.js"></script>
   </body>
 </html>
+

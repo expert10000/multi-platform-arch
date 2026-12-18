@@ -1,3 +1,4 @@
+using Dzone.Shared;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 #if !DZONE_PORTABLE
@@ -128,10 +129,11 @@ public partial class MainPage : ContentPage
             return;
         }
 
+        var targetUrl = backendUrl;
         try
         {
-            var targetUrl = backendUrl;
             var health = await GetJsonAsync<Health>(targetUrl, "/health", cancellationToken);
+            await HostStatusReporter.ReportAsync(targetUrl, health.Ok, health.Runtime, cancellationToken);
             var workspaces = await GetJsonAsync<List<Workspace>>(targetUrl, "/workspaces", cancellationToken);
             var documentBatches = await Task.WhenAll(workspaces.Select(workspace =>
                 GetJsonAsync<List<Document>>(targetUrl, $"/documents?workspaceId={Uri.EscapeDataString(workspace.Id)}", cancellationToken)));
@@ -166,6 +168,7 @@ public partial class MainPage : ContentPage
         }
         catch (Exception error)
         {
+            await HostStatusReporter.ReportAsync(targetUrl, false, null, cancellationToken);
             RuntimeStatusLabel.Text = "Runtime unavailable";
             DetailLabel.Text = error.Message;
         }

@@ -1,0 +1,15 @@
+# Use after extended.compose.yaml and checkout.compose.yaml.
+x-checkout-metadata: &checkout-metadata
+  type: bind
+  source: ../../data/docker
+  target: /data
+  bind:
+    create_host_path: true
+
+services:
+  python:
+    volumes:
+      - *checkout-metadata
+  aspnet:
+    volumes:
+      - *checkout-metadata

@@ -88,6 +88,7 @@ elements.refreshButton.addEventListener("click", async () => {
   });
 });
 
+window.setInterval(()=>{loadHealth();},4000);
 await initialize();
 window.setInterval(() => {
   if (state.activeWorkspaceId) {
@@ -128,14 +129,22 @@ async function openBrowserSurface(path) {
 }
 
 async function loadHealth() {
+  const checkedUrl=backendUrl;
+  const checkedApi=platformApi;
+  let report={backendUrl:checkedUrl,ok:false,runtime:null};
   try {
-    const health = await platformApi.getHealth();
+    const health = await checkedApi.getHealth();
+    if(checkedUrl!==backendUrl)return;
+    report={backendUrl:checkedUrl,ok:health.ok===true,runtime:health.runtime};
+    if(!report.ok)throw Error("Backend unhealthy");
     elements.backendStatus.textContent = `${health.runtime} backend`;
     elements.backendStatus.classList.remove("offline");
   } catch {
+    if(checkedUrl!==backendUrl)return;
     elements.backendStatus.textContent = "backend offline";
     elements.backendStatus.classList.add("offline");
   }
+  if(checkedUrl===backendUrl)await window.dzoneDesktop?.reportHealth?.(report).catch(()=>false);
 }
 
 async function loadWorkspaces() {

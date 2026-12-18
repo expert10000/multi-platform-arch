@@ -238,3 +238,4 @@ test("Central Admin visual polish keeps workspace context and compact document a
   assert.match(css, /prefers-reduced-motion/);
   assert.match(css, /\.flow-mode-option input\[type="radio"\]/);
 });
+

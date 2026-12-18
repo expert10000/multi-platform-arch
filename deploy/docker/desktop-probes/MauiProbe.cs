@@ -32,6 +32,8 @@ public sealed class MauiProbe : VerticalStackLayout {
   Children.Add(new Label{Text="MAUI GTK4 · Docker · shared document API",FontSize=13,TextColor=Color.FromArgb("#526477")});
   Children.Add(Action("Node.js",async()=>{api.BaseUrl="http://node:3400";await Load();}));
   Children.Add(Action("Spring Boot",async()=>{api.BaseUrl="http://spring:3200";await Load();}));
+  Children.Add(Action("Python",async()=>{api.BaseUrl="http://python:3100";await Load();}));
+  Children.Add(Action("ASP.NET Core",async()=>{api.BaseUrl="http://aspnet:3300";await Load();}));
   Children.Add(Action("Refresh",Load));
   health.TextColor=Color.FromArgb("#526477");metrics.TextColor=Color.FromArgb("#162B42");
   Children.Add(health);Children.Add(metrics);

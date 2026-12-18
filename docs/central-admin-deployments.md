@@ -21,11 +21,12 @@ npm install
 npm run start:admin
 ```
 
-Open [Central Admin](http://127.0.0.1:3400/). Choose **Native**, **Docker** or
-**Portable**, then select an application host, backend and storage mode. The
-selected configuration shows the available action. **Refresh status** checks the
-available runtime status in the selected environment. Use the launch action or
-the storage configuration panel to apply changes.
+Open [Central Admin](http://127.0.0.1:3400/). Choose **Native Windows**,
+**Docker Desktop**, or **Portable Windows**, then select an application host,
+backend and storage mode. Use the launch action or the storage configuration
+panel to apply changes. The **Architecture Explorer** tab is separate from
+the deployment dashboard; **Experiment Lab** contains contract scenarios and
+cross-runtime readback.
 
 | Application host | Native source launch | Docker Compose |
 | --- | --- | --- |
@@ -53,14 +54,15 @@ storage change and manage locally started backends. [Local onboarding and storag
 The dashboard uses local backend status and HTTP health to report observed
 runtime state. Confirm a desktop window and its backend connection in the
 application. The **Experiment Lab** targets the native backend ports for
-document API experiments.
+document API experiments. The **Cross-runtime readback** panel separately supports
+Native Windows and Docker Desktop.
 
 ## Docker
 
 The base Compose project publishes Node on `13400` and Spring Boot on `13200`.
-Both use `/data/platform.sqlite` in the same Docker named volume. Compose
-defines shared storage for these two backends. ASP.NET Core, Python and isolated
-storage have no Compose configuration in this checkout.
+Both use `/data/platform.sqlite`. The base project mounts a named volume.
+The optional `python` and `aspnet` profiles publish ports `13100` and `13300`
+and use the same shared SQLite database. Docker uses shared storage.
 
 Run from the repository root with Docker Engine or Docker Desktop and Compose.
 
@@ -69,17 +71,17 @@ docker compose -f deploy/docker/compose.yaml up --build -d
 ```
 
 For checkout-local Docker data, use the Windows bootstrap with `-Docker`.
-Optionally add `-DockerProfile uno`, `-DockerProfile maui`, or another profile
-listed below. The bootstrap includes `deploy/docker/checkout.compose.yaml` and
-stores the Docker database and uploads in `data/docker/` in this clone. An
+Optionally add `-DockerProfile uno`, `-DockerProfile maui`, `-DockerProfile python`,
+or `-DockerProfile aspnet` for the extra services. The bootstrap includes the
+checkout Compose override and stores the Docker database and uploads in
+`data/docker/` in this clone. An
 existing clone using the original named volume keeps its data under that Compose
 project. Both projects publish the same host ports, so run one at a time.
 Docker Desktop and its engine-managed image cache are machine prerequisites.
 
-Open the [Docker Web workspace with Node](http://127.0.0.1:13400/web/) or
-[with Spring Boot](http://127.0.0.1:13400/web/?backend=spring). To start an optional
-desktop profile, use its command from the dashboard. For example, to start
-Electron along with the base services, run:
+Open the [Docker Web workspace with Node](http://127.0.0.1:13400/web/). Select a
+Docker route in Central Admin to open a configured application. To start
+Electron along with the original base services from the command line, run:
 
 ```powershell
 docker compose -f deploy/docker/compose.yaml -f deploy/docker/desktop.compose.yaml --profile electron up --build -d
@@ -102,15 +104,28 @@ published backend ports to confirm runtime identity and open each supported host
 to verify its UI. To exercise shared metadata and persistence, follow the
 [Compose API and restart checks](paper5-docker-experiment.md).
 
+### Cross-runtime readback
+
+From native Central Admin, open **Experiment Lab → Cross-runtime readback**,
+choose **Docker Desktop** and load documents. All four services must be running
+for a 4/4 result. Create a synthetic demo document via the Docker Web workspace
+if the Docker database is empty. Select that document and verify across all four
+runtimes. Export JSON to preserve the environment, endpoints, observed metadata
+and per-request timings. Switching environments clears the current selection and
+report; export evidence first. The panel never changes documents, starts containers
+or falls back to native endpoints. Matching metadata alone does not establish physical
+database identity or prove desktop GUI qualification. Single timings are not benchmarks.
+
 ## Portable
 
 Portable mode launches **Uno Desktop** and **MAUI Windows** from self-contained,
 unpackaged Windows x64 folders. The runtime files travel with the application.
-Each app connects to a native backend using the address selected in the dashboard.
-Run the backend separately as needed. Its existing storage configuration controls
-where documents are saved. Selecting Node.js uses the Central Admin backend that
-the bootstrap starts. Backend changes made inside a portable app last for that
-session.
+Choose the backend location and runtime in Central Admin. **Docker Desktop** is
+the default location. Start the selected service in **Docker deployment** or run
+the checkout bootstrap with `-Docker` for Node.js and Spring Boot. Central Admin
+checks the selected service and passes its published address to the app on launch.
+Choose **Native Windows** to use a native backend, including the Node.js backend
+that runs Central Admin. The selected backend controls where documents are saved.
 
 The checkout bootstrap builds both packages automatically. To publish manually
 with an existing .NET 10 SDK, install its `maui-windows` workload and run the
@@ -135,9 +150,10 @@ that directory from Central Admin, set `DZONE_PORTABLE_ROOT` to its absolute
 path before starting `npm run start:admin`. The default path is
 `dist/portable/win-x64` in the checkout.
 
-Open the native Central Admin, choose **Portable**, select Uno Desktop or MAUI
-Windows and the backend, then use **Launch**. The host cards distinguish the
+Open the native Central Admin, choose **Portable Windows**, select Uno Desktop or MAUI
+Windows and the backend location and runtime, then use **Launch**. The host cards distinguish the
 presence of package files from a process observed after launch. Confirm the
-connection and document workflow in the app window. Use **Refresh status** to
+connection and document workflow in the app window. Use **Refresh packages** to
 check process state after closing an app. Other portable host and backend
 packages remain outside this release.
+

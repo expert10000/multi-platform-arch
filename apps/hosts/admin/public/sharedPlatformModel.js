@@ -11,7 +11,7 @@ export const PLATFORM_LAYERS = Object.freeze([
     description: "One logical Shared Platform is expressed by the document contract, domain behavior and service/repository responsibilities. A normal deployment selects one backend; the four-runtime lab is an optional interoperability experiment. Node directly reuses the JavaScript modules; Spring Boot, ASP.NET Core and Python provide independent implementations.",
     responsible: ["Separate UI runtime from business use cases", "Define shared external request and response behavior", "Make runtime substitutions verifiable by tests"],
     limitation: "Two SQLite modes exist: independent stores or one same-machine shared file. Neither makes Java, C# or Python load Node's business-service library. A true single business core would require explicit delegation to one service.",
-    files: ["docs/architecture.md", "contracts/openapi.yaml", "packages/platform/src/createPlatform.js"],
+    files: ["docs/architecture.md", "contracts/openapi.yaml", "packages/platform/src/createPlatform.js", "tests/contractCoverage.test.js"],
     test: "node --test tests/contractCoverage.test.js",
     operations: ["Connection and runtime identity"]
   },
@@ -41,10 +41,10 @@ export const PLATFORM_LAYERS = Object.freeze([
     key: "contract",
     title: "HTTP contract",
     subtitle: "OpenAPI is the language-neutral boundary",
-    description: "The OpenAPI specification declares workspaces, documents, files and jobs. apiClient.js exposes corresponding operations; Node, Spring, ASP.NET Core and Python implement the route surface.",
+    description: "The OpenAPI specification declares workspaces, documents, files and jobs. The JavaScript browser client and C# desktop probe client call those operations across Node, Spring, ASP.NET Core and Python.",
     responsible: ["Specify endpoint shapes and status codes", "Support clients written in different languages", "Enable implementation-independent contract coverage"],
     limitation: "The browser client currently uses operation IDs that match OpenAPI; generated clients for every language are a future extension.",
-    files: ["contracts/openapi.yaml", "apps/hosts/shared/public/apiClient.js", "tests/contractCoverage.test.js"],
+    files: ["contracts/openapi.yaml", "apps/hosts/shared/public/apiClient.js", "deploy/docker/desktop-probes/PlatformClient.cs", "tests/contractCoverage.test.js"],
     test: "node --test tests/contractCoverage.test.js",
     operations: ["Connection and runtime identity", "Create document", "Read persisted document", "Read through second API client"]
   },
@@ -55,7 +55,7 @@ export const PLATFORM_LAYERS = Object.freeze([
     description: "Every backend has a repository port. In Mode A, Node uses its own SQLite file while Java, C# and Python use separate in-memory stores. In Mode B, all four runtimes use their own SQLite adapters against one same-machine database file.",
     responsible: ["Separate storage details from application services", "Provide consistent CRUD and search operations", "Verify SQLite data survives reopening"],
     limitation: "Only Mode B shares data, not business-service source or file bytes. Workers are paused in shared mode until cross-runtime atomic job claiming is implemented.",
-    files: ["packages/platform/src/repositories/contracts.js", "packages/platform/src/repositories/inMemoryRepositories.js", "packages/platform/src/repositories/sqliteRepositories.js", "apps/backends/spring/src/main/java/com/dzone/platform/PlatformRepository.java", "apps/backends/aspnet-core/PlatformRepository.cs", "apps/backends/python/repository.py", "tests/sqlitePersistence.test.js"],
+    files: ["packages/platform/src/repositories/contracts.js", "packages/platform/src/repositories/inMemoryRepositories.js", "packages/platform/src/repositories/sqliteRepositories.js", "apps/backends/spring/src/main/java/com/dzone/platform/PlatformRepository.java", "apps/backends/aspnet-core/PlatformRepository.cs", "apps/backends/python/repository.py", "apps/backends/spring/src/main/java/com/dzone/platform/SqlitePlatformRepository.java", "apps/backends/aspnet-core/SqlitePlatformRepository.cs", "apps/backends/python/sqlite_repository.py", "deploy/docker/compose.yaml", "deploy/docker/checkout.compose.yaml", "tests/sqlitePersistence.test.js"],
     test: "node --test tests/sqlitePersistence.test.js",
     operations: ["Find experiment workspace", "Create experiment workspace", "Read persisted document", "Read through second API client", "Verify document deleted"]
   },
@@ -74,10 +74,10 @@ export const PLATFORM_LAYERS = Object.freeze([
     key: "hosts",
     title: "Application hosts",
     subtitle: "Different UIs consume the same API",
-    description: "The Central Admin and Web workspace use a shared browser API client. Electron, .NET Desktop and optional MAUI provide other UI shells against compatible endpoints.",
+    description: "The Central Admin and Web workspace use a shared browser API client. Electron, MAUI and Uno Desktop can use the same compatible endpoints. The Docker host profiles also include Uno WASM.",
     responsible: ["Keep UI-specific behavior out of core service logic", "Use the same HTTP contracts from different clients", "Present document and job results in the chosen host"],
     limitation: "The browser Document Flow and this explorer use HTTP clients; they do not automatically click Electron or MAUI windows.",
-    files: ["apps/hosts/admin/public/app.js", "apps/hosts/web/public/app.js", "apps/hosts/shared/public/apiClient.js", "tests/webClient.test.js"],
+    files: ["apps/hosts/admin/public/app.js", "apps/hosts/web/public/app.js", "apps/hosts/electron/renderer/renderer.js", "apps/hosts/maui/DzoneMauiHost/MainPage.xaml.cs", "apps/hosts/uno-desktop/App.xaml.cs", "deploy/docker/desktop-probes/build.sh", "apps/hosts/shared/public/apiClient.js", "tests/webClient.test.js"],
     test: "node --test tests/webClient.test.js",
     operations: ["Connection and runtime identity", "Read through second API client"]
   },
