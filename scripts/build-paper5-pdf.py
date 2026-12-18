@@ -172,8 +172,11 @@ def main():
         elif match := IMAGE_MARKDOWN.fullmatch(trimmed):
             flush()
             figure = source.parent / match[2]
-            png = svg_to_bytes(svg_path=str(figure.resolve()), width=1600, dpi=96)
-            image = Image(BytesIO(bytes(png)))
+            if figure.suffix.lower() == ".svg":
+                png = svg_to_bytes(svg_path=str(figure.resolve()), width=1600, dpi=96)
+                image = Image(BytesIO(bytes(png)))
+            else:
+                image = Image(str(figure))
             scale = min((doc.width - 12) / image.imageWidth, 365 / image.imageHeight)
             image.drawWidth = image.imageWidth * scale
             image.drawHeight = image.imageHeight * scale

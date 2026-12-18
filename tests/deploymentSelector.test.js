@@ -10,9 +10,10 @@ test("all twenty shared Docker routes are selectable", () => {
   }
 });
 
-test("unsupported storage and native Uno are blocked", () => {
+test("native Uno is supported and Uno WASM stays in Docker", () => {
   assert.match(routeIssue({ environment: "docker", host: "uno", backend: "spring", storage: "independent" }), /not available/);
-  assert.match(routeIssue({ environment: "native", host: "uno", backend: "spring", storage: "shared" }), /not implemented/);
+  assert.equal(routeIssue({ environment: "native", host: "uno", backend: "spring", storage: "shared" }), "");
+  assert.match(routeIssue({ environment: "native", host: "uno-wasm", backend: "spring", storage: "shared" }), /Docker/);
   assert.equal(routeIssue({ environment: "native", host: "electron", backend: "node", storage: "shared" }), "");
 });
 
@@ -62,6 +63,26 @@ function mountSelector(t, api) {
   });
   return root;
 }
+
+test("Native Windows launches the installed Uno package with the selected native backend", async t => {
+  const launches = [];
+  let backendState = "stopped";
+  const root = mountSelector(t, {
+    getPortableStatus: async () => ({ supported: true, hosts: [{ key: "uno", state: "available" }] }),
+    getStorageMode: async () => ({ mode: "shared" }),
+    getManagedBackendStatus: async () => ({ backends: [{ key: "spring", state: backendState }] }),
+    launchPortableHost: async (...route) => { launches.push(route); return { status: "running" }; }
+  });
+  assert.equal(root.find("deployment-host-uno-wasm"), undefined);
+  await root.find("deployment-host-uno").click();
+  assert.equal(root.find("deployment-launch").textContent, "Launch Uno Desktop");
+  await root.find("deployment-launch").click();
+  assert.match(root.text, /Start Spring Boot in Setup/);
+  assert.deepEqual(launches, []);
+  backendState = "running";
+  await root.find("deployment-launch").click();
+  assert.deepEqual(launches, [["uno", "spring", "native"]]);
+});
 
 test("portable selector defaults to Docker and launches both hosts with the selected backend", async t => {
   let supported = true;

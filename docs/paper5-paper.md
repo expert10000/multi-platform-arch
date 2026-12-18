@@ -1,7 +1,7 @@
 # Building a Runtime-Independent Enterprise Platform
 *From architecture to working code, with an interactive Explorer, Guided Setup, and a reproducible document workflow*
 
-**DZONE-2027 · Paper 5 · repository manuscript · revised 15 December 2026**
+**DZONE-2027 · Paper 5 · repository manuscript · revised 18 December 2026**
 
 > This is the source-controlled article companion to the full 29-page PDF draft. It links the exact public implementation files. Figures and clean-VM results remain subject to visual/runtime acceptance before publication.
 
@@ -154,6 +154,12 @@ npm run start:host:maui
 A MAUI window should be tested against a running backend and its selected API URL. A launched process alone is not proof of working document UI.
 
 ## Explorer → selected route → demo
+
+![Figure 3. Compact Central Admin dashboard showing four Native Windows host choices and their live status cards](./figures/paper5-central-admin-native-dashboard.jpg)
+
+*Figure 3. Central Admin with both panels in Compact view. The deployment panel selects Native Windows, Uno Desktop, Node.js, and Shared SQLite. The runtime panel shows the observed Uno process and its connection to Node.js on port 3400.*
+
+The four Native Windows hosts shown in the dashboard are Web, Electron, .NET MAUI, and Uno Desktop. Uno runs from the installed Windows package and uses the selected native backend. Each panel has its own **Compact** toggle. The deployment panel retains the route controls, and the runtime panel retains backend health, host connection status, and actions.
 
 A reader selects **Host: Web** and **Backend: Spring Boot** directly on the diagram. A compact Guided Setup overlay then shows only those choices, observed readiness, the one missing installation/launch action, and **Run Document Demo**. Installations and launches require individual approval. Setup logs report requested actions and observed status; they are not fabricated success records.
 

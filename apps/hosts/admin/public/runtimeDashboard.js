@@ -13,7 +13,7 @@ export function nativeBackendRows(node,managed){
   return {key,name,port,icon,state,managed:key==="node"?false:record?.managed===true,canStop:key!=="node"&&record?.canStop===true};
  });
 }
-export function mountRuntimeDashboard(root,{api,onNative,evidenceRoot=null,request=fetch,confirmAction=message=>window.confirm(message)}){
+export function mountRuntimeDashboard(root,{api,onNative,onSelectHost,evidenceRoot=null,request=fetch,confirmAction=message=>window.confirm(message)}){
  if(!root)return {setRoute(){}};
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
  const button=(label,fn)=>{const n=el("button",label,"ghost");n.type="button";n.onclick=fn;return n;};
@@ -61,8 +61,11 @@ export function mountRuntimeDashboard(root,{api,onNative,evidenceRoot=null,reque
    local.append(panel("Portable application hosts",hosts,()=>[],"host"));
   }else{
    const h=snapshot?.electron;
-   const hosts=[{key:"web",name:"Web",icon:"◎",state:snapshot?.node?.ok===true&&snapshot.node.runtime==="node"?"webReady":"unknown",detail:"Browser window not monitored"},{key:"electron",name:"Electron",state:h?.state||"unknown",detail:h?.error||(h?.managed?"Managed process":"Not tracked by Admin"),checks:[["Installed",snapshot?.electronInstall?.qualification?.state==="ready"?"Verified":snapshot?.electronInstall?.qualification?.state||"Unknown"],["Connection",h?.connection?.connected===true?h.connection.runtime+" :"+new URL(h.connection.backendUrl).port:h?.connection?"Not connected":"Not verified"]]},{key:"maui",name:"MAUI Windows",state:snapshot?.maui?.state||"unknown",detail:snapshot?.maui?.error||(snapshot?.maui?.managed?"Managed launcher":"Not tracked by Admin"),checks:[["Connection",connectionLabel(snapshot?.maui?.connection)]]}];
+   const uno=snapshot?.portable?.find(item=>item.key==="uno");
+   const hosts=[{key:"web",name:"Web",icon:"◎",state:snapshot?.node?.ok===true&&snapshot.node.runtime==="node"?"webReady":"unknown",detail:"Browser window not monitored"},{key:"electron",name:"Electron",state:h?.state||"unknown",detail:h?.error||(h?.managed?"Managed process":"Not tracked by Admin"),checks:[["Installed",snapshot?.electronInstall?.qualification?.state==="ready"?"Verified":snapshot?.electronInstall?.qualification?.state||"Unknown"],["Connection",h?.connection?.connected===true?h.connection.runtime+" :"+new URL(h.connection.backendUrl).port:h?.connection?"Not connected":"Not verified"]]},{key:"maui",name:"MAUI Windows",state:snapshot?.maui?.state||"unknown",detail:snapshot?.maui?.error||(snapshot?.maui?.managed?"Managed launcher":"Not tracked by Admin"),checks:[["Connection",connectionLabel(snapshot?.maui?.connection)]]},
+    {key:"uno",name:"Uno Desktop",state:uno?.state||"unknown",detail:uno?.state==="running"&&uno.backendSource==="docker"?"Docker backend selected":undefined,checks:[["Connection",connectionLabel(uno?.connection)]]}];
    local.append(panel("Native application hosts",hosts,row=>{
+    if(row.key==="uno")return [button("Select",()=>onSelectHost("uno"))];
     const actions=[button("Configure",()=>onNative({host:row.key,backend:route.backend}))];
     if(row.key==="electron"&&h?.managed){const control=button("Close",()=>stop("closeElectronHost","Electron"));control.disabled=busy;actions.push(control);}
     return actions;
@@ -79,7 +82,7 @@ export function mountRuntimeDashboard(root,{api,onNative,evidenceRoot=null,reque
     context.backendSource==="native"?safely(()=>api.getHealth()):null,
     context.backendSource==="native"?safely(()=>api.getManagedBackendStatus()):null,
     !context.portable?safely(()=>api.getElectronHostStatus()):null,
-    context.portable?safely(()=>api.getPortableStatus()):null,
+    safely(()=>api.getPortableStatus()),
     context.backendSource==="docker"?safely(async()=>{const res=await request("/runtime/docker/status");if(!res.ok)throw Error("Docker status unavailable");return res.json();}):null,
     !context.portable?safely(()=>api.getElectronDependenciesStatus()):null,
     !context.portable?safely(()=>api.getMauiHostStatus()):null

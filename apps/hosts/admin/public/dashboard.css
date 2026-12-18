@@ -5,6 +5,29 @@
 .dashboard-topbar .eyebrow{font-size:11px;letter-spacing:.08em}
 .dashboard-grid{display:grid;grid-template-columns:minmax(0,1.04fr) minmax(0,1fr);gap:14px;align-items:start;margin-bottom:18px}
 .dashboard-column{display:grid;gap:12px;min-width:0}
+.dashboard-view-options{display:flex;justify-content:flex-end}
+.dashboard-density-toggle[aria-pressed="true"]{border-color:#16836b;background:#eaf5ef;color:#075363}
+.dashboard-grid .deployment-native .deployment-host{grid-template-columns:repeat(4,minmax(0,1fr))}
+.dashboard-grid .deployment-native .deployment-package-list{grid-template-columns:minmax(0,1fr)}
+.dashboard-grid .dashboard-compact{gap:7px}
+.dashboard-column.dashboard-compact .deployment-selector{padding:10px;gap:5px}
+.dashboard-column.dashboard-compact .deployment-selector h2{font-size:21px}
+.dashboard-column.dashboard-compact .deployment-layer{padding:5px}
+.dashboard-column.dashboard-compact .deployment-layer h3{margin-bottom:4px;font-size:13px}
+.dashboard-column.dashboard-compact .deployment-choice{min-height:44px;padding:4px}
+.dashboard-column.dashboard-compact .deployment-choice.selected{padding:3px}
+.dashboard-column.dashboard-compact .deployment-icon{width:18px;height:18px}
+.dashboard-column.dashboard-compact .deployment-contract,.dashboard-column.dashboard-compact .deployment-summary{padding:5px}
+.dashboard-column.dashboard-compact .dashboard-runtime-grid{grid-auto-rows:auto}
+.dashboard-column.dashboard-compact .dashboard-runtime-card{height:auto;min-height:0;padding:6px;gap:3px;overflow:visible}
+.dashboard-column.dashboard-compact .dashboard-runtime-actions button{min-height:24px;padding:3px 5px}
+.dashboard-column.dashboard-compact .dashboard-runtime-panel,.dashboard-column.dashboard-compact .dashboard-evidence,.dashboard-column.dashboard-compact .dashboard-shortcuts{padding:8px}
+.dashboard-column.dashboard-compact .dashboard-runtime-panel h3{font-size:15px;margin-bottom:5px}
+.dashboard-column.dashboard-compact .dashboard-observation{margin:3px 0 5px}
+.dashboard-column.dashboard-compact .dashboard-log-row{padding:4px 0}
+.dashboard-column.dashboard-compact .dashboard-runtime-actions:empty{display:none}
+@media(max-width:720px){.dashboard-grid .deployment-native .deployment-host{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 .dashboard-grid .panel{border:1px solid #cedce5;border-radius:12px;box-shadow:none;background:#fff;min-width:0}
 .dashboard-grid .deployment-selector{max-width:none;margin:0;padding:16px;gap:8px}
 .dashboard-grid .deployment-selector h2{font-size:27px;margin:0}

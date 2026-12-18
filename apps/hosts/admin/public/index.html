@@ -32,7 +32,10 @@
 
       <section class="central-view active" id="centralDashboardView" data-central-view="dashboard" role="tabpanel" aria-labelledby="centralDashboardTab">
         <div class="dashboard-grid">
-          <div class="dashboard-column">
+          <div class="dashboard-column" id="dashboard-deployment-column">
+            <div class="dashboard-view-options">
+              <button type="button" class="ghost dashboard-density-toggle" aria-pressed="false" aria-controls="dashboard-deployment-column" aria-label="Compact deployment panel">Compact</button>
+            </div>
             <section class="panel deployment-selector" id="deploymentSelector" aria-label="Application deployment"></section>
             <section class="panel dashboard-shortcuts">
               <h3>Setup &amp; architecture</h3>
@@ -41,7 +44,10 @@
               <button class="ghost" data-dashboard-nav="runtime">Technical Details →</button>
             </section>
           </div>
-          <div class="dashboard-column">
+          <div class="dashboard-column" id="dashboard-status-column">
+            <div class="dashboard-view-options">
+              <button type="button" class="ghost dashboard-density-toggle" aria-pressed="false" aria-controls="dashboard-status-column" aria-label="Compact runtime status panel">Compact</button>
+            </div>
             <section id="dockerDeployment" aria-label="Selected environment runtime status"></section>
             <section class="panel dashboard-shortcuts">
               <h3>Runtime Experiment Lab</h3>
