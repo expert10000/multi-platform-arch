@@ -157,7 +157,7 @@ A MAUI window should be tested against a running backend and its selected API UR
 
 ![Figure 3. Compact Central Admin dashboard showing four Native Windows host choices and their live status cards](./figures/paper5-central-admin-native-dashboard.jpg)
 
-*Figure 3. Central Admin with both panels in Compact view. The deployment panel selects Native Windows, Uno Desktop, Node.js, and Shared SQLite. The runtime panel shows the observed Uno process and its connection to Node.js on port 3400.*
+*Figure 3. Central Admin with both panels in Compact view. The left panel selects Native Windows, Uno Desktop, Node.js, and Shared SQLite. On the right, the runtime panel shows the observed Uno process and its connection to Node.js on port 3400, above the experiment shortcuts and logs.*
 
 The four Native Windows hosts shown in the dashboard are Web, Electron, .NET MAUI, and Uno Desktop. Uno runs from the installed Windows package and uses the selected native backend. Each panel has its own **Compact** toggle. The deployment panel retains the route controls, and the runtime panel retains backend health, host connection status, and actions.
 
