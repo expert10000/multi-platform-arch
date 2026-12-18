@@ -157,3 +157,5 @@ connection and document workflow in the app window. Use **Refresh packages** to
 check process state after closing an app. Other portable host and backend
 packages remain outside this release.
 
+For the separate, SDK-free target-machine experiment, see the
+[Paper 5 clean Windows portable client acceptance protocol](paper5-portable-windows-acceptance.md).
