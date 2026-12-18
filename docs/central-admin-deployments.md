@@ -116,6 +116,9 @@ report; export evidence first. The panel never changes documents, starts contain
 or falls back to native endpoints. Matching metadata alone does not establish physical
 database identity or prove desktop GUI qualification. Single timings are not benchmarks.
 
+For the Paper 5 host/backend matrix and separate HTTP and window checks, see
+[Docker interoperability qualification](paper5-docker-interoperability-matrix.md).
+
 ## Portable
 
 Portable mode launches **Uno Desktop** and **MAUI Windows** from self-contained,
