@@ -28,7 +28,7 @@ Follow **one document update** to see how those conceptual layers work in the im
 
 ### The external contract is the stable boundary
 
-The public [OpenAPI 3.1 contract](../contracts/openapi.yaml) defines `PUT /documents/{id}`; the [shared API client](../apps/hosts/shared/public/apiClient.js#L103-L108) builds an equivalent request regardless of the runtime:
+The public [OpenAPI 3.1 contract](../contracts/openapi.yaml) defines `PUT /documents/{id}`; the [shared API client](../apps/hosts/shared/public/apiClient.js#L123-L128) builds an equivalent request regardless of the runtime:
 
 ```javascript
 updateDocument(id, input) {
@@ -67,7 +67,7 @@ async updateDocument(id, input) {
 }
 ```
 
-The service is storage-agnostic: `this.documents.update` is a repository operation, not a SQLite statement. The [`createSqlitePlatform` factory](../packages/platform/src/createPlatform.js#L39-L69) constructs database adapters and injects them into `DocumentService`. The [Node startup](../apps/backends/node/src/index.js#L8-L28) selects `data/platform.sqlite` when `DZONE_STORAGE_MODE=shared`, which is its default. This is actual dependency composition, not a diagram-only abstraction.
+The service is storage-agnostic: `this.documents.update` is a repository operation, not a SQLite statement. The [`createSqlitePlatform` factory](../packages/platform/src/createPlatform.js#L39-L67) constructs database adapters and injects them into `DocumentService`. The [Node startup](../apps/backends/node/src/index.js#L8-L28) selects `data/platform.sqlite` when `DZONE_STORAGE_MODE=shared`, which is its default. This is actual dependency composition, not a diagram-only abstraction.
 
 ### Spring Boot: identical HTTP operation, language-local implementation
 
@@ -105,7 +105,7 @@ The sharing mechanism is **one same-machine SQLite metadata file**, not a common
 
 ### Verify the integration with a real multi-process test
 
-Rather than merely compare class names, [`tests/sharedSqliteModes.test.js`](../tests/sharedSqliteModes.test.js#L143-L192) starts separate runtime processes against a temporary shared SQLite file. In its four-runtime configuration (`DZONE_INTEROP_ALL=1`), it creates through Node, updates through Spring, reads through ASP.NET Core, queues through Python, checks the job from Node and verifies deletion via Python. It asserts the same document ID, `review` status and updated title/tags across boundaries.
+Rather than merely compare class names, [`tests/sharedSqliteModes.test.js`](../tests/sharedSqliteModes.test.js#L143-L188) starts separate runtime processes against a temporary shared SQLite file. In its four-runtime configuration (`DZONE_INTEROP_ALL=1`), it creates through Node, updates through Spring, reads through ASP.NET Core, queues through Python, checks the job from Node and verifies deletion via Python. It asserts the same document ID, `review` status and updated title/tags across boundaries.
 
 This is stronger than observing that four `/health` endpoints respond. Its ordinary default configuration checks Node and Python; the four-runtime path depends on the explicit flag and installed tools. An environment-specific pass requires an **actual recorded CI or VM result**.
 
