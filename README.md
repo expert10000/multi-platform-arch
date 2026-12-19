@@ -196,6 +196,7 @@ for exact code locations, qualification commands and limitations.
 
 This repository includes a source-controlled [Paper 5 manuscript](docs/paper5-paper.md) explaining how the shared platform is implemented, a [public source-code viewer](docs/source-viewer/index.html) with a [Node-versus-Spring comparison](docs/source-viewer/compare.html) and a [clean Windows installation guide](docs/paper5-clean-windows-install.md) with curated line-numbered excerpts, and a [publication landing page](docs/index.html).
 
+- [Paper 5 final DZone article (HTML)](docs/paper5-dzone.html) · [DZone HTML editor body](docs/paper5-dzone-body.html) · [publication Markdown](docs/paper5-dzone.md)
 - [Paper 5 working manuscript PDF (18 December 2026)](docs/pdfs/Paper5-Repository-Manuscript-2026-12-18.pdf)
 - [Native Windows and Docker evidence PDF](docs/pdfs/Paper5_Native_vs_Docker_Figures_Revised_2026-12-10.pdf)
 
@@ -420,3 +421,4 @@ Repository Abstractions + Worker Protocols
 ```
 
 The default local implementation persists document metadata in shared SQLite. In-memory repositories remain available for isolated tests. Other database technologies require explicit repository adapters and contract tests.
+

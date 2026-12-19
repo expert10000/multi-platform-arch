@@ -1,0 +1,289 @@
+<h1 id="building-a-runtime-independent-enterprise-platform">Building a Runtime-Independent Enterprise Platform</h1>
+<p><em>From architecture to working code, with an interactive Explorer, Guided Setup, and a reproducible document workflow</em></p>
+<h2 id="the-question-what-is-truly-shared">The question: what is truly shared?</h2>
+<p>Four backends implement the same document-management application through a common HTTP API. The supported runtimes are Node.js, Spring Boot, ASP.NET Core, and Python. Web, Electron, and the portable Windows builds of Uno Desktop and .NET MAUI can connect to a selected backend. Uno WASM is a separate Docker host profile.</p>
+<p>The shared elements are a versioned <strong>OpenAPI 3.1</strong> contract, domain behavior, document lifecycle vocabulary, common test cases, and—under the default same-machine configuration—one <strong>SQLite metadata file</strong>. Node directly reuses the JavaScript <code>DocumentService</code>; Java, C#, and Python implement compatible services in their own languages.</p>
+<p><img src="https://raw.githubusercontent.com/expert10000/multi-platform-arch/main/docs/figures/dzone/figure-1a-shared-platform.png" alt="Four application hosts use one OpenAPI 3.1 contract to connect to one of four compatible backend implementations and shared local SQLite metadata." width="800" style="display:block;width:100%;max-width:800px;height:auto;"></p>
+<p class="figure-caption"><strong>Figure 1a.</strong> One logical shared platform with four interchangeable backend runtimes. In the interactive Explorer, host and backend boxes open Guided Setup.</p>
+<p><img src="https://raw.githubusercontent.com/expert10000/multi-platform-arch/main/docs/figures/dzone/figure-1b-platform-components.png" alt="JavaScript and C# clients, shared specification, application services, domain semantics, worker protocol, repository adapters, persistent metadata and verification." width="800" style="display:block;width:100%;max-width:800px;height:auto;"></p>
+<p class="figure-caption"><strong>Figure 1b.</strong> Publication view of the component diagram in Central Admin. The diagram follows the JavaScript and C# clients through the OpenAPI specification, application services, runtime-specific repositories, and local SQLite metadata.</p>
+<p>In <strong>Central Admin → Architecture Explorer</strong>, clicking <strong>Shared Platform</strong> on the route diagram opens the component diagram on the right. Each component opens a source excerpt and a link to its repository file. The <strong>Table</strong> view shows the layer, implementation, and purpose of each component and retains the selected excerpt when switching views. The <a href="https://github.com/expert10000/multi-platform-arch/blob/main/apps/hosts/admin/public/sharedPlatformExplorer.js">explorer implementation</a> and its <a href="https://github.com/expert10000/multi-platform-arch/blob/main/apps/hosts/admin/public/sharedPlatformExamples.js">source excerpt catalog</a> define the interactive view. The C# excerpt is from the reusable client for Uno and the Docker MAUI probe. The standalone portable Windows MAUI host has its own HTTP client code.</p>
+<h2 id="follow-a-real-request-through-the-platform">Follow a real request through the platform</h2>
+<p>Follow <strong>one document update</strong> to see how those conceptual layers work in the implementation. The source files are public and each code segment can be inspected in the <a href="https://github.com/expert10000/multi-platform-arch/blob/main/docs/paper5-code-walkthrough.md">full implementation walkthrough</a> or the <a href="https://github.com/expert10000/multi-platform-arch/blob/main/docs/source-viewer/compare.html">side-by-side Node/Spring viewer</a>.</p>
+<p><img src="https://raw.githubusercontent.com/expert10000/multi-platform-arch/main/docs/figures/dzone/figure-2-document-update.png" alt="One PUT document request reaches separate Node.js and Spring Boot services through the shared contract; both persist metadata in the same local SQLite file." width="800" style="display:block;width:100%;max-width:800px;height:auto;"></p>
+<p class="figure-caption"><strong>Figure 2.</strong> One versioned HTTP operation, two language-specific service implementations, and a shared local metadata file. This is a source-backed architecture figure, not a measured runtime trace.</p>
+<h3 id="the-external-contract-is-the-stable-boundary">The external contract is the stable boundary</h3>
+<p>The public <a href="https://github.com/expert10000/multi-platform-arch/blob/main/contracts/openapi.yaml">OpenAPI 3.1 contract</a> defines <code>PUT /documents/{id}</code>; the <a href="https://github.com/expert10000/multi-platform-arch/blob/main/apps/hosts/shared/public/apiClient.js#L103-L108">shared API client</a> builds an equivalent request regardless of the runtime:</p>
+<pre class="javascript"><code>updateDocument(id, input) {
+  return request(baseUrl, `/documents/${encodeId(id)}`, {
+    method: "PUT",
+    body: input
+  });
+},</code></pre>
+<p>The client only needs the selected base URL. A Web host points to the chosen document API; the separately managed installation/launch endpoints are not part of this business contract.</p>
+<h3 id="nodejs-compose-a-reusable-service-then-delegate-storage">Node.js: compose a reusable service, then delegate storage</h3>
+<p>The <a href="https://github.com/expert10000/multi-platform-arch/blob/main/packages/platform/src/services/documentService.js#L75-L94">Node service</a> loads an existing document, validates its status, builds a new value with the same identity and writes through a repository:</p>
+<pre class="javascript"><code>async updateDocument(id, input) {
+  const existing = await this.getDocument(id);
+  const nextStatus = input.status ?? existing.status;
+  validateDocumentStatus(nextStatus);
+
+  const updatedAt = nextTimestampAfter(existing.updatedAt);
+  const updated = {
+    ...existing,
+    title:
+      input.title === undefined
+        ? existing.title
+        : requireText(input.title, "Document title"),
+    status: nextStatus,
+    tags: input.tags === undefined ? existing.tags : normalizeTags(input.tags),
+    updatedAt
+  };
+
+  return this.documents.update(updated);
+}</code></pre>
+<p>The service is storage-agnostic: <code>this.documents.update</code> is a repository operation, not a SQLite statement. The <a href="https://github.com/expert10000/multi-platform-arch/blob/main/packages/platform/src/createPlatform.js#L39-L69"><code>createSqlitePlatform</code> factory</a> constructs database adapters and injects them into <code>DocumentService</code>. The <a href="https://github.com/expert10000/multi-platform-arch/blob/main/apps/backends/node/src/index.js#L8-L28">Node startup</a> selects <code>data/platform.sqlite</code> when <code>DZONE_STORAGE_MODE=shared</code>, which is its default. This is actual dependency composition, not a diagram-only abstraction.</p>
+<h3 id="spring-boot-identical-http-operation-language-local-implementation">Spring Boot: identical HTTP operation, language-local implementation</h3>
+<p>Spring's <a href="https://github.com/expert10000/multi-platform-arch/blob/main/apps/backends/spring/src/main/java/com/dzone/platform/PlatformController.java#L81-L84">HTTP controller</a> delegates to its own Java service:</p>
+<pre class="java"><code>@PutMapping("/documents/{id}")
+Document updateDocument(@PathVariable String id, @RequestBody UpdateDocumentInput input) {
+  return service.updateDocument(id, input);
+}</code></pre>
+<p>The Java <a href="https://github.com/expert10000/multi-platform-arch/blob/main/apps/backends/spring/src/main/java/com/dzone/platform/DocumentService.java#L75-L88"><code>DocumentService.updateDocument</code></a> retrieves the current document, validates the requested status, preserves the ID and saves the updated record through <code>PlatformRepository</code>. Its final operation is:</p>
+<pre class="java"><code>return repository.saveDocument(updated);</code></pre>
+<p>This is not reuse of the Node JavaScript binary. Spring has a language-local service and storage adapter. Both services preserve identity and implement the same tested contract, but there are internal differences: Node calculates a timestamp strictly after the prior timestamp while Spring uses <code>Instant.now()</code>. Therefore the defensible claim is <strong>behavioral parity for the verified API scenario</strong>, not identical internals.</p>
+<h3 id="the-repository-is-where-the-data-becomes-shared">The repository is where the data becomes shared</h3>
+<p>In shared mode, <a href="https://github.com/expert10000/multi-platform-arch/blob/main/apps/backends/spring/src/main/java/com/dzone/platform/SqlitePlatformRepository.java#L24-L49">Spring's <code>SqlitePlatformRepository</code></a> is selected by <code>dzone.storage.mode</code> and writes the same local <code>platform.sqlite</code> schema. Its <a href="https://github.com/expert10000/multi-platform-arch/blob/main/apps/backends/spring/src/main/java/com/dzone/platform/SqlitePlatformRepository.java#L156-L169"><code>saveDocument</code></a> uses <code>INSERT ... ON CONFLICT(id) DO UPDATE</code>. The other languages use their own adapters:</p>
+<table aria-label="Runtime-specific document services and SQLite repository adapters." id="table-1">
+<thead>
+<tr class="header">
+<th scope="col">Runtime</th>
+<th scope="col">Business implementation</th>
+<th scope="col">SQLite adapter</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Node.js</td>
+<td><a href="https://github.com/expert10000/multi-platform-arch/blob/main/packages/platform/src/services/documentService.js"><code>DocumentService.js</code></a></td>
+<td><a href="https://github.com/expert10000/multi-platform-arch/blob/main/packages/platform/src/repositories/sqliteRepositories.js"><code>sqliteRepositories.js</code></a></td>
+</tr>
+<tr class="even">
+<td>Spring Boot</td>
+<td><a href="https://github.com/expert10000/multi-platform-arch/blob/main/apps/backends/spring/src/main/java/com/dzone/platform/DocumentService.java"><code>DocumentService.java</code></a></td>
+<td><a href="https://github.com/expert10000/multi-platform-arch/blob/main/apps/backends/spring/src/main/java/com/dzone/platform/SqlitePlatformRepository.java"><code>SqlitePlatformRepository.java</code></a></td>
+</tr>
+<tr class="odd">
+<td>ASP.NET Core</td>
+<td><a href="https://github.com/expert10000/multi-platform-arch/blob/main/apps/backends/aspnet-core/DocumentService.cs"><code>DocumentService.cs</code></a></td>
+<td><a href="https://github.com/expert10000/multi-platform-arch/blob/main/apps/backends/aspnet-core/SqlitePlatformRepository.cs"><code>SqlitePlatformRepository.cs</code></a></td>
+</tr>
+<tr class="even">
+<td>Python</td>
+<td><a href="https://github.com/expert10000/multi-platform-arch/blob/main/apps/backends/python/document_service.py"><code>document_service.py</code></a></td>
+<td><a href="https://github.com/expert10000/multi-platform-arch/blob/main/apps/backends/python/sqlite_repository.py"><code>sqlite_repository.py</code></a></td>
+</tr>
+</tbody>
+</table>
+<p class="table-caption"><strong>Table 1.</strong> Runtime-specific document services and SQLite repository adapters.</p>
+<p>The sharing mechanism is <strong>one same-machine SQLite metadata file</strong>, not a common in-process service or distributed database. The applications need to resolve the same physical path. File payloads are not necessarily shared; shared-mode processing workers remain paused pending safe cross-process job claims.</p>
+<h3 id="verify-the-integration-with-a-real-multi-process-test">Verify the integration with a real multi-process test</h3>
+<p>Rather than merely compare class names, <a href="https://github.com/expert10000/multi-platform-arch/blob/main/tests/sharedSqliteModes.test.js#L143-L192"><code>tests/sharedSqliteModes.test.js</code></a> starts separate runtime processes against a temporary shared SQLite file. In its four-runtime configuration (<code>DZONE_INTEROP_ALL=1</code>), it creates through Node, updates through Spring, reads through ASP.NET Core, queues through Python, checks the job from Node and verifies deletion via Python. It asserts the same document ID, <code>review</code> status and updated title/tags across boundaries.</p>
+<p>This is stronger than observing that four <code>/health</code> endpoints respond. Its ordinary default configuration checks Node and Python; the four-runtime path depends on the explicit flag and installed tools. An environment-specific pass requires an <strong>actual recorded CI or VM result</strong>.</p>
+<p>The local seven-stage Document Demo adds a second HTTP-client readback of the <strong>selected backend</strong>. The host label identifies Web/Electron/MAUI configuration; it does not mean the corresponding native UI performed those API operations. For that, a real host-window acceptance test is separate.</p>
+<p><strong>Implementation source guide:</strong> <a href="https://github.com/expert10000/multi-platform-arch/blob/main/docs/paper5-code-walkthrough.md">open the detailed Node/Spring walkthrough</a>, with repository boundaries, cross-runtime assertions and exact source links.</p>
+<h2 id="reproduce-the-smallest-working-example-first">Reproduce the smallest working example first</h2>
+<p>Install Git and Node.js. Then, on Windows PowerShell:</p>
+<pre class="powershell"><code>git clone https://github.com/expert10000/multi-platform-arch.git
+cd multi-platform-arch
+npm install
+npm run start:admin</code></pre>
+<p>Source links target <code>main</code>; select it with <code>git switch main</code> after cloning if needed. Open <code>http://127.0.0.1:3400/</code>. The Architecture Explorer is the principal entry point; the main Document Demo remains a separate overlay.</p>
+<p>A <strong>Spring Boot-only</strong> demonstration does not require the other backend runtimes. After one-time JDK 17+ and Maven installation, the normal development commands are:</p>
+<pre class="powershell"><code>mvn -B -f apps/backends/spring/pom.xml clean package
+mvn -f apps/backends/spring/pom.xml spring-boot:run</code></pre>
+<p>In another PowerShell terminal, verify the expected runtime:</p>
+<pre class="powershell"><code>Invoke-RestMethod http://127.0.0.1:3200/health</code></pre>
+<p>The expected response includes <code>ok: true</code> and <code>runtime: "spring-boot"</code>.</p>
+<p>Node is similarly minimal after <code>npm install</code>: <code>npm run start:backend:node</code>. Python uses <code>npm run start:backend:python</code>, and ASP.NET Core uses <code>npm run start:backend:aspnet</code> after installing the appropriate tools.</p>
+<p>.NET MAUI is an optional <strong>client host</strong>, not another document backend. After installing .NET SDK 10 and <code>dotnet workload install maui</code>, use the Windows project target:</p>
+<pre class="powershell"><code>dotnet build apps/hosts/maui/DzoneMauiHost/DzoneMauiHost.csproj -f net10.0-windows10.0.19041.0
+npm run start:host:maui</code></pre>
+<p>A MAUI window should be tested against a running backend and its selected API URL. A launched process alone is not proof of working document UI.</p>
+<h2 id="explorer--selected-route--demo">Explorer → selected route → demo</h2>
+<p><img src="https://raw.githubusercontent.com/expert10000/multi-platform-arch/main/docs/figures/dzone/figure-3a-deployment-selector.png" alt="Central Admin deployment selector with Native Windows, Uno Desktop, Node.js and shared SQLite selected." width="800" style="display:block;width:100%;max-width:800px;height:auto;"></p>
+<p class="figure-caption"><strong>Figure 3a.</strong> Publication redraw of Central Admin’s left Compact panel: Native Windows, Uno Desktop, Node.js, and shared SQLite selected.</p>
+<p>The four Native Windows hosts shown in the dashboard are Web, Electron, .NET MAUI, and Uno Desktop. Uno runs from the installed Windows package and uses the selected native backend. Each panel has its own <strong>Compact</strong> toggle. The deployment panel retains the route controls, and the runtime panel retains backend health, host connection status, and actions.</p>
+<p>A reader selects <strong>Host: Web</strong> and <strong>Backend: Spring Boot</strong> directly on the diagram. A compact Guided Setup overlay then shows only those choices, observed readiness, the one missing installation/launch action, and <strong>Run Document Demo</strong>. Installations and launches require individual approval. Setup logs report requested actions and observed status; they are not fabricated success records.</p>
+<p><img src="https://raw.githubusercontent.com/expert10000/multi-platform-arch/main/docs/figures/dzone/figure-3b-runtime-observations.png" alt="Central Admin runtime panel with observed Node.js HTTP connection, Uno Desktop process and connection, other inactive backends and session logs." width="800" style="display:block;width:100%;max-width:800px;height:auto;"></p>
+<p class="figure-caption"><strong>Figure 3b.</strong> Publication redraw of Central Admin’s right Compact panel: observed Uno Desktop process and connection to Node.js on port 3400, experiment shortcuts, and logs.</p>
+<p>The <a href="https://github.com/expert10000/multi-platform-arch/blob/main/apps/hosts/admin/public/guidedDocumentDemo.js">document runner</a> uses a fixed local backend allowlist and <strong>two independent HTTP client instances</strong> for the selected backend. Its seven stages are:</p>
+<p><strong>OK → Prepare → Update → Read → Queue job → Verify → Cleanup/Retain.</strong></p>
+<p>The three document modes have different persistence semantics: <strong>Reuse/overwrite</strong> updates the same dedicated fixture, <strong>Create new</strong> keeps a separate document, and <strong>Temporary</strong> deletes the new fixture and verifies its absence. The result view should display the document title, document/workspace IDs, stored status, readback outcome, accepted processing-job ID and cleanup status.</p>
+<p>A successful run establishes the selected backend's <strong>HTTP contract behavior</strong> and second-client readback. It does <strong>not</strong> by itself prove a Web/Electron/MAUI UI click or completion of an <code>extract-text</code> worker.</p>
+<h2 id="cross-runtime-comparison">Cross-runtime comparison</h2>
+<p>The advanced Runtime Experiment Lab can run the shared-database scenario with all four services present. In that case the user can observe a document created by Node, updated by Spring, read by ASP.NET Core, and a job accepted through Python, followed by verification and cleanup. All processes must be using the same intended SQLite path; otherwise the experiment should fail rather than claim sharing.</p>
+<h2 id="native-spring-to-node-execution-evidence">Native Spring-to-Node execution evidence</h2>
+<p>The repository distinguishes two complementary experiments. The <strong>Guided Document Demo</strong> exercises the selected backend's HTTP operations with two independent API clients. A separate <a href="https://github.com/expert10000/multi-platform-arch/blob/main/docs/paper5-native-evidence.md">Spring-to-Node evidence capture</a> verifies that a document created and updated in Spring can be read through Node when both backends use the same local <code>platform.sqlite</code> file.</p>
+<p>The capture script is a real executable test, not a visual simulation. It checks both runtime identities, creates a uniquely named fixture, updates a draft to <code>review</code>, confirms the status from Node, queues a job, verifies job visibility and deletes the temporary document. It records individual results and timings to JSON. It requires two running processes and explicit <code>--execute</code> approval:</p>
+<pre class="powershell"><code>npm run evidence:paper5 -- --execute --output data/runtime/paper5-spring-node-evidence.json</code></pre>
+<p>The existing full Windows/Linux four-runtime CI checks passed for the implementation milestone. A clean Windows VM run of the native-process evidence procedure and a MAUI-host readback against a native Windows backend remain open. The portable Windows MAUI route in CA-19 uses a Docker-hosted Spring Boot backend.</p>
+<h3 id="actual-windows-and-linux-execution-evidence">Actual Windows and Linux execution evidence</h3>
+<p>The <a href="https://github.com/expert10000/multi-platform-arch/actions/runs/48066573514">dedicated Spring-to-Node CI run of 8 December 2026</a> passed on both Windows 2025 and Ubuntu runners. With separate processes using a temporary shared SQLite file, <strong>all 11 recorded steps</strong> passed: Spring created and updated the document; Node independently read the draft, updated record and queued job; Spring deleted the document and Node verified its absence. The run uploaded platform-specific JSON evidence artifacts. See the <a href="https://github.com/expert10000/multi-platform-arch/blob/main/docs/paper5-native-evidence.md#recorded-ci-execution--8-december-2026">runbook and evidence provenance</a>.</p>
+<p>This result establishes the actual <strong>native-process API and same-file persistence integration in CI</strong>. It does not prove installation from a pristine Windows image, execution inside the Web/Electron/MAUI UI, or completion of the queued extract-text job.</p>
+<h3 id="web--spring-boot--captured-local-document-demo-8-december-2026">Web + Spring Boot — captured local Document Demo (8 December 2026)</h3>
+<p>A local Windows screenshot records the <strong>Web Host → OpenAPI 3.1 → Spring Boot (<code>http://127.0.0.1:3200</code>) → Shared SQLite</strong> route. The user-selected <strong>Reuse / overwrite</strong> mode completed its six API checks, with <strong>7/7 stages resolved</strong> (the last stage retained the document rather than deleting it). The UI displayed <strong>540 ms</strong> for the measured guided workflow, the document title <em>Project Plan - Updated</em>, stored status <code>review</code>, and a second-client API readback confirmation. An <code>extract-text</code> processing job was <strong>accepted and queued</strong>, not shown as completed.</p>
+<p>This screenshot is direct <strong>local demo UI evidence</strong>, not a controlled benchmark and not a native Web-browser click-through of the whole lifecycle: the HTTP calls were run by the demo console. It also must not be conflated with the separate <strong>Spring → Node cross-runtime test</strong>, which directly verified sharing between two runtime implementations.</p>
+<p>The result view can summarize the selected backend, seven-stage route, status, result and abbreviated human-facing identifiers; the exact generated document and job IDs belong in expandable technical evidence or the JSON report.</p>
+<h2 id="docker-compose-deployment-changes-document-behavior-remains">Docker Compose: deployment changes, document behavior remains</h2>
+<p>The native Windows and Linux integration tests establish cross-runtime HTTP behavior from separately launched processes. To test a <strong>different deployment mechanism</strong>, we built two containers from the same repository: Node.js and Spring Boot, each retaining its own language-local <code>DocumentService</code> and SQLite adapter. The experiment shares <strong>one Docker named volume</strong> at <code>/data/platform.sqlite</code>, with both backends running as non-root UID 1000. Their API ports are published only on the Docker host's loopback interface.</p>
+<p><img src="https://raw.githubusercontent.com/expert10000/multi-platform-arch/main/docs/figures/dzone/figure-4-docker-deployment.png" alt="Separate Node.js and Spring Boot containers use the same OpenAPI operations and one Docker named volume, with ports published only on host loopback." width="800" style="display:block;width:100%;max-width:800px;height:auto;"></p>
+<p class="figure-caption"><strong>Figure 4.</strong> Same OpenAPI operations, separate Node and Spring images, shared metadata on one local Docker engine. This architecture is not a distributed/cluster SQLite deployment.</p>
+<p>The reproducible implementation consists of <a href="https://github.com/expert10000/multi-platform-arch/blob/main/deploy/docker/compose.yaml">the Compose file</a>, <a href="https://github.com/expert10000/multi-platform-arch/blob/main/deploy/docker/node.Dockerfile">Node Dockerfile</a>, <a href="https://github.com/expert10000/multi-platform-arch/blob/main/deploy/docker/spring.Dockerfile">Spring Dockerfile</a>, <a href="https://github.com/expert10000/multi-platform-arch/blob/main/scripts/capture-paper5-compose.js">capture runner</a>, and <a href="https://github.com/expert10000/multi-platform-arch/blob/main/scripts/check-paper5-compose-restart.js">restart verification</a>. The full commands and safety constraints are documented in the <a href="https://github.com/expert10000/multi-platform-arch/blob/main/docs/paper5-docker-experiment.md">Docker experiment guide</a>.</p>
+<h3 id="observed-container-result-8-december-2026">Observed container result: 8 December 2026</h3>
+<p>The <a href="https://github.com/expert10000/multi-platform-arch/actions/runs/48135031665">Docker experiment CI run</a> built both images, started both actual services and completed the <strong>10-step</strong> cross-container scenario. Spring created and updated a document, while Node independently read the draft, updated record and queued job; Spring deleted the document and Node verified its absence. Both runtimes then restarted, and each read the retained test workspace from the same SQLite volume. The test also verified that Node's privileged installer-session endpoint was rejected over the Docker bridge. The run uploaded a JSON report, <code>paper5-docker-evidence</code> (artifact ID <code>16201187386</code>).</p>
+<p>The result is a <strong>successful GitHub-hosted Ubuntu Docker Compose experiment</strong>. It is not proof of Docker Desktop installation on an unprepared Windows VM, nor of native Web/Electron/MAUI UI interaction. The job was accepted and queued, not processed to completion. Published operation durations must not be used as a like-for-like latency benchmark against a different Windows computer without controlled, repeated measurements.</p>
+<h3 id="local-windows-qualification--9-december-2026">Local Windows qualification — 9 December 2026</h3>
+<p>On the user's Windows workstation (<code>D:\\multi-platform-arch-latest</code>), the native Spring Boot + Node.js test completed <strong>11/11 recorded steps</strong> with shared SQLite and verified document cleanup. The separate Docker Desktop Compose run completed <strong>10/10 recorded steps</strong>, including Spring creation/update, Node readback, accepted queued job and deletion. Following <code>docker compose -f deploy/docker/compose.yaml restart node spring</code>, the restart checker reported:</p>
+<pre class="text"><code>PASS · Node · workspace persists after container restart
+PASS · Spring · workspace persists after container restart
+PASS · Node installer API restricted from Docker bridge</code></pre>
+<p>These are user-provided <strong>local console observations</strong>, distinct from GitHub CI evidence. The exact full JSON report files remain on that Windows workstation (<code>data/runtime/paper5-spring-node-evidence.json</code> and <code>data/runtime/paper5-docker-evidence.json</code>); they have not yet been committed or independently reviewed here.</p>
+<table aria-label="Observed native Windows and Docker Desktop operation durations (milliseconds; one run per environment, not a controlled benchmark)." id="table-2">
+<thead>
+<tr class="header">
+<th scope="col">Operation</th>
+<th style="text-align: right;" scope="col">Native Windows (ms)</th>
+<th style="text-align: right;" scope="col">Docker Desktop (ms)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Verify backend identities</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">227</td>
+</tr>
+<tr class="even">
+<td>Confirm Node shared storage mode</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">Not queried (Docker admin restriction)</td>
+</tr>
+<tr class="odd">
+<td>Create isolated test workspace</td>
+<td style="text-align: right;">96</td>
+<td style="text-align: right;">64</td>
+</tr>
+<tr class="even">
+<td>Create draft document</td>
+<td style="text-align: right;">40</td>
+<td style="text-align: right;">106</td>
+</tr>
+<tr class="odd">
+<td>Read Spring draft through Node</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">5</td>
+</tr>
+<tr class="even">
+<td>Update document status and title</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">24</td>
+</tr>
+<tr class="odd">
+<td>Independently verify updated document</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">9</td>
+</tr>
+<tr class="even">
+<td>Queue processing job</td>
+<td style="text-align: right;">30</td>
+<td style="text-align: right;">22</td>
+</tr>
+<tr class="odd">
+<td>Inspect job from another runtime</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">5</td>
+</tr>
+<tr class="even">
+<td>Delete test document</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">22</td>
+</tr>
+<tr class="odd">
+<td>Verify deletion through Node</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">16</td>
+</tr>
+<tr class="even">
+<td><strong>Sum of listed operation durations</strong></td>
+<td style="text-align: right;"><strong>312</strong></td>
+<td style="text-align: right;"><strong>500</strong></td>
+</tr>
+</tbody>
+</table>
+<p class="table-caption"><strong>Table 2.</strong> Observed native Windows and Docker Desktop operation durations (milliseconds; one run per environment, not a controlled benchmark).</p>
+<p>The ten common operations sum to <strong>310 ms native</strong> and <strong>500 ms Docker</strong>. These are <em>one observed run per environment</em>, are sensitive to first-request startup effects and machine conditions, and are <strong>not a controlled comparative benchmark</strong>. These values do not establish a Docker performance penalty. The application job remained <em>accepted/queued</em>, not proven processed.</p>
+<p><strong>Reproducibility limits:</strong> the exact Docker/Desktop versions, Git SHA, raw report JSON, and build/start logs still need to be recorded or preserved with the local observations. A native MAUI click-through remains outside this API-only test's scope.</p>
+<h2 id="four-runtime-docker-and-portable-host-verification">Four-runtime Docker and portable-host verification</h2>
+<p>On 15 December 2026, the local Windows checkout at <a href="https://github.com/expert10000/multi-platform-arch/commit/0ef55f2e294d8b6879c1bb828f0f387690d53df7"><code>0ef55f2</code></a> ran the four Docker backends against the same checkout-local SQLite store. The <a href="https://github.com/expert10000/multi-platform-arch/blob/main/deploy/docker/checkout.compose.yaml">checkout Compose override</a> bind-mounts <code>data/docker</code> at <code>/data</code>, with metadata in <code>/data/platform.sqlite</code>. This is a separate configuration from the earlier Node and Spring named-volume experiment in Figure 4.</p>
+<h3 id="ca-18-docker-cross-runtime-readback">CA-18. Docker cross-runtime readback</h3>
+<p>In <strong>Experiment Lab → Cross-runtime readback</strong>, the <strong>Docker Desktop</strong> environment queried Node.js, Spring Boot, ASP.NET Core, and Python. All <strong>4 of 4</strong> endpoints passed the health and runtime identity checks and returned the same document ID, workspace ID, title, status, and tags for <em>Spring verification file</em>. The document was in <code>draft</code> status with an empty tag list. Central Admin exported the result as Docker-specific JSON. The <a href="https://github.com/expert10000/multi-platform-arch/blob/main/apps/hosts/admin/public/crossRuntimeReadback.js">readback implementation</a> uses read-only requests and fixed endpoints for each environment. Its <a href="https://github.com/expert10000/multi-platform-arch/blob/main/tests/crossRuntimeReadback.test.js">focused tests</a> passed <strong>8 of 8</strong>.</p>
+<h3 id="ca-19-cross-host-interoperability">CA-19. Cross-host interoperability</h3>
+<p>Four host windows displayed the same Docker document. Each row represents one observed host-to-backend route. The matching API readback supplied the identifier and metadata checks for all routes. Uno also displayed the full document ID in its window.</p>
+<table aria-label="Observed Docker host-to-backend routes and evidence." id="table-3">
+<thead>
+<tr class="header">
+<th scope="col">Host</th>
+<th scope="col">Docker backend</th>
+<th scope="col">Port</th>
+<th scope="col">Observed in the host</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Web</td>
+<td>Node.js</td>
+<td>13400</td>
+<td>Title, draft status, and the 18-byte upload</td>
+</tr>
+<tr class="even">
+<td>Electron for Windows</td>
+<td>Python</td>
+<td>13100</td>
+<td>Selected backend URL, title, draft status, and upload</td>
+</tr>
+<tr class="odd">
+<td>Uno Desktop (portable)</td>
+<td>ASP.NET Core</td>
+<td>13300</td>
+<td>Backend identity, full document ID, title, and draft status</td>
+</tr>
+<tr class="even">
+<td>.NET MAUI (portable Windows)</td>
+<td>Spring Boot</td>
+<td>13200</td>
+<td>Backend identity, title, workspace, and draft status</td>
+</tr>
+</tbody>
+</table>
+<p class="table-caption"><strong>Table 3.</strong> Observed Docker host-to-backend routes and evidence.</p>
+<p>All <strong>4 of 4</strong> tested routes passed. The verification covered one route per host. Uno WASM and the remaining host/backend combinations were outside this run.</p>
+<h3 id="ca-20-persistence-after-a-docker-restart">CA-20. Persistence after a Docker restart</h3>
+<p>The restart check took a baseline, restarted the existing Node.js, Spring Boot, ASP.NET Core, and Python Compose containers, and waited for their health endpoints to recover. All four container start times advanced while their container IDs and the checkout data mount stayed the same. All <strong>4 of 4</strong> backends again returned the original document ID, workspace ID, title, status, and tags. The 18-byte <code>spring-smoke.txt</code> upload also retained the same SHA-256 checksum. This result covers a restart of the existing containers with the same bind mount.</p>
+<h2 id="reproduction-and-publication-evidence">Reproduction and publication evidence</h2>
+<p>For a reproducible clean Windows 11 VM qualification, preserve the baseline, prerequisite versions, exact build/start commands, Maven and .NET output, observed installer/launch logs, selected backend URL, document IDs, operation statuses, and a final cleanup result.</p>
+<p>Figures 1a and 1b establish the route choices and the source-backed component structure. Figure 2 follows a real operation across two implementations. Figure 4 shows the earlier Docker deployment, and CA-18 through CA-20 report the four-runtime readback, portable-host routes, and restart persistence.</p>
+<p>The local four-runtime verification documents the tested checkout and routes. Clean-VM deployment and MAUI readback against a native Windows backend are separate acceptance checks.</p>
+<hr>
+<h3 id="reader-resources">Reader resources</h3>
+<ul>
+<li><a href="https://github.com/expert10000/multi-platform-arch">Public repository</a></li>
+<li><a href="https://github.com/expert10000/multi-platform-arch/blob/main/docs/source-viewer/index.html">Strategic source viewer</a></li>
+<li><a href="https://github.com/expert10000/multi-platform-arch/blob/main/docs/cross-runtime-document-services.md">Full backend implementation map</a></li>
+<li><a href="https://github.com/expert10000/multi-platform-arch/blob/main/docs/paper5-clean-windows-install.md">Manual Windows installation from scratch</a></li>
+<li><a href="https://github.com/expert10000/multi-platform-arch/blob/main/docs/source-viewer/compare.html">Node and Spring code comparison</a></li>
+<li><a href="https://github.com/expert10000/multi-platform-arch/blob/main/apps/hosts/admin/public/diagrams/shared-platform-overview.svg">Source Figure 1a</a></li>
+<li><a href="https://github.com/expert10000/multi-platform-arch/blob/main/docs/figures/paper5-shared-platform-components.svg">Source Figure 1b</a></li>
+<li><a href="https://github.com/expert10000/multi-platform-arch/blob/main/docs/figures/paper5-central-admin-native-dashboard.jpg">Original Central Admin dashboard capture</a></li>
+<li><a href="https://github.com/expert10000/multi-platform-arch/blob/main/docs/images/central-admin-deployment-panel.png">Original deployment-panel capture</a></li>
+<li><a href="https://github.com/expert10000/multi-platform-arch/blob/main/docs/images/central-admin-status-panel.png">Original runtime-panel capture</a></li>
+</ul>
