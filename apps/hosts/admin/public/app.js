@@ -363,7 +363,7 @@ const centralToolTabs = document.querySelectorAll("#centralToolTabs [data-centra
 centralToolsToggle.addEventListener("click", () => {
   const expanded = centralToolsToggle.getAttribute("aria-expanded") !== "true";
   centralToolsToggle.setAttribute("aria-expanded", String(expanded));
-  centralToolsToggle.textContent = expanded ? "Hide extra tools" : "More tools";
+  centralToolsToggle.textContent = expanded ? "Hide tools" : "More tools";
   renderCentralView();
 });
 
@@ -417,11 +417,13 @@ const deploymentSelector = mountDeploymentSelector(document.querySelector("#depl
 });
 const dashboardGrid = document.querySelector("#dashboardGrid");
 const dashboardDetailsToggle = document.querySelector("#dashboardDetailsToggle");
+const dashboardDensityControls = document.querySelector("#dashboardDensityControls");
 dashboardDetailsToggle.addEventListener("click", () => {
   const expanded = dashboardGrid.hidden;
   dashboardGrid.hidden = !expanded;
+  dashboardDensityControls.hidden = !expanded;
   dashboardDetailsToggle.setAttribute("aria-expanded", String(expanded));
-  dashboardDetailsToggle.textContent = expanded ? "Hide deployment details" : "Deployment details";
+  dashboardDetailsToggle.textContent = expanded ? "Hide details" : "Deployment details";
   if (expanded) void runtimeDashboard.refresh();
 });
 

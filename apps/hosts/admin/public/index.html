@@ -32,20 +32,23 @@
             <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="runtime" hidden>Technical Details</button>
           </div>
         </nav>
-        <button type="button" class="ghost" id="centralToolsToggle" aria-controls="centralToolTabs" aria-expanded="false">More tools</button>
+        <button type="button" class="ghost dashboard-control dashboard-disclosure" id="centralToolsToggle" aria-controls="centralToolTabs" aria-expanded="false">More tools</button>
       </div>
 
       <section class="central-view active" id="centralDashboardView" data-central-view="dashboard" role="tabpanel" aria-labelledby="centralDashboardTab">
         <div class="dashboard-heading">
           <h2>Application deployment</h2>
-          <button type="button" class="ghost" id="dashboardDetailsToggle" aria-expanded="false" aria-controls="dashboardGrid">Deployment details</button>
+          <div class="dashboard-heading-actions">
+            <button type="button" class="ghost dashboard-control dashboard-disclosure" id="dashboardDetailsToggle" aria-expanded="false" aria-controls="dashboardGrid">Deployment details</button>
+            <div class="dashboard-density-controls" id="dashboardDensityControls" role="group" aria-label="Panel density" hidden>
+              <button type="button" class="ghost dashboard-control dashboard-density-toggle" aria-pressed="false" aria-controls="dashboard-deployment-column">Compact route</button>
+              <button type="button" class="ghost dashboard-control dashboard-density-toggle" aria-pressed="false" aria-controls="dashboard-status-column">Compact status</button>
+            </div>
+          </div>
         </div>
         <section class="panel deployment-selector deployment-brief" id="deploymentSelector" aria-label="Application deployment"></section>
         <section class="dashboard-grid" id="dashboardGrid" aria-label="Deployment details" hidden>
           <div class="dashboard-column" id="dashboard-deployment-column">
-            <div class="dashboard-view-options">
-              <button type="button" class="ghost dashboard-density-toggle" aria-pressed="false" aria-controls="dashboard-deployment-column" aria-label="Compact deployment panel">Compact</button>
-            </div>
             <section class="panel deployment-selector" id="deploymentRouteDetails" aria-label="Route configuration"></section>
             <section class="panel dashboard-shortcuts">
               <h3>Setup &amp; architecture</h3>
@@ -55,9 +58,6 @@
             </section>
           </div>
           <div class="dashboard-column" id="dashboard-status-column">
-            <div class="dashboard-view-options">
-              <button type="button" class="ghost dashboard-density-toggle" aria-pressed="false" aria-controls="dashboard-status-column" aria-label="Compact runtime status panel">Compact</button>
-            </div>
             <div class="panel dashboard-status-shell">
               <section id="dockerDeployment" aria-label="Selected environment runtime status"></section>
               <section class="panel dashboard-shortcuts">
