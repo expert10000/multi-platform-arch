@@ -45,6 +45,7 @@ export function mountDeploymentSelector(root, {
   onOpenContract,
   onRouteChange = () => {},
   api,
+  detailed = true,
   request = fetch,
   confirmLaunch = message => window.confirm(message),
   openWindow = () => window.open("about:blank", "_blank")
@@ -71,13 +72,34 @@ export function mountDeploymentSelector(root, {
     return id === "maui" && route.environment === "native" ? ".NET MAUI (Windows)" : name;
   }
 
-  function section(key, title, choices = CHOICES[key]) {
+  function availableChoices(key, choices = CHOICES[key]) {
+    if (key !== "host") return choices;
+    if (route.environment === "portable") return choices.filter(([id]) => PORTABLE_HOSTS.has(id));
+    if (route.environment === "native") return choices.filter(([id]) => id !== "uno-wasm");
+    return choices;
+  }
+
+  function field(key, title, choices) {
+    const label = el("label", "deployment-field", title);
+    const menu = el("select");
+    menu.id = "deployment-field-" + key;
+    menu.disabled = busy;
+    for (const [id, name] of availableChoices(key, choices)) {
+      const option = el("option", "", choiceName(key, id, name));
+      option.value = id;
+      menu.append(option);
+    }
+    menu.value = route[key];
+    menu.onchange = () => select(key, menu.value);
+    label.append(menu);
+    return label;
+  }
+
+  function section(key, title, choices) {
     const block = el("section", "deployment-layer");
     block.append(el("h3", "", title));
     const grid = el("div", "deployment-choices deployment-" + key);
-    for (const [id, name, icon] of choices) {
-      if (key === "host" && route.environment === "portable" && !PORTABLE_HOSTS.has(id)) continue;
-      if (key === "host" && route.environment === "native" && id === "uno-wasm") continue;
+    for (const [id, name] of availableChoices(key, choices)) {
       const active = route[key] === id;
       const button = el("button", "deployment-choice" + (active ? " selected" : ""));
       button.id = "deployment-" + key + "-" + id;
@@ -261,21 +283,29 @@ export function mountDeploymentSelector(root, {
     root.replaceChildren();
     root.classList.toggle("deployment-portable", portable);
     root.classList.toggle("deployment-native", route.environment === "native");
-    root.append(el("p", "eyebrow", "DZONE / SHARED PLATFORM EXPLORER"), el("h2", "", "Application deployment"),
-      section("environment", "01 / Deployment environment"), section("host", "02 / Application host"),
-      contractBand());
-    if (portable) root.append(section("backendSource", "Backend location", BACKEND_LOCATIONS));
-    root.append(section("backend", "03 / Backend runtime"), section("storage", "04 / Storage"));
-    const summary = el("div", "deployment-summary");
-    const selected = Object.keys(CHOICES).map(key => {
-      const [id, name] = CHOICES[key].find(([id]) => id === route[key]);
-      if (portable && key === "backend") return backendLocationName(route.backendSource) + " · " + name;
-      return choiceName(key, id, name);
-    });
-    summary.append(el("small", "", "Selected configuration"), el("strong", "", selected.join(" → ")));
-    root.append(summary);
+    root.classList.toggle("deployment-brief", !detailed);
     const packaged = usesWindowsPackage(route);
-    if (packaged) root.append(portablePackages());
+    if (detailed) {
+      root.append(el("h3", "deployment-detail-title", "Route configuration"),
+        section("environment", "Deployment environment"), section("host", "Application host"), contractBand());
+      if (portable) root.append(section("backendSource", "Backend location", BACKEND_LOCATIONS));
+      root.append(section("backend", "Backend runtime"), section("storage", "Storage"));
+      const summary = el("div", "deployment-summary");
+      const selected = Object.keys(CHOICES).map(key => {
+        const [id, name] = CHOICES[key].find(([id]) => id === route[key]);
+        if (portable && key === "backend") return backendLocationName(route.backendSource) + " · " + name;
+        return choiceName(key, id, name);
+      });
+      summary.append(el("small", "", "Selected configuration"), el("strong", "", selected.join(" → ")));
+      root.append(summary);
+      if (packaged) root.append(portablePackages());
+    } else {
+      const fields = el("div", "deployment-fields");
+      fields.append(field("environment", "Environment"), field("host", "Application host"));
+      if (portable) fields.append(field("backendSource", "Backend location", BACKEND_LOCATIONS));
+      fields.append(field("backend", "Backend"), field("storage", "Storage"));
+      root.append(fields);
+    }
 
     const issue = routeIssue(route);
     const launchLabel = packaged ? "Launch " + PORTABLE_HOSTS.get(route.host)
@@ -285,17 +315,21 @@ export function mountDeploymentSelector(root, {
     button.type = "button";
     button.disabled = busy || !!issue || (packaged && !canLaunchPortable());
     button.onclick = launch;
-    root.append(button);
+    const actions = el("div", "deployment-actions");
+    actions.append(button);
     let instruction = route.environment==="native" ? "Select a route, then configure missing prerequisites and launch locally." : "Select a route, then launch. Docker images must be built before first use.";
     if (packaged) {
       const state = portableStatus?.hosts?.find(item => item.key === route.host)?.state;
       if (state === "running") instruction = "Close the running app and refresh packages to launch it with another backend.";
+      else if (!detailed && checkingPackages) instruction = "Checking the Windows package…";
+      else if (!detailed && !canLaunchPortable()) instruction = "Open Deployment details to check the Windows package.";
       else if (portable && route.backendSource === "docker") instruction = "Choose a running backend from Docker deployment. Central Admin supplies its address to the app.";
       else instruction = "Start the selected backend in Setup & Runtimes, then verify its connection in the application window.";
     }
     const message = el("p", "deployment-message", issue || feedback || instruction);
     message.setAttribute("role", "status");
-    root.append(message);
+    if (detailed || packaged || issue || feedback) actions.append(message);
+    root.append(actions);
     if (launchUrl) {
       const link = el("a", "", "Open launched application");
       link.href = launchUrl;
@@ -308,5 +342,12 @@ export function mountDeploymentSelector(root, {
 
   render();
   onRouteChange({...route});
-  return { selectHost: host => select("host", host) };
+  return {
+    selectHost: host => select("host", host),
+    setDetailed(value) {
+      if (detailed === value) return;
+      detailed = value;
+      render();
+    }
+  };
 }

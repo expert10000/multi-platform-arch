@@ -23,9 +23,11 @@ npm run start:admin
 
 Open [Central Admin](http://127.0.0.1:3400/). Choose **Native Windows**,
 **Docker Desktop**, or **Portable Windows**, then select an application host,
-backend and storage mode. Use the launch action or the storage configuration
-panel to apply changes. The **Architecture Explorer** tab is separate from
-the deployment dashboard; **Experiment Lab** contains contract scenarios and
+backend and storage mode. Use the launch button to configure or open the route.
+Open **Deployment details** for the visual route map, runtime status, package
+checks, and shortcuts. Expand **Logs & evidence** to inspect session activity.
+The **Architecture Explorer** tab opens the platform diagram. **More tools** shows
+additional tabs, including **Experiment Lab** for contract scenarios and
 cross-runtime readback.
 
 | Application host | Native source launch | Docker Compose |

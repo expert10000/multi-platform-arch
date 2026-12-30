@@ -358,6 +358,15 @@ elements.viewFlowWorkspace.addEventListener("click", () => runAction(async () =>
   render();
 }));
 
+const centralToolsToggle = document.querySelector("#centralToolsToggle");
+const centralToolTabs = document.querySelectorAll("#centralToolTabs [data-central-section]");
+centralToolsToggle.addEventListener("click", () => {
+  const expanded = centralToolsToggle.getAttribute("aria-expanded") !== "true";
+  centralToolsToggle.setAttribute("aria-expanded", String(expanded));
+  centralToolsToggle.textContent = expanded ? "Hide extra tools" : "More tools";
+  renderCentralView();
+});
+
 elements.centralTabs.addEventListener("click", (event) => {
   const button = event.target.closest("[data-central-section]");
   if (!button) {
@@ -403,8 +412,21 @@ const deploymentSelector = mountDeploymentSelector(document.querySelector("#depl
   onNative: openArchitectureSetup,
   onOpenContract: () => openSharedPlatform("contract"),
   api: platformApi,
+  detailed: false,
   onRouteChange: route => runtimeDashboard.setRoute(route)
 });
+const dashboardGrid = document.querySelector("#dashboardGrid");
+const dashboardDetailsToggle = document.querySelector("#dashboardDetailsToggle");
+const dashboardDetails = dashboardGrid.querySelectorAll(".dashboard-detail-only");
+dashboardDetailsToggle.addEventListener("click", () => {
+  const expanded = dashboardGrid.classList.toggle("dashboard-expanded");
+  dashboardDetailsToggle.setAttribute("aria-expanded", String(expanded));
+  dashboardDetailsToggle.textContent = expanded ? "Hide deployment details" : "Deployment details";
+  dashboardDetails.forEach(panel => { panel.hidden = !expanded; });
+  deploymentSelector.setDetailed(expanded);
+  if (expanded) void runtimeDashboard.refresh();
+});
+
 for (const toggle of document.querySelectorAll(".dashboard-density-toggle")) {
   const panel = document.getElementById(toggle.getAttribute("aria-controls"));
   toggle.addEventListener("click", () => {
@@ -612,6 +634,11 @@ function renderCentralView() {
     const isActive = button.dataset.centralSection === state.activeCentralSection;
     button.classList.toggle("active", isActive);
     button.setAttribute("aria-selected", String(isActive));
+  }
+
+  const showTools = centralToolsToggle.getAttribute("aria-expanded") === "true";
+  for (const tab of centralToolTabs) {
+    tab.hidden = !showTools && tab.dataset.centralSection !== state.activeCentralSection;
   }
 
   for (const view of elements.centralViews) {

@@ -158,13 +158,18 @@ A MAUI window should be tested against a running backend and its selected API UR
 
 *Figure 3a. Publication redraw of Central Admin’s left Compact panel: Native Windows, Uno Desktop, Node.js, and shared SQLite selected.*
 
-The four Native Windows hosts shown in the dashboard are Web, Electron, .NET MAUI, and Uno Desktop. Uno runs from the installed Windows package and uses the selected native backend. Each panel has its own **Compact** toggle. The deployment panel retains the route controls, and the runtime panel retains backend health, host connection status, and actions.
+The four Native Windows hosts shown in the dashboard are Web, Electron, .NET MAUI, and Uno Desktop. Uno runs from the installed Windows package and uses the selected native backend. Open **Deployment details** to see both panels and their **Compact** toggles. The deployment panel retains the route controls, and the runtime panel retains backend health, host connection status, and actions.
 
 A reader selects **Host: Web** and **Backend: Spring Boot** directly on the diagram. A compact Guided Setup overlay then shows only those choices, observed readiness, the one missing installation/launch action, and **Run Document Demo**. Installations and launches require individual approval. Setup logs report requested actions and observed status; they are not fabricated success records.
 
 ![Central Admin runtime panel with observed Node.js HTTP connection, Uno Desktop process and connection, other inactive backends and session logs.](figures/dzone/figure-3b-runtime-observations.png)
 
 *Figure 3b. Publication redraw of Central Admin’s right Compact panel: observed Uno Desktop process and connection to Node.js on port 3400, experiment shortcuts, and logs.*
+
+![Native Windows deployment selector with Electron, Spring Boot and shared SQLite selected, alongside observed backend and host status.](figures/dzone/figure-3c-native-windows-dashboard.png)
+
+*Figure 3c. Central Admin on 30 December 2026. The selected route pairs Electron with Spring Boot and shared SQLite. Node.js and Spring Boot respond over HTTP, and Electron is installed with its connection still awaiting verification.*
+
 
 The [document runner](../apps/hosts/admin/public/guidedDocumentDemo.js) uses a fixed local backend allowlist and **two independent HTTP client instances** for the selected backend. Its seven stages are:
 
@@ -196,9 +201,14 @@ The [dedicated Spring-to-Node CI run of 8 December 2026](https://github.com/expe
 
 This result establishes the actual **native-process API and same-file persistence integration in CI**. It does not prove installation from a pristine Windows image, execution inside the Web/Electron/MAUI UI, or completion of the queued extract-text job.
 
-### Web + Spring Boot — captured local Document Demo (8 December 2026)
+### Web + Spring Boot — captured local Document Demo
 
-A local Windows screenshot records the **Web Host → OpenAPI 3.1 → Spring Boot (`http://127.0.0.1:3200`) → Shared SQLite** route. The user-selected **Reuse / overwrite** mode completed its six API checks, with **7/7 stages resolved** (the last stage retained the document rather than deleting it). The UI displayed **540 ms** for the measured guided workflow, the document title *Project Plan - Updated*, stored status `review`, and a second-client API readback confirmation. An `extract-text` processing job was **accepted and queued**, not shown as completed.
+![Completed Web Host and Spring Boot Document Demo showing six API checks passed and seven stages resolved, ending with Retain.](figures/dzone/figure-3d-completed-document-demo.png)
+
+*Figure 3d. Document Demo on 30 December 2026. The console ran six API checks against Spring Boot and retained the reused document in the seventh stage.*
+
+
+A local Windows screenshot records the **Web Host → OpenAPI 3.1 → Spring Boot (`http://127.0.0.1:3200`) → Shared SQLite** route. The user-selected **Reuse / overwrite** mode completed its six API checks, with **7/7 stages resolved** (the last stage retained the document rather than deleting it). The UI displayed **77 ms** for the measured guided workflow, the document title *Project Plan - Updated*, stored status `review`, and a second-client API readback confirmation. An `extract-text` processing job was **accepted and queued**, not shown as completed.
 
 This screenshot is direct **local demo UI evidence**, not a controlled benchmark and not a native Web-browser click-through of the whole lifecycle: the HTTP calls were run by the demo console. It also must not be conflated with the separate **Spring → Node cross-runtime test**, which directly verified sharing between two runtime implementations.
 

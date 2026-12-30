@@ -3,8 +3,34 @@
 .dashboard-topbar h1,.dashboard-topbar .eyebrow{color:#fff}
 .dashboard-topbar h1{font-size:24px;margin:2px 0}
 .dashboard-topbar .eyebrow{font-size:11px;letter-spacing:.08em}
+.central-navigation { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.central-navigation .central-tabs { width: auto; flex-wrap: wrap; }
+.central-tool-tabs { display: contents; }
+.central-tool-tabs .central-tab[hidden] { display: none; }
+@media (max-width: 720px) {
+  .dashboard-topbar.dashboard-topbar { gap: 8px; }
+  .dashboard-topbar .topbar-status { gap: 5px; }
+  .dashboard-topbar .runtime { min-width: 0; padding: 5px 8px; }
+  .central-navigation .central-tab { min-width: 0; min-height: 36px; padding: 7px 9px; }
+}
 .dashboard-grid{display:grid;grid-template-columns:minmax(0,1.04fr) minmax(0,1fr);gap:14px;align-items:start;margin-bottom:18px}
 .dashboard-column{display:grid;gap:12px;min-width:0}
+#centralDashboardView { gap: 12px; }
+.dashboard-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.dashboard-heading h2 { font-size: 23px; color: #162b42; }
+.dashboard-grid:not(.dashboard-expanded) { grid-template-columns: minmax(0, 1fr); }
+.dashboard-grid .dashboard-detail-only[hidden] { display: none; }
+.deployment-detail-title { color: #162b42; }
+.deployment-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 10px 14px; }
+.deployment-field { display: grid; align-content: start; gap: 5px; font-size: 13px; font-weight: 700; }
+.deployment-field select { min-width: 0; width: 100%; }
+.deployment-actions { display: grid; gap: 8px; }
+.dashboard-grid .deployment-brief { padding: 14px 16px; gap: 14px; }
+.dashboard-grid .deployment-brief .deployment-launch { width: auto; }
+.dashboard-evidence-disclosure { padding: 8px; }
+.dashboard-evidence-disclosure > summary { cursor: pointer; font-size: 14px; font-weight: 700; }
+.dashboard-evidence-disclosure #dashboardEvidence { margin-top: 6px; }
+.dashboard-evidence-disclosure #dashboardEvidence > h3 { display: none; }
 .dashboard-view-options{display:flex;justify-content:flex-end}
 .dashboard-density-toggle[aria-pressed="true"]{border-color:#16836b;background:#eaf5ef;color:#075363}
 .dashboard-grid .deployment-native .deployment-host{grid-template-columns:repeat(4,minmax(0,1fr))}

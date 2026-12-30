@@ -20,31 +20,40 @@
     </header>
 
     <main class="central-shell">
-      <nav class="central-tabs" id="centralTabs" role="tablist" aria-label="Central admin sections">
-        <button class="central-tab active" id="centralDashboardTab" type="button" role="tab" aria-controls="centralDashboardView" aria-selected="true" data-central-section="dashboard">Central Admin</button>
-        <button class="central-tab" id="centralPlatformTab" type="button" role="tab" aria-controls="centralPlatformView" aria-selected="false" data-central-section="platform">Architecture Explorer</button>
-        <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="setup">Setup &amp; Runtimes</button>
-        <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="flow">Document Flow</button>
-        <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="workspaces">Workspace Data</button>
-        <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="experiment">Experiment Lab</button>
-        <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="runtime">Technical Details</button>
-      </nav>
+      <div class="central-navigation">
+        <nav class="central-tabs" id="centralTabs" role="tablist" aria-label="Central admin sections">
+          <button class="central-tab active" id="centralDashboardTab" type="button" role="tab" aria-controls="centralDashboardView" aria-selected="true" data-central-section="dashboard">Central Admin</button>
+          <button class="central-tab" id="centralPlatformTab" type="button" role="tab" aria-controls="centralPlatformView" aria-selected="false" data-central-section="platform">Architecture Explorer</button>
+          <div class="central-tool-tabs" id="centralToolTabs" role="presentation">
+            <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="setup" hidden>Setup &amp; Runtimes</button>
+            <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="flow" hidden>Document Flow</button>
+            <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="workspaces" hidden>Workspace Data</button>
+            <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="experiment" hidden>Experiment Lab</button>
+            <button class="central-tab" type="button" role="tab" aria-selected="false" data-central-section="runtime" hidden>Technical Details</button>
+          </div>
+        </nav>
+        <button type="button" class="ghost" id="centralToolsToggle" aria-controls="centralToolTabs" aria-expanded="false">More tools</button>
+      </div>
 
       <section class="central-view active" id="centralDashboardView" data-central-view="dashboard" role="tabpanel" aria-labelledby="centralDashboardTab">
-        <div class="dashboard-grid">
+        <div class="dashboard-heading">
+          <h2>Application deployment</h2>
+          <button type="button" class="ghost" id="dashboardDetailsToggle" aria-expanded="false" aria-controls="deploymentSelector dashboard-status-column">Deployment details</button>
+        </div>
+        <div class="dashboard-grid" id="dashboardGrid">
           <div class="dashboard-column" id="dashboard-deployment-column">
-            <div class="dashboard-view-options">
+            <div class="dashboard-view-options dashboard-detail-only" hidden>
               <button type="button" class="ghost dashboard-density-toggle" aria-pressed="false" aria-controls="dashboard-deployment-column" aria-label="Compact deployment panel">Compact</button>
             </div>
             <section class="panel deployment-selector" id="deploymentSelector" aria-label="Application deployment"></section>
-            <section class="panel dashboard-shortcuts">
+            <section class="panel dashboard-shortcuts dashboard-detail-only" hidden>
               <h3>Setup &amp; architecture</h3>
               <button class="ghost" data-dashboard-nav="setup">Setup &amp; Runtimes →</button>
               <button class="ghost" data-dashboard-nav="platform">Explore shared platform →</button>
               <button class="ghost" data-dashboard-nav="runtime">Technical Details →</button>
             </section>
           </div>
-          <div class="dashboard-column" id="dashboard-status-column">
+          <div class="dashboard-column dashboard-detail-only" id="dashboard-status-column" hidden>
             <div class="dashboard-view-options">
               <button type="button" class="ghost dashboard-density-toggle" aria-pressed="false" aria-controls="dashboard-status-column" aria-label="Compact runtime status panel">Compact</button>
             </div>
@@ -57,7 +66,10 @@
                 <button class="ghost" id="openCrossRuntimeReadback">Cross-runtime readback →</button>
                 <button class="ghost" data-dashboard-nav="flow">Document Flow →</button>
               </section>
-              <section id="dashboardEvidence" class="panel dashboard-evidence" aria-label="Logs and evidence"></section>
+              <details class="panel dashboard-evidence-disclosure">
+                <summary>Logs &amp; evidence</summary>
+                <div id="dashboardEvidence" class="dashboard-evidence"></div>
+              </details>
             </div>
           </div>
         </div>

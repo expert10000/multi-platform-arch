@@ -122,5 +122,9 @@ export function mountRuntimeDashboard(root,{api,onNative,onSelectHost,evidenceRo
  }
  const timer=window.setInterval(()=>{if(root.isConnected&&root.getClientRects().length)refresh();},4000);
  render();refresh();
- return {setRoute,refresh,dispose(){window.clearInterval(timer);controller?.dispose();}};
+ return {
+  setRoute,
+  refresh:()=>route.environment==="docker"?controller?.refresh():refresh(),
+  dispose(){window.clearInterval(timer);controller?.dispose();}
+ };
 }
