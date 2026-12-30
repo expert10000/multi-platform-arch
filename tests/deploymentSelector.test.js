@@ -48,7 +48,7 @@ class Element {
   get text() { return [this.textContent, ...this.children.map(child => child.text)].join(" "); }
 }
 
-function mountSelector(t, api) {
+function mountSelector(t, api, options = {}) {
   const previousDocument = globalThis.document;
   globalThis.document = { createElement: () => new Element() };
   t.after(() => {
@@ -57,12 +57,28 @@ function mountSelector(t, api) {
   });
   const root = new Element();
   mountDeploymentSelector(root, {
+    ...options,
     api,
     onNative: () => assert.fail("Portable launch opened the native setup wizard."),
     confirmLaunch: () => assert.fail("Portable launch prompted for a Docker action.")
   });
   return root;
 }
+
+test("compact fields and expanded cards select the same route", t => {
+  const detailsRoot = new Element();
+  const root = mountSelector(t, {}, { detailsRoot });
+  const host = root.find("deployment-field-host");
+  host.value = "web";
+  host.onchange();
+  assert.equal(detailsRoot.find("deployment-host-web")["aria-pressed"], "true");
+
+  detailsRoot.find("deployment-backend-node").click();
+  assert.equal(root.find("deployment-field-backend").value, "node");
+  assert.equal(root.find("deployment-field-host").value, "web");
+  assert.match(detailsRoot.text, /Native Windows → Web → Node.js → Shared SQLite/);
+  assert.equal(detailsRoot.find("deployment-launch"), undefined);
+});
 
 test("Native Windows launches the installed Uno package with the selected native backend", async t => {
   const launches = [];

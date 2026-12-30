@@ -45,7 +45,7 @@ export function mountDeploymentSelector(root, {
   onOpenContract,
   onRouteChange = () => {},
   api,
-  detailed = true,
+  detailsRoot,
   request = fetch,
   confirmLaunch = message => window.confirm(message),
   openWindow = () => window.open("about:blank", "_blank")
@@ -276,36 +276,39 @@ export function mountDeploymentSelector(root, {
     band.append(technologyIcon("contract"), el("span", "", "Shared OpenAPI contract"));
     return band;
   }
+  function renderFields(portable) {
+    const fields = el("div", "deployment-fields");
+    fields.append(field("environment", "Environment"), field("host", "Application host"));
+    if (portable) fields.append(field("backendSource", "Backend location", BACKEND_LOCATIONS));
+    fields.append(field("backend", "Backend"), field("storage", "Storage"));
+    root.replaceChildren(fields);
+  }
+
+  function renderDetails(target, portable, packaged) {
+    target.classList.toggle("deployment-portable", portable);
+    target.classList.toggle("deployment-native", route.environment === "native");
+    target.replaceChildren(el("h3", "deployment-detail-title", "Route configuration"),
+      section("environment", "Deployment environment"), section("host", "Application host"), contractBand());
+    if (portable) target.append(section("backendSource", "Backend location", BACKEND_LOCATIONS));
+    target.append(section("backend", "Backend runtime"), section("storage", "Storage"));
+    const summary = el("div", "deployment-summary");
+    const selected = Object.keys(CHOICES).map(key => {
+      const [id, name] = CHOICES[key].find(([id]) => id === route[key]);
+      if (portable && key === "backend") return backendLocationName(route.backendSource) + " · " + name;
+      return choiceName(key, id, name);
+    });
+    summary.append(el("small", "", "Selected configuration"), el("strong", "", selected.join(" → ")));
+    target.append(summary);
+    if (packaged) target.append(portablePackages());
+  }
+
   function render() {
     const focused = document.activeElement;
-    const focusedId = focused?.id && root.contains(focused) ? focused.id : null;
+    const focusRoot = focused?.id && [root, detailsRoot].find(surface => surface?.contains(focused));
     const portable = route.environment === "portable";
-    root.replaceChildren();
-    root.classList.toggle("deployment-portable", portable);
-    root.classList.toggle("deployment-native", route.environment === "native");
-    root.classList.toggle("deployment-brief", !detailed);
     const packaged = usesWindowsPackage(route);
-    if (detailed) {
-      root.append(el("h3", "deployment-detail-title", "Route configuration"),
-        section("environment", "Deployment environment"), section("host", "Application host"), contractBand());
-      if (portable) root.append(section("backendSource", "Backend location", BACKEND_LOCATIONS));
-      root.append(section("backend", "Backend runtime"), section("storage", "Storage"));
-      const summary = el("div", "deployment-summary");
-      const selected = Object.keys(CHOICES).map(key => {
-        const [id, name] = CHOICES[key].find(([id]) => id === route[key]);
-        if (portable && key === "backend") return backendLocationName(route.backendSource) + " · " + name;
-        return choiceName(key, id, name);
-      });
-      summary.append(el("small", "", "Selected configuration"), el("strong", "", selected.join(" → ")));
-      root.append(summary);
-      if (packaged) root.append(portablePackages());
-    } else {
-      const fields = el("div", "deployment-fields");
-      fields.append(field("environment", "Environment"), field("host", "Application host"));
-      if (portable) fields.append(field("backendSource", "Backend location", BACKEND_LOCATIONS));
-      fields.append(field("backend", "Backend"), field("storage", "Storage"));
-      root.append(fields);
-    }
+    if (detailsRoot) renderFields(portable);
+    renderDetails(detailsRoot ?? root, portable, packaged);
 
     const issue = routeIssue(route);
     const launchLabel = packaged ? "Launch " + PORTABLE_HOSTS.get(route.host)
@@ -321,14 +324,14 @@ export function mountDeploymentSelector(root, {
     if (packaged) {
       const state = portableStatus?.hosts?.find(item => item.key === route.host)?.state;
       if (state === "running") instruction = "Close the running app and refresh packages to launch it with another backend.";
-      else if (!detailed && checkingPackages) instruction = "Checking the Windows package…";
-      else if (!detailed && !canLaunchPortable()) instruction = "Open Deployment details to check the Windows package.";
+      else if (detailsRoot && checkingPackages) instruction = "Checking the Windows package…";
+      else if (detailsRoot && !canLaunchPortable()) instruction = "Open Deployment details to check the Windows package.";
       else if (portable && route.backendSource === "docker") instruction = "Choose a running backend from Docker deployment. Central Admin supplies its address to the app.";
       else instruction = "Start the selected backend in Setup & Runtimes, then verify its connection in the application window.";
     }
     const message = el("p", "deployment-message", issue || feedback || instruction);
     message.setAttribute("role", "status");
-    if (detailed || packaged || issue || feedback) actions.append(message);
+    if (!detailsRoot || packaged || issue || feedback) actions.append(message);
     root.append(actions);
     if (launchUrl) {
       const link = el("a", "", "Open launched application");
@@ -337,17 +340,10 @@ export function mountDeploymentSelector(root, {
       link.rel = "noopener noreferrer";
       root.append(link);
     }
-    if (focusedId) root.querySelector("#" + focusedId)?.focus({ preventScroll: true });
+    if (focusRoot) focusRoot.querySelector("#" + focused.id)?.focus({ preventScroll: true });
   }
 
   render();
   onRouteChange({...route});
-  return {
-    selectHost: host => select("host", host),
-    setDetailed(value) {
-      if (detailed === value) return;
-      detailed = value;
-      render();
-    }
-  };
+  return { selectHost: host => select("host", host) };
 }

@@ -412,18 +412,16 @@ const deploymentSelector = mountDeploymentSelector(document.querySelector("#depl
   onNative: openArchitectureSetup,
   onOpenContract: () => openSharedPlatform("contract"),
   api: platformApi,
-  detailed: false,
+  detailsRoot: document.querySelector("#deploymentRouteDetails"),
   onRouteChange: route => runtimeDashboard.setRoute(route)
 });
 const dashboardGrid = document.querySelector("#dashboardGrid");
 const dashboardDetailsToggle = document.querySelector("#dashboardDetailsToggle");
-const dashboardDetails = dashboardGrid.querySelectorAll(".dashboard-detail-only");
 dashboardDetailsToggle.addEventListener("click", () => {
-  const expanded = dashboardGrid.classList.toggle("dashboard-expanded");
+  const expanded = dashboardGrid.hidden;
+  dashboardGrid.hidden = !expanded;
   dashboardDetailsToggle.setAttribute("aria-expanded", String(expanded));
   dashboardDetailsToggle.textContent = expanded ? "Hide deployment details" : "Deployment details";
-  dashboardDetails.forEach(panel => { panel.hidden = !expanded; });
-  deploymentSelector.setDetailed(expanded);
   if (expanded) void runtimeDashboard.refresh();
 });
 
