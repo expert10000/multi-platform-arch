@@ -80,6 +80,27 @@ test("compact fields and expanded cards select the same route", t => {
   assert.equal(detailsRoot.find("deployment-launch"), undefined);
 });
 
+test("portable package discovery preserves the active route controls", async t => {
+  const detailsRoot = new Element();
+  let finishDiscovery;
+  const root = mountSelector(t, {
+    getPortableStatus: () => new Promise(resolve => { finishDiscovery = resolve; })
+  }, { detailsRoot });
+  const environment = root.find("deployment-field-environment");
+  environment.value = "portable";
+  const discovery = environment.onchange();
+  const host = root.find("deployment-field-host");
+  host.value = "maui";
+  host.onchange();
+  finishDiscovery({ supported: true, hosts: [{ key: "maui", state: "available" }] });
+  await discovery;
+
+  assert.equal(root.find("deployment-field-host"), host);
+  assert.equal(host.value, "maui");
+  assert.equal(detailsRoot.find("deployment-host-maui")["aria-pressed"], "true");
+  assert.equal(root.find("deployment-launch").disabled, false);
+});
+
 test("Native Windows launches the installed Uno package with the selected native backend", async t => {
   const launches = [];
   let backendState = "stopped";

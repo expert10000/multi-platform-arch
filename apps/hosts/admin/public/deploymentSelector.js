@@ -58,6 +58,9 @@ export function mountDeploymentSelector(root, {
   let checkingPackages = false;
   let portableStatus = null;
   let portableError = "";
+  let fieldsEnvironment;
+  const fieldMenus = new Map();
+  const compactActions = detailsRoot ? el("div", "deployment-actions") : null;
 
   function el(tag, className, value) {
     const node = document.createElement(tag);
@@ -83,14 +86,13 @@ export function mountDeploymentSelector(root, {
     const label = el("label", "deployment-field", title);
     const menu = el("select");
     menu.id = "deployment-field-" + key;
-    menu.disabled = busy;
     for (const [id, name] of availableChoices(key, choices)) {
       const option = el("option", "", choiceName(key, id, name));
       option.value = id;
       menu.append(option);
     }
-    menu.value = route[key];
     menu.onchange = () => select(key, menu.value);
+    fieldMenus.set(key, menu);
     label.append(menu);
     return label;
   }
@@ -277,11 +279,19 @@ export function mountDeploymentSelector(root, {
     return band;
   }
   function renderFields(portable) {
-    const fields = el("div", "deployment-fields");
-    fields.append(field("environment", "Environment"), field("host", "Application host"));
-    if (portable) fields.append(field("backendSource", "Backend location", BACKEND_LOCATIONS));
-    fields.append(field("backend", "Backend"), field("storage", "Storage"));
-    root.replaceChildren(fields);
+    if (fieldsEnvironment !== route.environment) {
+      fieldsEnvironment = route.environment;
+      fieldMenus.clear();
+      const fields = el("div", "deployment-fields");
+      fields.append(field("environment", "Environment"), field("host", "Application host"));
+      if (portable) fields.append(field("backendSource", "Backend location", BACKEND_LOCATIONS));
+      fields.append(field("backend", "Backend"), field("storage", "Storage"));
+      root.replaceChildren(fields, compactActions);
+    }
+    for (const [key, menu] of fieldMenus) {
+      if (menu.value !== route[key]) menu.value = route[key];
+      menu.disabled = busy;
+    }
   }
 
   function renderDetails(target, portable, packaged) {
@@ -318,8 +328,8 @@ export function mountDeploymentSelector(root, {
     button.type = "button";
     button.disabled = busy || !!issue || (packaged && !canLaunchPortable());
     button.onclick = launch;
-    const actions = el("div", "deployment-actions");
-    actions.append(button);
+    const actions = compactActions ?? el("div", "deployment-actions");
+    actions.replaceChildren(button);
     let instruction = route.environment==="native" ? "Select a route, then configure missing prerequisites and launch locally." : "Select a route, then launch. Docker images must be built before first use.";
     if (packaged) {
       const state = portableStatus?.hosts?.find(item => item.key === route.host)?.state;
@@ -332,15 +342,17 @@ export function mountDeploymentSelector(root, {
     const message = el("p", "deployment-message", issue || feedback || instruction);
     message.setAttribute("role", "status");
     if (!detailsRoot || packaged || issue || feedback) actions.append(message);
-    root.append(actions);
+    if (!compactActions) root.append(actions);
     if (launchUrl) {
       const link = el("a", "", "Open launched application");
       link.href = launchUrl;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-      root.append(link);
+      actions.append(link);
     }
-    if (focusRoot) focusRoot.querySelector("#" + focused.id)?.focus({ preventScroll: true });
+    if (focusRoot && document.activeElement !== focused) {
+      focusRoot.querySelector("#" + focused.id)?.focus({ preventScroll: true });
+    }
   }
 
   render();
